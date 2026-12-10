@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.7.2] – 2026-12-10
+### Fixed
+- Pairing page crashed the Home Assistant iPhone app when opening the camera. The photo button now
+  uses the system picker (take photo, photo library or file) without `capture`, and "Scan live" is
+  hidden inside the companion app.
+
+### Added
+- `AGENTS.md`: handover notes for coding agents (layout, tests, release, lessons, open work).
+
 ## [0.7.1] – 2026-12-10
 ### Fixed
 - Pairing page: "Scan a photo" did nothing on iPhone (Safari and the Home Assistant app). iOS ignores

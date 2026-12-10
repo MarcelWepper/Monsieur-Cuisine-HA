@@ -128,7 +128,7 @@ class SmartPairingPanel extends HTMLElement {
         input[type=password] { box-sizing:border-box; width:100%; padding:.5rem; font:inherit; }
         details button { margin-top:.6rem; }
       </style>
-      <main><h1></h1><p class="help"></p><input class="file" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+      <main><h1></h1><p class="help"></p><input class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
       <video hidden muted playsinline></video><button type="button" class="live" hidden disabled></button> <button type="button" class="camera" disabled></button>
       <details><summary></summary><form autocomplete="off">
       <label for="qr-text"></label><input id="qr-text" type="password" autocomplete="off"
@@ -163,7 +163,10 @@ class SmartPairingPanel extends HTMLElement {
     };
     this.live = root.querySelector(".live");
     this.video = root.querySelector("video");
-    this.live.hidden = !(globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia);
+    // The Home Assistant companion app's web view crashed when opening the camera directly:
+    // it gets the system photo picker only (no capture attribute, no live stream).
+    const companionApp = /Home ?Assistant\//i.test(navigator.userAgent);
+    this.live.hidden = companionApp || !(globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia);
     this.live.textContent = this.text.live;
     this.live.onclick = () => this.liveSession ? this.stopLive() : this.startLive();
     this.prepare();
