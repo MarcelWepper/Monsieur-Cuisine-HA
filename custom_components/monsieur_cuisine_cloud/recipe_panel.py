@@ -122,7 +122,7 @@ def _journal(hass, entry_id):
     vol.Required("type"): COMMAND,
     vol.Required("action"): vol.In(("accounts", "language_check", "shopping", "planner", "search", "preview", "save", "recover",
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
-                                     "list_create", "list_rename", "list_delete")),
+                                     "list_create", "list_rename", "list_delete", "list_memberships")),
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
     vol.Optional("name"): vol.All(str, vol.Length(min=1, max=100)),
@@ -362,12 +362,16 @@ async def panel_command(hass, connection, msg):
 async def _list_command(hass, user, account, client, msg):
     """Favourites and own recipe lists (the app's bookmarks)."""
     action = msg["action"]
-    if action != "lists" and action != "list_recipes" and not account_allowed(hass, user, account, POLICY_CONTROL):
+    if action not in ("lists", "list_recipes", "list_memberships") and not account_allowed(hass, user, account, POLICY_CONTROL):
         raise Unauthorized
     try:
         if action == "lists":
-            return [{"id": row.get("id"), "name": row.get("name"), "count": row.get("recipeCount") or 0}
+            return [{"id": row.get("id"), "name": row.get("name"), "count": row.get("recipeCount") or 0,
+                     "covers": [url for url in row.get("coverPhoto") or []
+                                if isinstance(url, str) and url.startswith("https://")][:4]}
                     for row in await client.list_custom_lists() if row.get("id") is not None]
+        if action == "list_memberships":
+            return {str(tid): ids for tid, ids in (await client.bookmark_memberships()).items()}
         if action == "list_recipes":
             page = msg["page"]
             data = await client.list_recipes_in_list(list_id=msg.get("list_id", 0), page=page, page_size=30)
@@ -379,6 +383,7 @@ async def _list_command(hass, user, account, client, msg):
                 item = _summary(recipe, "favorite")
                 item["translation_id"] = row.get("translationId", recipe.get("translationId"))
                 item["lists"] = [info.get("listId") for info in row.get("listInfo") or [] if isinstance(info, dict)]
+                item["complexity"] = recipe.get("complexity")
                 items.append(item)
             return {"items": items, "total": data.get("total", len(items)),
                     "has_more": page < (data.get("totalPage") or 1)}
@@ -406,7 +411,7 @@ async def _list_command(hass, user, account, client, msg):
             await client.remove_recipes_from_list([int(tid)], list_id=msg.get("list_id", 0))
         return {"done": True, "translation_id": tid}
     except (ValueError, McApiError, aiohttp.ClientError, TimeoutError) as err:
-        key = "recipe_list_unavailable" if action in ("lists", "list_recipes") else "list_write_failed"
+        key = "recipe_list_unavailable" if action in ("lists", "list_recipes", "list_memberships") else "list_write_failed"
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
 
 

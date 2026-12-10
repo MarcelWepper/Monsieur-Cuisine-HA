@@ -111,3 +111,17 @@ def test_list_contents_is_a_get_without_body_and_decrypts_the_answer(monkeypatch
     assert params == {"filters[listId]": 42, "sortBy[0][field]": "date", "sortBy[0][direction]": "DESC"}
     assert sent is None and "x-app-aes" in headers
     assert data == {"bookmarks": [{"translationId": 1}]}
+
+
+def test_bookmark_memberships_map_recipes_to_lists(monkeypatch):
+    reader = McClient(None, None, language="de-DE")
+    seen = []
+
+    async def answer(method, path, **options):
+        seen.append((method, path))
+        return {"bookmarks": [{"translationId": 50, "listInfo": [{"listId": 7, "name": "Soups"}]},
+                              {"translationId": 51, "listInfo": []}, {"listInfo": []}]}
+
+    monkeypatch.setattr(reader, "_request_encrypted", answer)
+    assert asyncio.run(reader.bookmark_memberships()) == {50: [7], 51: [0]}
+    assert seen == [("GET", "api/encrypt/v3/bookmarks/recipe")]

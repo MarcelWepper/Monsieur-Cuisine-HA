@@ -21,7 +21,10 @@ const words = {
   tabShopping: ["Shopping", "Einkauf"], tabPlanner: ["Planner", "Wochenplan"], list: ["List", "Liste"], newList: ["New list", "Neue Liste"], renameList: ["Rename", "Umbenennen"],
   deleteList: ["Delete list", "Liste löschen"], listName: ["List name", "Listenname"], saveList: ["Save", "Speichern"],
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
-  addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Added to", "Hinzugefügt zu"],
+  addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
+  removedFromList: ["Removed from", "Entfernt aus"], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
+  recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
+  favEmpty: ["No favourites yet. Find a recipe under Recipes and tap ♥ Favourites.", "Noch keine Favoriten. Such ein Rezept unter Rezepte und tippe auf ♥ Favoriten."],
   listNoRecipes: ["No recipes in this list yet. Add them from the search under Recipes.", "Noch keine Rezepte in dieser Liste. Füge sie über die Suche unter Rezepte hinzu."],
   list_write_failed: ["Monsieur Cuisine did not accept the list change. The lists were reloaded.", "Monsieur Cuisine hat die Listenänderung nicht angenommen. Die Listen wurden neu geladen."],
   missing: ["Unavailable", "Nicht verfügbar"],
@@ -214,9 +217,67 @@ class McRecipePanel extends HTMLElement {
         #content[data-view="title"]>#shoppingPane,#content[data-view="title"]>#planPane,#content[data-view="title"]>#listsPane,
         #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane),
         #content[data-view="lists"]>:not(#listsPane){display:none}
-        #listItems{display:grid;gap:8px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
-        #listForm{display:flex;align-items:end;gap:8px;flex-wrap:wrap} #listForm label{flex:1 1 14rem;margin:0}
-        #addBox{align-items:center} #addBox select{width:auto}
+        /* Favourites: list tiles with a cover collage, recipe cards, list chips. */
+        #listsPane h2{margin:0 0 12px;font-size:1.35rem}
+        .tiles{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;scrollbar-width:thin}
+        .tile{flex:0 0 9.5rem;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px;border-radius:18px;text-align:start;
+          scroll-snap-align:start;border:2px solid transparent;
+          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 6%,var(--card-background-color,Canvas));
+          transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+        .tile:enabled:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgb(0 0 0/.14);
+          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 9%,var(--card-background-color,Canvas))}
+        .tile[aria-pressed=true]{border-color:var(--primary-color,Highlight);
+          background:color-mix(in srgb,var(--primary-color,Highlight) 14%,var(--card-background-color,Canvas))}
+        .tile .art{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;aspect-ratio:1;border-radius:13px;
+          overflow:hidden;place-items:center;color:var(--primary-color,Highlight);--mdc-icon-size:42px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--primary-color,Highlight) 32%,transparent),color-mix(in srgb,var(--primary-color,Highlight) 8%,transparent))}
+        .tile .art img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
+        .tile .art:not([data-count])>*,.tile .art[data-count="1"]>img{grid-area:1/1/3/3}
+        .tile .art[data-count="2"]>img{grid-row:1/3}
+        .tile .art[data-count="3"]>img:first-child{grid-row:1/3}
+        .tile .art .fav{position:absolute}
+        .tile strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .tile small{display:block;font-size:14px;opacity:.75}
+        .tile.add .art{background:none;border:2px dashed color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,transparent);color:inherit;--mdc-icon-size:34px}
+        #listForm{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:4px 0 8px} #listForm label{flex:1 1 14rem;margin:0}
+        .list-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px}
+        .list-bar h3{margin:0;font-size:1.2rem} .list-bar output{margin:0;opacity:.75} .grow{flex:1}
+        .rgrid{display:grid;gap:16px;margin:12px 0;grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr))}
+        .rcard{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--card-background-color,Canvas);
+          border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 12%,transparent);
+          box-shadow:0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(0 0 0/.06);transition:transform .15s ease,box-shadow .15s ease}
+        .rcard:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgb(0 0 0/.16)}
+        .rcard .media{position:relative;aspect-ratio:1560/945;display:grid;place-items:center;color:var(--primary-color,Highlight);--mdc-icon-size:52px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--primary-color,Highlight) 30%,transparent),color-mix(in srgb,var(--primary-color,Highlight) 6%,transparent))}
+        .rcard .media img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
+        .badge{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+          font-size:14px;font-weight:600;color:#fff;background:rgb(0 0 0/.58);backdrop-filter:blur(6px);--mdc-icon-size:16px}
+        .rcard .body{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;flex:1}
+        .rcard h3{margin:0;font-size:1.05rem;line-height:1.3;overflow-wrap:anywhere}
+        .rcard .meta{margin:0;font-size:14px;opacity:.78}
+        .rcard .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;align-items:center}
+        .rcard .actions>*{margin:0}
+        .rcard details{border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,CanvasText) 5%,var(--card-background-color,Canvas))}
+        .rcard details>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;--mdc-icon-size:18px}
+        .rcard details>.chips{padding:2px 10px 12px}
+        .icon-link{display:inline-flex;align-items:center;gap:6px;--mdc-icon-size:18px}
+        button.ghost,a.ghost{background:transparent;border-color:color-mix(in srgb,var(--primary-text-color,CanvasText) 28%,transparent)}
+        button.danger{color:var(--error-color,#c62828);border-color:color-mix(in srgb,var(--error-color,#c62828) 45%,transparent)}
+        .chips{display:flex;flex-wrap:wrap;gap:8px}
+        .chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:4px 14px;border-radius:999px;font-size:14px;
+          --mdc-icon-size:18px;background:transparent;border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,transparent)}
+        .chip[aria-pressed=true]{font-weight:600;border-color:var(--primary-color,Highlight);
+          background:color-mix(in srgb,var(--primary-color,Highlight) 22%,var(--card-background-color,Canvas))}
+        .chip[data-list="0"][aria-pressed=true] ha-icon{color:#e5484d}
+        #saveBox{flex:1 1 100%} .save-label{margin:6px 0;font-size:14px;opacity:.8}
+        .empty{grid-column:1/-1;display:grid;justify-items:center;gap:8px;padding:36px 16px;text-align:center;opacity:.85;
+          color:var(--primary-text-color,CanvasText);--mdc-icon-size:48px}
+        .empty ha-icon{color:var(--primary-color,Highlight)}
+        .skeleton .media,.skeleton .line{animation:pulse 1.2s ease-in-out infinite}
+        .skeleton .line{height:14px;border-radius:7px;background:color-mix(in srgb,var(--primary-text-color,CanvasText) 12%,transparent)}
+        .skeleton .line.short{width:55%}
+        @keyframes pulse{50%{opacity:.45}}
+        @media(prefers-reduced-motion:reduce){.tile,.rcard{transition:none}.tile:hover,.rcard:hover{transform:none}.skeleton *{animation:none}}
         /* Manufacturer pictures are 1560 x 945; every picture keeps that ratio instead of a fixed height. */
         img{width:88px;height:auto;aspect-ratio:1560/945}
         #items .similar{margin:10px 0 2px;font-weight:600}
@@ -290,7 +351,7 @@ class McRecipePanel extends HTMLElement {
       <output id="count" aria-live="polite"></output><div id="items"></div><button id="back">${this.t("back")}</button><button id="more">${this.t("more")}</button>
       <div id="actions" hidden><button id="open">${this.t("open")}</button><a id="web" class="button" target="_blank" rel="noopener noreferrer">${this.t("web")} ↗</a><output id="status" aria-live="polite"></output>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
-      <span id="addBox" class="links" hidden><select id="addList" aria-label="${this.t("list")}"></select><button id="addToList" type="button">${this.t("addToList")}</button></span></div></section>
+      <div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary>${this.t("own")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
       <details id="edit"><summary>${this.t("editRecipe")}</summary><textarea id="json" aria-label="${this.t("editRecipe")}" rows="8" style="box-sizing:border-box;width:100%"></textarea><button id="recheck">${this.t("recheck")}</button></details>
       <pre id="preview"></pre><div id="photoTools" hidden><label>${this.t("photo")}<input id="photo" type="file" accept="image/*"></label>
@@ -304,14 +365,14 @@ class McRecipePanel extends HTMLElement {
       <p id="copyNone" hidden>${this.t("copyNone")}</p>
       <div class="links"><button id="clearList" type="button" hidden>${this.t("clearList")}</button></div>
       <select id="group" aria-label="${this.t("shopping")}"><option value="categories">${this.t("categories")}</option><option value="recipes">${this.t("recipes")}</option></select>
-      <div id="groups"></div></div></section><section id="listsPane"><h2 class="sr">${this.t("lists")}</h2>
-      <div class="links"><label>${this.t("list")} <select id="listPick"></select></label></div>
-      <div class="links"><button id="newList" type="button">${this.t("newList")}</button><button id="renameList" type="button">${this.t("renameList")}</button>
-      <button id="deleteList" type="button">${this.t("deleteList")}</button></div>
+      <div id="groups"></div></div></section><section id="listsPane"><h2>${this.t("lists")}</h2>
+      <div id="listTiles" class="tiles"></div>
       <form id="listForm" hidden><label>${this.t("listName")}<input id="listName" maxlength="100" required></label>
-      <button>${this.t("saveList")}</button><button id="listCancel" type="button">${this.t("cancel")}</button></form>
-      <output id="listCount" aria-live="polite"></output><div id="listItems"></div>
-      <button id="listBack" type="button" hidden>${this.t("back")}</button><button id="listMore" type="button" hidden>${this.t("more")}</button></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
+      <button class="pick">${this.t("saveList")}</button><button id="listCancel" type="button" class="ghost">${this.t("cancel")}</button></form>
+      <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
+      <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
+      <div id="listItems" class="rgrid"></div>
+      <div class="pager"><button id="listBack" type="button" hidden>${this.t("back")}</button><button id="listMore" type="button" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
     this.el("device").onchange = () => { this.attempt = null;
@@ -322,16 +383,13 @@ class McRecipePanel extends HTMLElement {
       button.onclick = () => this.go(button.dataset.page);
     });
     this.el("group").onchange = () => this.updateShopping();
-    this.el("listPick").onchange = () => { this.listTools(); this.run(() => this.loadListRecipes(1)); };
     this.el("listBack").onclick = () => this.run(() => this.loadListRecipes(this.listPage - 1));
     this.el("listMore").onclick = () => this.run(() => this.loadListRecipes(this.listPage + 1));
-    this.el("newList").onclick = () => this.listForm("create");
     this.el("renameList").onclick = () => this.listForm("rename");
     this.el("listCancel").onclick = () => { this.el("listForm").hidden = true; };
     this.el("listForm").onsubmit = e => { e.preventDefault(); this.run(() => this.saveList()); };
     this.el("deleteList").onclick = () => this.confirmTwice(this.el("deleteList"), "deleteList",
-      () => this.listWrite({action:"list_delete", list_id:this.currentList()}, 0));
-    this.el("addToList").onclick = () => this.run(() => this.addSelected());
+      () => this.listWrite({action:"list_delete", list_id:this.listId}));
     this.el("copy").onclick = () => this.run(() => this.copyList());
     this.el("clearList").onclick = () => this.confirmTwice(this.el("clearList"), "clearList", () => this.listAction({action:"clear", version:this.listVersion}));
     this.el("copyTarget").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("copyTarget").value); } catch {} };
@@ -576,7 +634,7 @@ class McRecipePanel extends HTMLElement {
   }
   recipeUrl(recipe) {
     const lang = this.account.region === "DE" ? "de" : "en";
-    const ownUrl = recipe.source === "own" && /^\d+$/.test(String(recipe.id))
+    const ownUrl = (recipe.source === "own" || String(recipe.status || "").startsWith("private")) && /^\d+$/.test(String(recipe.id))
       ? `https://www.monsieur-cuisine.com/${lang}/preview-recipe?recipe-id=${recipe.id}` : "";
     const url = ownUrl || recipe.web_url;
     return typeof url === "string" && /^https:\/\/www\.monsieur-cuisine\.com\//.test(url) && !/\/null\/?$/.test(url) ? url : "";
@@ -605,9 +663,10 @@ class McRecipePanel extends HTMLElement {
     this.el("days").replaceChildren();
     this.shoppingSnapshot = null;
     this.el("groups").replaceChildren();
-    this.lists = [];
+    this.lists = []; this.memberships = new Map(); this.listId = 0;
     this.el("listForm").hidden = true;
-    this.el("addBox").hidden = true;
+    this.el("saveBox").hidden = true;
+    this.el("listItems").replaceChildren();
     if (this.account) this.refreshLists().catch(() => {});
     if (this.account) this.show(this.view() || "title", true);
     this.clearPreview();
@@ -719,6 +778,7 @@ class McRecipePanel extends HTMLElement {
         else link.href = url;
         button.after(actions);
         actions.hidden = false;
+        this.renderSaveChips();
         this.status();
       };
       items.append(button);
@@ -839,89 +899,192 @@ class McRecipePanel extends HTMLElement {
     finally { this.shoppingSnapshot = null; await this.updateShopping(); }
   }
   // Favourites (list 0) and the account's own recipe lists, as in the manufacturer's app.
-  currentList() { return Number(this.el("listPick").value || 0); }
   listTitle(list) { return list.id === 0 ? this.t("favorites") : list.name; }
-  async refreshLists(keep) {
-    const account = this.account.id, lists = await this.ws("lists", {account});
+  icon(name) { const icon = document.createElement("ha-icon"); icon.setAttribute("icon", "mdi:" + name); return icon; }
+  node(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  recipeCount(count) { return count + " " + this.t(count === 1 ? "recipeOne" : "recipeMany"); }
+  async refreshLists() {
+    const account = this.account.id;
+    const [lists, memberships] = await Promise.all([this.ws("lists", {account}),
+      this.ws("list_memberships", {account}).catch(() => null)]);
     if (this.account?.id !== account) return false;
-    const pick = this.el("listPick"), add = this.el("addList"), current = String(keep ?? pick.value);
-    const addCurrent = add.value;
     this.lists = lists;
-    pick.replaceChildren(...lists.map(list => new Option(this.listTitle(list) + " (" + list.count + ")", list.id)));
-    add.replaceChildren(...lists.map(list => new Option(this.listTitle(list), list.id)));
-    if (lists.some(list => String(list.id) === current)) pick.value = current;
-    if (lists.some(list => String(list.id) === addCurrent)) add.value = addCurrent;
-    this.listTools();
+    if (memberships) this.memberships = new Map(Object.entries(memberships).map(([tid, ids]) => [String(tid), new Set(ids)]));
+    if (!lists.some(list => list.id === this.listId)) this.listId = 0;
+    this.renderTiles();
+    this.renderSaveChips();
     return true;
   }
-  listTools() {
-    const write = !!this.account?.write, custom = this.currentList() !== 0;
-    this.el("newList").hidden = !write;
-    this.el("renameList").hidden = this.el("deleteList").hidden = !write || !custom;
-    this.el("addBox").hidden = !write || !this.lists?.length;
+  renderTiles() {
+    const write = !!this.account?.write;
+    const tiles = this.lists.map(list => {
+      const tile = this.node("button", "tile"), art = this.node("span", "art");
+      tile.type = "button"; tile.dataset.list = list.id;
+      tile.setAttribute("aria-pressed", String(list.id === this.listId));
+      const covers = list.covers || [];
+      if (covers.length) {
+        art.dataset.count = covers.length;
+        for (const url of covers) {
+          const img = document.createElement("img");
+          img.loading = "lazy"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = url;
+          art.append(img);
+        }
+      } else art.append(this.icon(list.id === 0 ? "heart" : "bookmark-outline"));
+      const label = this.node("span");
+      label.append(this.node("strong", "", this.listTitle(list)), this.node("small", "", this.recipeCount(list.count)));
+      tile.append(art, label);
+      tile.onclick = () => {
+        if (this.listId === list.id) return;
+        this.listId = list.id;
+        this.el("listForm").hidden = true;
+        this.renderTiles();
+        this.run(() => this.loadListRecipes(1));
+      };
+      return tile;
+    });
+    if (write) {
+      const add = this.node("button", "tile add"), art = this.node("span", "art"), label = this.node("span");
+      add.type = "button"; add.id = "newList";
+      art.append(this.icon("plus"));
+      label.append(this.node("strong", "", this.t("newList")));
+      add.append(art, label);
+      add.onclick = () => this.listForm("create");
+      tiles.push(add);
+    }
+    this.el("listTiles").replaceChildren(...tiles);
+    const current = this.lists.find(list => list.id === this.listId);
+    this.el("listTitle").textContent = current ? this.listTitle(current) : "";
+    this.el("listCount").textContent = current ? this.recipeCount(current.count) : "";
+    this.el("renameList").hidden = this.el("deleteList").hidden = !write || !this.listId;
   }
-  async loadLists(keep) {
-    if (await this.refreshLists(keep)) await this.loadListRecipes(1);
+  async loadLists() {
+    if (await this.refreshLists()) await this.loadListRecipes(1);
   }
   async loadListRecipes(page) {
-    const account = this.account.id, list_id = this.currentList(), request = this.listRequest = Symbol();
+    const account = this.account.id, list_id = this.listId || 0, request = this.listRequest = Symbol();
+    const box = this.el("listItems");
+    if (box.dataset.list !== String(list_id) || page !== this.listPage) box.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
     const result = await this.ws("list_recipes", {account, list_id, page});
     if (this.listRequest !== request || this.account?.id !== account) return;
     this.listPage = page;
-    const box = this.el("listItems");
+    box.dataset.list = list_id;
+    for (const recipe of result.items) {
+      if (recipe.translation_id != null && recipe.lists?.length) {
+        const known = this.memberships.get(String(recipe.translation_id)) || new Set();
+        for (const id of recipe.lists) known.add(id);
+        if (list_id === 0) known.add(0);
+        this.memberships.set(String(recipe.translation_id), known);
+      }
+    }
     box.replaceChildren(...result.items.map(recipe => this.listEntry(recipe, list_id)));
-    if (!result.items.length) box.textContent = this.t("listNoRecipes");
-    this.el("listCount").textContent = result.total ? result.total + " " + this.t(result.total === 1 ? "dish" : "dishes") : "";
+    if (!result.items.length) {
+      const empty = this.node("div", "empty");
+      empty.append(this.icon(list_id === 0 ? "heart-outline" : "bookmark-outline"),
+        this.node("p", "", this.t(list_id === 0 ? "favEmpty" : "listNoRecipes")));
+      box.append(empty);
+    }
     this.el("listBack").hidden = page === 1;
     this.el("listMore").hidden = !result.has_more;
   }
+  skeleton() {
+    const card = this.node("div", "rcard skeleton"), body = this.node("div", "body");
+    body.append(this.node("div", "line"), this.node("div", "line short"));
+    card.append(this.node("div", "media"), body);
+    return card;
+  }
   listEntry(recipe, listId) {
-    const card = document.createElement("div"), body = document.createElement("div");
-    card.className = "day";
+    const card = this.node("article", "rcard"), media = this.node("div", "media"), body = this.node("div", "body");
     if (recipe.image?.startsWith("https://")) {
       const img = document.createElement("img");
       img.loading = "lazy"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = recipe.image;
-      card.append(img);
+      media.append(img);
+    } else media.append(this.icon("chef-hat"));
+    if (recipe.duration) {
+      const badge = this.node("span", "badge");
+      badge.append(this.icon("timer-outline"), recipe.duration + " min");
+      media.append(badge);
     }
-    const title = document.createElement("strong"), meta = document.createElement("small");
-    title.textContent = recipe.title || "";
-    meta.textContent = [recipe.duration ? recipe.duration + " min" : "",
-      recipe.serving ? [recipe.serving, typeof recipe.unit === "string" ? recipe.unit : ""].join(" ").trim() : ""].filter(Boolean).join(" · ");
-    body.append(title, meta);
-    const links = document.createElement("div");
-    links.className = "links";
+    body.append(this.node("h3", "", recipe.title || ""));
+    const meta = [recipe.serving ? [recipe.serving, typeof recipe.unit === "string" ? recipe.unit : ""].join(" ").trim() : "",
+      typeof recipe.complexity === "string" ? recipe.complexity : "", recipe.status?.startsWith("private") ? this.t("own") : ""].filter(Boolean);
+    if (meta.length) body.append(this.node("p", "meta", meta.join(" · ")));
+    const actions = this.node("div", "actions");
+    if (recipe.id && this.account.devices.length) {
+      const pick = this.node("button", "pick", this.t("select"));
+      pick.type = "button";
+      pick.onclick = async () => { await this.run(() => this.pick(recipe)); this.choose(recipe); };
+      actions.append(pick);
+    }
     const url = this.recipeUrl(recipe);
     if (url) {
-      const link = document.createElement("a");
-      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "button";
-      link.textContent = this.t("web") + " ↗";
-      links.append(link);
+      const link = this.node("a", "button ghost icon-link");
+      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.append(this.icon("open-in-new"), this.t("web"));
+      actions.append(link);
     }
-    if (recipe.id && this.account.devices.length) {
-      const pick = document.createElement("button");
-      pick.type = "button"; pick.className = "pick"; pick.textContent = this.t("select");
-      pick.onclick = async () => { await this.run(() => this.pick(recipe)); this.choose(recipe); };
-      links.append(pick);
-    }
-    if (this.account.write && recipe.translation_id) {
-      const remove = document.createElement("button");
-      remove.type = "button"; remove.textContent = this.t("removeFromList");
-      remove.onclick = () => this.confirmTwice(remove, "removeFromList",
+    if (this.account.write && recipe.translation_id != null) {
+      const remove = this.node("button", "ghost danger remove", this.t("remove"));
+      remove.type = "button";
+      remove.onclick = () => this.confirmTwice(remove, "remove",
         () => this.listWrite({action:"list_remove", list_id:listId, translation_id:recipe.translation_id}));
-      links.append(remove);
+      actions.append(remove);
     }
-    body.append(links);
-    card.append(body);
+    body.append(actions);
+    if (this.account.write && this.lists.length) {
+      const box = this.node("details"), summary = this.node("summary");
+      summary.append(this.icon("bookmark-multiple-outline"), this.t("inLists"));
+      box.append(summary, this.membershipChips(recipe, () => this.loadListRecipes(this.listPage)));
+      body.append(box);
+    }
+    card.append(media, body);
     return card;
   }
-  async listWrite(data, keep) {
+  // One chip per list; a pressed chip means the recipe is in that list. Tapping adds or removes it.
+  membershipChips(recipe, changed) {
+    const wrap = this.node("div", "chips");
+    const known = recipe.translation_id != null ? this.memberships.get(String(recipe.translation_id)) : null;
+    const member = known || new Set(recipe.favorite ? [0] : []);
+    for (const list of this.lists) {
+      const on = member.has(list.id), chip = this.node("button", "chip");
+      chip.type = "button"; chip.dataset.list = list.id;
+      chip.setAttribute("aria-pressed", String(on));
+      chip.append(this.icon(list.id === 0 ? (on ? "heart" : "heart-outline") : (on ? "check" : "plus")), this.listTitle(list));
+      chip.onclick = () => this.run(async () => {
+        const add = chip.getAttribute("aria-pressed") !== "true";
+        const result = await this.ws(add ? "list_add" : "list_remove", {account:this.account.id, list_id:list.id,
+          ...(recipe.translation_id != null ? {translation_id:recipe.translation_id} : {recipe_id:Number(recipe.id)})});
+        if (result?.translation_id != null) recipe.translation_id = result.translation_id;
+        const key = String(recipe.translation_id), set = this.memberships.get(key) || new Set(member);
+        if (add) set.add(list.id); else set.delete(list.id);
+        this.memberships.set(key, set);
+        if (list.id === 0) recipe.favorite = add;
+        this.message(this.t(add ? "addedToList" : "removedFromList") + " " + this.listTitle(list) + ": " + (recipe.title || ""));
+        await this.refreshLists();
+        if (changed) await changed();
+      });
+      wrap.append(chip);
+    }
+    return wrap;
+  }
+  renderSaveChips() {
+    const recipe = this.selected, box = this.el("saveBox");
+    const show = !!(recipe && this.account?.write && this.lists?.length && /^\d+$/.test(String(recipe.id ?? "")));
+    box.hidden = !show;
+    if (show) this.el("saveChips").replaceChildren(this.membershipChips(recipe));
+  }
+  async listWrite(data) {
     try { return await this.ws(data.action, {account:this.account.id, ...data}); }
-    finally { await this.loadLists(keep); }
+    finally { await this.loadLists(); }
   }
   listForm(mode) {
     const form = this.el("listForm"), name = this.el("listName");
     form.dataset.mode = mode;
-    name.value = mode === "rename" ? (this.lists.find(list => list.id === this.currentList())?.name || "") : "";
+    name.value = mode === "rename" ? (this.lists.find(list => list.id === this.listId)?.name || "") : "";
     form.hidden = false;
     name.focus();
   }
@@ -929,22 +1092,13 @@ class McRecipePanel extends HTMLElement {
     const name = this.el("listName").value.trim();
     if (!name) return;
     if (this.el("listForm").dataset.mode === "rename") {
-      await this.listWrite({action:"list_rename", list_id:this.currentList(), name});
+      await this.listWrite({action:"list_rename", list_id:this.listId, name});
     } else {
       const created = await this.ws("list_create", {account:this.account.id, name});
-      await this.loadLists(created?.id ?? undefined);
+      if (created?.id != null) this.listId = created.id;
+      await this.loadLists();
     }
     this.el("listForm").hidden = true;
-  }
-  async addSelected() {
-    const recipe = this.selected;
-    if (!recipe) return;
-    const list_id = Number(this.el("addList").value || 0);
-    await this.ws("list_add", {account:this.account.id, list_id, recipe_id:Number(recipe.id),
-      ...(recipe.translation_id ? {translation_id:recipe.translation_id} : {})});
-    await this.refreshLists();
-    const list = this.lists.find(item => item.id === list_id);
-    this.message(this.t("addedToList") + " " + (list ? this.listTitle(list) : "") + ": " + recipe.title);
   }
   // Destructive list actions need a second tap within five seconds; no browser dialog.
   confirmTwice(button, label, action) {

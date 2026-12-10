@@ -476,6 +476,23 @@ class McClient:
         data = await self._request_encrypted("GET", path, params=params)
         return data if isinstance(data, dict) else {"items": data}
 
+    async def bookmark_memberships(self) -> dict[int, list[int]]:
+        """Which lists each saved recipe is in: {translationId: [listId, ...]}.
+
+        App: getCustomBookmarks, GET api/encrypt/v3/bookmarks/recipe. A recipe saved without a
+        custom list is in the favourites (list 0).
+        """
+        data = await self._request_encrypted("GET", "api/encrypt/v3/bookmarks/recipe")
+        rows = data.get("bookmarks", data.get("recipes")) if isinstance(data, dict) else data
+        result: dict[int, list[int]] = {}
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or row.get("translationId") is None:
+                continue
+            ids = [info.get("listId") for info in row.get("listInfo") or []
+                   if isinstance(info, dict) and info.get("listId") is not None]
+            result[int(row["translationId"])] = ids or [DEFAULT_LIST_ID]
+        return result
+
     async def add_recipes_to_list(self, translation_ids: list[int],
                                   list_id: int = DEFAULT_LIST_ID) -> dict[str, Any]:
         ids = [int(item) for item in translation_ids]

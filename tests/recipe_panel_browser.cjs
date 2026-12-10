@@ -53,10 +53,12 @@ for (const language of ["en", "de"]) {
             status:"private-publish",image:"https://fixture.invalid/photo"}],total:req.account === "A" ? 2 : 1};
           if (req.action === "preview") return {preview:"Soup: mix", token:"frozen"};
           if (req.action === "remove_recipe" || req.action === "clear") return {done:true};
-          if (req.action === "lists") return [{id:0,name:"Favoriten",count:1},{id:7,name:"Soups",count:0}];
+          if (req.action === "lists") return [{id:0,name:"default",count:1,covers:[]},{id:7,name:"Soups",count:0,covers:["https://fixture.invalid/soup"]}];
+          if (req.action === "list_memberships") return {"50":[0]};
           if (req.action === "list_recipes") return req.list_id === 0
-            ? {items:[{id:5,title:"Weekly soup",duration:30,translation_id:50,source:"favorite"}],total:1,has_more:false}
+            ? {items:[{id:5,title:"Weekly soup",duration:30,translation_id:50,lists:[0],source:"favorite"}],total:1,has_more:false}
             : {items:[],total:0,has_more:false};
+          if (req.action === "list_add" || req.action === "list_remove") return {done:true, translation_id:req.translation_id ?? 30 + req.recipe_id};
           if (req.action?.startsWith("list_")) return {done:true};
           if (req.type === "call_service" && req.domain === "todo") return {};
           if (req.type === "call_service" && req.service === "copy_shopping_list")
@@ -316,20 +318,32 @@ for (const language of ["en", "de"]) {
     await el("clearList").click();
     assert.equal(await page.evaluate(() => calls.filter(req => req.action === "clear").length), 1);
     assert.match(await el("clearList").textContent(), /confirm|Bestätigen/);
-    // Favourites: the tab shows the list; removing a recipe needs a second tap.
+    // Favourites: list tiles and recipe cards; removing a recipe needs a second tap.
     await page.locator("[data-page=lists]").click();
     assert.equal(at(), "/mc-recipes/lists");
-    await el("listItems").locator("strong", {hasText:"Weekly soup"}).waitFor();
+    await el("listItems").locator("h3", {hasText:"Weekly soup"}).waitFor();
+    assert.equal(await el("listTiles").locator(".tile").count(), 3);
+    assert.match(await el("listTitle").textContent(), /Favourites|Favoriten/);
     assert.equal(await el("renameList").isHidden(), true);
-    const removeFromList = el("listItems").locator(".links button:not(.pick)").first();
+    const removeFromList = el("listItems").locator("button.remove").first();
     await removeFromList.click();
     assert.equal(await page.evaluate(() => calls.some(req => req.action === "list_remove")), false);
     await removeFromList.click();
     await page.waitForFunction(() => calls.some(req => req.action === "list_remove"));
     assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "list_remove"); return [r.account, r.list_id, r.translation_id]; }), ["A", 0, 50]);
     await page.waitForFunction(() => !panel.busy);
-    await el("listPick").selectOption("7");
+    // The list chips on a card save the recipe to another list.
+    await el("listItems").locator("details summary").first().click();
+    const favouriteChip = el("listItems").locator('.chip[data-list="0"]').first();
+    assert.equal(await favouriteChip.getAttribute("aria-pressed"), "true");
+    await el("listItems").locator('.chip[data-list="7"]').first().click();
+    await page.waitForFunction(() => calls.some(req => req.action === "list_add"));
+    assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "list_add"); return [r.list_id, r.translation_id]; }), [7, 50]);
+    await page.waitForFunction(() => !panel.busy);
+    await el("listTiles").locator('[data-list="7"]').click();
+    await page.waitForFunction(() => !panel.busy);
     assert.equal(await el("renameList").isHidden(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.locator("[data-page=title]").click();
     const sends = await page.evaluate(() => calls.filter(req => req.type === "call_service" && req.service === "open_recipe_on_smart"));
     assert.deepEqual(sends.map(s => s.service_data), [

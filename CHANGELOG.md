@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.2.0] – 2026-12-10
+
+### Changed
+- Redesigned **Favourites** tab: list tiles with a photo collage of each list, recipe cards with
+  cooking time, and loading placeholders.
+- Every recipe card and every selected search result shows one chip per list (♥ Favourites and
+  your own lists). A filled chip means the recipe is in that list; tap to add or remove it.
+
 ## [1.1.0] – 2026-12-10
 
 ### Added
