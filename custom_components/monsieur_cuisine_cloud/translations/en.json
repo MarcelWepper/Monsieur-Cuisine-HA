@@ -10,7 +10,7 @@
       },
       "login": {
         "title": "Sign in with Lidl",
-        "description": "Click **Open website** below and sign in with Lidl (e-mail, password and captcha are up to you).\n\nThe browser helper then hands the sign-in code over automatically – this dialog closes **on its own**."
+        "description": "A window with the Lidl sign-in opens. If it doesn't (pop-up blocked): **[Open the Lidl sign-in]({url})**.\n\nSign in there (you enter e-mail, password and captcha yourself). The browser helper then hands over the sign-in code and this dialog closes **by itself**.\n\nOnly on a computer in Chrome, Edge or Brave with the browser helper, not on iPhone, iPad or Android."
       },
       "reauth_confirm": {
         "title": "Sign in with Lidl again",

@@ -209,9 +209,11 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         self.hass.data[DOMAIN].setdefault(DATA_FLOW_STARTS, {})[self.flow_id] = lidl_url
         # The frontend only opens absolute http(s) links here; a relative path is dropped.
         base = get_url(self.hass, allow_external=True, allow_internal=True)
+        start_url = f"{base}{START_PATH}?{urllib.parse.urlencode({'flow': self.flow_id, 's': token})}"
+        # Newer frontends open the window by themselves; the link in the text
+        # is the fallback when the browser blocks that pop-up.
         return self.async_external_step(
-            step_id="login",
-            url=f"{base}{START_PATH}?{urllib.parse.urlencode({'flow': self.flow_id, 's': token})}",
+            step_id="login", url=start_url, description_placeholders={"url": start_url},
         )
 
     # --- state mit Flow-ID, HA-Empfangsadresse und Token ---------------------

@@ -11,7 +11,7 @@
 - Ein **Monsieur-Cuisine-Konto** und einen gekoppelten **Monsieur Cuisine Smart**.
 - **Chrome, Edge oder Brave am Computer** für die einmalige Anmeldung. Auf iPhone, iPad
   oder Android klappt sie nicht: Dort schnappt sich die Monsieur-Cuisine-App den
-  Anmelde-Code. Der Link „Website öffnen“ im Einrichtungsdialog prüft das und sagt Bescheid.
+  Anmelde-Code. Der Anmelde-Link aus dem Einrichtungsdialog prüft das und sagt Bescheid.
 - Den kleinen **Browser-Helfer** aus `browser-helper/`. Er ist für die einmalige
   Anmeldung **nötig** – ohne ihn kommt der Anmelde-Code nicht bei Home Assistant
   an (Begründung unten).
@@ -41,7 +41,7 @@ Helfers ohne Klick durch.
 1. Einmalig den **Browser-Helfer** installieren – Anleitung in
    [`../browser-helper/README.md`](../browser-helper/README.md), etwa eine Minute.
 2. Wähle in Home Assistant **Cyprus (English)**. Speichere die im Einrichtungsdialog angezeigte Home-Assistant-Adresse in den Optionen des Browser-Helfers. Klicke anschließend in Home Assistant auf **Absenden**.
-3. Jetzt unten auf **Website öffnen** und bei Lidl anmelden: **E-Mail, Passwort
+3. Ein Fenster mit der Lidl-Anmeldung öffnet sich von selbst (blockiert der Browser das Pop-up, den Link im Dialog anklicken). Bei Lidl anmelden: **E-Mail, Passwort
    und Captcha** gibst du selbst ein.
 4. Der Helfer übergibt den Anmelde-Code automatisch an Home Assistant. Der
    Dialog **schließt sich von allein**, das Gerät ist eingerichtet.
@@ -73,7 +73,7 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
 ## Problemlösung
 - **„Anmeldung fehlgeschlagen":** Der `code` gilt nur kurz. Den Dialog abbrechen
   und die Anmeldung neu starten.
-- **Dialog bleibt bei „Website öffnen" stehen:** Der Browser-Helfer ist nicht
+- **Dialog bleibt beim Anmelde-Schritt stehen:** Der Browser-Helfer ist nicht
   installiert oder nicht aktiv – ohne ihn kommt der Code nicht an.
 - **„Verbindung fehlgeschlagen":** Netz/Cloud gerade nicht erreichbar – später erneut.
 - **Cloudverbindung zeigt „getrennt“, obwohl aktuelle Kochwerte eintreffen.** Vergleiche den Zeitpunkt der Gerätemeldung mit der letzten Abfrage der Cloud-Geräteliste. Beide Quellen aktualisieren sich unabhängig voneinander.

@@ -86,6 +86,7 @@ async def test_open_website_stops_phones_and_forwards_desktop(hass: HomeAssistan
     assert result["type"] is FlowResultType.EXTERNAL_STEP
     # The frontend drops anything but absolute http(s) URLs in an external step.
     assert result["url"].startswith("http://ha.example:8123/api/monsieur_cuisine_cloud/start?flow=")
+    assert result["description_placeholders"]["url"] == result["url"]
     start = result["url"].removeprefix("http://ha.example:8123")
 
     client = await hass_client_no_auth()

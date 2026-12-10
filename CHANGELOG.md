@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.5.3] – 2026-12-10
+### Changed
+- The sign-in step's text now holds a clickable link to the Lidl sign-in. Current Home Assistant
+  frontends open that window by themselves and show no "Open website" button; when the browser
+  blocks the pop-up, the link is the way on. The text also says that sign-in needs a computer.
+
 ## [0.5.2] – 2026-12-10
 ### Fixed
 - The setup dialog's sign-in link was missing in 0.5.1: Home Assistant's frontend only opens

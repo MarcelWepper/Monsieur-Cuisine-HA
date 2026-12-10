@@ -10,7 +10,7 @@
       },
       "login": {
         "title": "Bei Lidl anmelden",
-        "description": "Klick unten auf **Website öffnen** und melde dich bei Lidl an (E-Mail, Passwort und Captcha gibst du selbst ein).\n\nDer Browser-Helfer übergibt den Anmelde-Code danach automatisch – dieser Dialog schließt sich **von allein**."
+        "description": "Es öffnet sich ein Fenster mit der Lidl-Anmeldung. Falls nicht (Pop-up blockiert): **[Lidl-Anmeldung öffnen]({url})**.\n\nMelde dich dort an (E-Mail, Passwort und Captcha gibst du selbst ein). Der Browser-Helfer übergibt den Anmelde-Code danach automatisch – dieser Dialog schließt sich **von allein**.\n\nNur am Computer in Chrome, Edge oder Brave mit dem Browser-Helfer, nicht auf iPhone, iPad oder Android."
       },
       "reauth_confirm": {
         "title": "Erneut bei Lidl anmelden",

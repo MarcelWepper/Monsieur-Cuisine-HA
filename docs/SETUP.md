@@ -11,7 +11,7 @@
 - A **Monsieur Cuisine account** and a paired **Monsieur Cuisine Smart**.
 - **Chrome, Edge or Brave on a computer** for the one-time sign-in. It does not work on
   iPhone, iPad or Android: there the Monsieur Cuisine app takes the sign-in code. The
-  setup dialog's "Open website" link checks this and tells you.
+  sign-in link from the setup dialog checks this and tells you.
 - The small **browser helper** from `browser-helper/`. It is **required** for the
   one-time sign-in – without it the login code never reaches Home Assistant
   (reason below).
@@ -40,7 +40,7 @@ through without a click.
 1. Install the **browser helper** once – guide in
    [`../browser-helper/README.md`](../browser-helper/README.md), about a minute.
 2. In Home Assistant, choose **Cyprus (English)**. In the browser helper options, save the trusted Home Assistant address shown in the setup form. Return to Home Assistant and click **Submit**.
-3. Now click **Open website** at the bottom and sign in with Lidl: you enter
+3. A window with the Lidl sign-in opens by itself (if the browser blocks the pop-up, click the link in the dialog). Sign in with Lidl: you enter
    **email, password and captcha** yourself.
 4. The helper passes the login code to Home Assistant automatically. The dialog
    **closes on its own** and the device is set up.
@@ -74,7 +74,7 @@ For an English import, run **monsieur_cuisine_cloud.send_recipe** with **dry_run
 ## Troubleshooting
 - **"Login failed":** The `code` is valid only briefly. Cancel the dialog and
   restart the sign-in.
-- **Dialog stays on "Open website":** The browser helper is not installed or not
+- **Dialog stays on the sign-in step:** The browser helper is not installed or not
   active – without it the code doesn't arrive.
 - **"Connection failed":** Network/cloud not reachable right now – try again later.
 - **Cloud connection shows disconnected while cooking updates arrive.** Compare the time of the last device update with the cloud device-list reading. The two sources update independently.
