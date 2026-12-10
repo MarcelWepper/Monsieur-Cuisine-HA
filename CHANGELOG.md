@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.9.2] – 2026-12-10
+### Fixed
+- `list_recipes_in_list`: removed unsupported `sortBy` query parameters (fixed HTTP 422 code 10005)
+  and added companion-app route fallback.
+- `add_recipes_to_list`: added explicit `isActive` / `listId` fields and header/route fallbacks to
+  resolve HTTP 400 code 10000 on `mc-api.tecpal.com`.
+
 ## [0.9.1] – 2026-12-10
 ### Fixed
 - `rename_recipe_list`: fall back to `PATCH api/v1/bookmarks/customList` if `PUT` returns HTTP 404.

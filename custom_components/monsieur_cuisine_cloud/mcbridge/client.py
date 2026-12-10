@@ -453,15 +453,14 @@ class McClient:
                                    sort_direction: str = "DESC") -> dict[str, Any]:
         if list_id != DEFAULT_LIST_ID:
             await self._require_custom_list(list_id)
-        params = {
-            "filters[listId]": int(list_id),
-            "sortBy[0][field]": sort_field,
-            "sortBy[0][direction]": sort_direction,
-        }
-        data = await self._request_bookmarks(
-            "GET", f"api/v2/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}",
-            params=params,
-        )
+        path_web = f"api/v2/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
+        path_app = f"api/v2/bookmarks/details/page/{int(page)}/size/{int(page_size)}"
+        params = {"filters[listId]": int(list_id)} if list_id != DEFAULT_LIST_ID else None
+        try:
+            data = await self._request_bookmarks("GET", path_web, params=params)
+        except McApiError:
+            data = await self._request("GET", path_app, params=params,
+                                       extra_headers=COMPANION_APP_HEADERS)
         return data if isinstance(data, dict) else {}
 
     async def add_recipes_to_list(self, translation_ids: list[int],
@@ -474,12 +473,40 @@ class McClient:
             items = [{"translationId": tid} for tid in ids] + [
                 {"translationId": tid, "listId": int(list_id)} for tid in ids
             ]
+            items_full = [{"translationId": tid, "listId": DEFAULT_LIST_ID, "isActive": True} for tid in ids] + [
+                {"translationId": tid, "listId": int(list_id), "isActive": True} for tid in ids
+            ]
         else:
             items = [{"translationId": tid} for tid in ids]
-        data = await self._request_bookmarks("POST", "api/v2/bookmarks/recipe",
-                                             json={"bookmarkItem": items})
-        self._favorites = None
-        return data if isinstance(data, dict) else {}
+            items_full = [{"translationId": tid, "listId": DEFAULT_LIST_ID, "isActive": True} for tid in ids]
+
+        candidates = (
+            ("web-full", "api/v2/bookmarks/recipe", WEB_APP_HEADERS, {"bookmarkItem": items_full}),
+            ("web-orig", "api/v2/bookmarks/recipe", WEB_APP_HEADERS, {"bookmarkItem": items}),
+            ("android-full", "api/v2/bookmarks/recipe", COMPANION_APP_HEADERS, {"bookmarkItem": items_full}),
+            ("android-orig", "api/v2/bookmarks/recipe", COMPANION_APP_HEADERS, {"bookmarkItem": items}),
+            ("web-array", "api/v2/bookmarks/recipe", WEB_APP_HEADERS, items_full),
+            ("android-root", "api/v2/bookmarks", COMPANION_APP_HEADERS, {"bookmarkItem": items_full}),
+            ("android-sync", "api/v2/bookmarks/sync", COMPANION_APP_HEADERS, {"bookmarkItem": items_full}),
+        )
+        last_err: McApiError | None = None
+        for label, path, headers, body in candidates:
+            try:
+                if headers is WEB_APP_HEADERS:
+                    data = await self._request_bookmarks("POST", path, json=body)
+                else:
+                    data = await self._request("POST", path, json=body, extra_headers=headers)
+                _LOGGER.warning("add_recipes_to_list succeeded with variant %s (%s)", label, path)
+                self._favorites = None
+                return data if isinstance(data, dict) else {}
+            except McApiError as err:
+                _LOGGER.warning(
+                    "add_recipes_to_list variant %s (%s) failed: HTTP %s code=%s message=%r data=%r",
+                    label, path, err.status, err.code, err.message, err.data,
+                )
+                last_err = err
+        assert last_err is not None
+        raise last_err
 
     async def remove_recipes_from_list(self, translation_ids: list[int],
                                        list_id: int = DEFAULT_LIST_ID) -> dict[str, Any]:
