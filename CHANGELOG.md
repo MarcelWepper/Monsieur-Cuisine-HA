@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.9.1] – 2026-12-10
+### Fixed
+- `rename_recipe_list`: fall back to `PATCH api/v1/bookmarks/customList` if `PUT` returns HTTP 404.
+- Log the vendor's error message and validation details when bookmark/list requests fail.
+
 ## [0.9.0] – 2026-12-10
 ### Added
 - **Custom recipe lists & favourites services:**

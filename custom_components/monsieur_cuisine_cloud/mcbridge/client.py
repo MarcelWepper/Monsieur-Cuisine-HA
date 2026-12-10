@@ -368,9 +368,20 @@ class McClient:
             return await self._request(method, path, params=params, json=json,
                                        extra_headers=WEB_APP_HEADERS)
         except McApiError as err:
+            _LOGGER.warning(
+                "Bookmark %s %s (web) failed: HTTP %s code=%s message=%r data=%r",
+                method, path, err.status, err.code, err.message, err.data,
+            )
             if err.status == 400 and err.code == 90002:
-                return await self._request(method, path, params=params, json=json,
-                                           extra_headers=COMPANION_APP_HEADERS)
+                try:
+                    return await self._request(method, path, params=params, json=json,
+                                               extra_headers=COMPANION_APP_HEADERS)
+                except McApiError as err2:
+                    _LOGGER.warning(
+                        "Bookmark %s %s (android) failed: HTTP %s code=%s message=%r data=%r",
+                        method, path, err2.status, err2.code, err2.message, err2.data,
+                    )
+                    raise
             raise
 
     @staticmethod
@@ -416,11 +427,17 @@ class McClient:
         if not clean or len(clean) > MAX_LIST_NAME_LENGTH:
             raise ValueError(f"List name must be 1-{MAX_LIST_NAME_LENGTH} characters")
         item = await self._require_custom_list(list_id)
-        data = await self._request_bookmarks("PUT", "api/v1/bookmarks/customList", json=[{
+        body = [{
             "listId": int(list_id),
             "name": clean,
             "isActive": ("isActive" not in item) or bool(item.get("isActive")),
-        }])
+        }]
+        try:
+            data = await self._request_bookmarks("PUT", "api/v1/bookmarks/customList", json=body)
+        except McApiError as err:
+            if err.status != 404:
+                raise
+            data = await self._request_bookmarks("PATCH", "api/v1/bookmarks/customList", json=body)
         return self._extract_custom_lists(data)
 
     async def delete_custom_list(self, list_id: int) -> list[dict[str, Any]]:
