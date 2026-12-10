@@ -1,4 +1,5 @@
 """Zwei Geräte im Konto (Smart MC3.0 + Compact MC0.5): Live-Status getrennt je Gerät."""
+import asyncio
 import json
 
 from test_live_reconnect import NS, _coord
@@ -12,24 +13,28 @@ def _meldung(dev, model, extra):
 
 
 def test_compact_und_smart_getrennt():
-    c = _coord()
-    c._verarbeiten(_meldung("MCCompact1", "MC0.5",
-                            {"temperatureValue": 50, "speedLevel": 1,
-                             "remainingTime": 90000, "totalTime": 120000}))
-    c._verarbeiten(_meldung("MCSmart1", "MC3.0", {"temperature": 100, "speed": 3}))
+    async def ablauf():
+        c = _coord()
+        c._verarbeiten(_meldung("MCCompact1", "MC0.5",
+                                {"temperatureValue": 50, "speedLevel": 1,
+                                 "remainingTime": 90000, "totalTime": 120000}))
+        c._verarbeiten(_meldung("MCSmart1", "MC3.0", {"temperature": 100, "speed": 3}))
+        for timer in c._expiry.values():
+            timer.cancel()
+        return c
+
+    c = asyncio.run(ablauf())
     assert set(c.data) == {"MCCompact1", "MCSmart1"}
     compact = c.data["MCCompact1"]
     assert compact.speed == 1.0
     assert compact.remaining_seconds == 90
     assert c.data["MCSmart1"].speed == 3.0
-    assert not c.stale("MCCompact1") and not c.stale("MCSmart1")
-    assert c.stale("unbekannt")
 
 
 def test_fremdes_modell_weiter_ignoriert():
     c = _coord()
     c._verarbeiten(_meldung("X", "MC9.9", {"speed": 2}))
-    assert c.data is None
+    assert not c.data
 
 
 # Echte Compact-Rahmen (2 min, 50 °C, Stufe 1): läuft, danach beendet.
