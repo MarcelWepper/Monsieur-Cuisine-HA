@@ -266,9 +266,9 @@ class McRecipePanel extends HTMLElement {
         .chips{display:flex;flex-wrap:wrap;gap:8px}
         .chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:4px 14px;border-radius:999px;font-size:14px;
           --mdc-icon-size:18px;background:transparent;border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,transparent)}
-        .chip[aria-pressed=true]{font-weight:600;border-color:var(--primary-color,Highlight);
+        .chip[aria-checked=true]{font-weight:600;border-color:var(--primary-color,Highlight);
           background:color-mix(in srgb,var(--primary-color,Highlight) 22%,var(--card-background-color,Canvas))}
-        .chip[data-list="0"][aria-pressed=true] ha-icon{color:#e5484d}
+        .chip[data-list="0"][aria-checked=true] ha-icon{color:#e5484d}
         #saveBox{flex:1 1 100%} .save-label{margin:6px 0;font-size:14px;opacity:.8}
         .empty{grid-column:1/-1;display:grid;justify-items:center;gap:8px;padding:36px 16px;text-align:center;opacity:.85;
           color:var(--primary-text-color,CanvasText);--mdc-icon-size:48px}
@@ -1051,11 +1051,12 @@ class McRecipePanel extends HTMLElement {
     const member = known || new Set(recipe.favorite ? [0] : []);
     for (const list of this.lists) {
       const on = member.has(list.id), chip = this.node("button", "chip");
-      chip.type = "button"; chip.dataset.list = list.id;
-      chip.setAttribute("aria-pressed", String(on));
+      // Not aria-pressed: result rows use that, and the chips sit between them.
+      chip.type = "button"; chip.dataset.list = list.id; chip.setAttribute("role", "checkbox");
+      chip.setAttribute("aria-checked", String(on));
       chip.append(this.icon(list.id === 0 ? (on ? "heart" : "heart-outline") : (on ? "check" : "plus")), this.listTitle(list));
       chip.onclick = () => this.run(async () => {
-        const add = chip.getAttribute("aria-pressed") !== "true";
+        const add = chip.getAttribute("aria-checked") !== "true";
         const result = await this.ws(add ? "list_add" : "list_remove", {account:this.account.id, list_id:list.id,
           ...(recipe.translation_id != null ? {translation_id:recipe.translation_id} : {recipe_id:Number(recipe.id)})});
         if (result?.translation_id != null) recipe.translation_id = result.translation_id;

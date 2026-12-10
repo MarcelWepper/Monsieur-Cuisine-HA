@@ -335,7 +335,7 @@ for (const language of ["en", "de"]) {
     // The list chips on a card save the recipe to another list.
     await el("listItems").locator("details summary").first().click();
     const favouriteChip = el("listItems").locator('.chip[data-list="0"]').first();
-    assert.equal(await favouriteChip.getAttribute("aria-pressed"), "true");
+    assert.equal(await favouriteChip.getAttribute("aria-checked"), "true");
     await el("listItems").locator('.chip[data-list="7"]').first().click();
     await page.waitForFunction(() => calls.some(req => req.action === "list_add"));
     assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "list_add"); return [r.list_id, r.translation_id]; }), [7, 50]);
