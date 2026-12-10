@@ -624,6 +624,21 @@ class CyprusAccount(IsolatedAsyncioTestCase):
             add.assert_awaited_once_with([1003], list_id=0)
             await command("list_remove", list_id=0, translation_id=1017)
             remove.assert_awaited_once_with([1017], list_id=0)
+        # A new photo for an own recipe: read, upload both sizes, save with the new media IDs.
+        jpeg = base64.b64encode(b"\xff\xd8\xff" + b"0" * 32 + b"\xff\xd9").decode()
+        stored = {"id": 3, "title": "Soup", "status": "private-publish", "languageLocale": "de-DE",
+                  "servingSizes": [{"id": 9, "amount": 2, "unit": "Portionen", "preparationTime": 5,
+                                    "readyInTime": 20, "ingredientGroups": [], "steps": []}],
+                  "thumbnail": {"landscapeMedia": {"url": "https://fixture.invalid/new.jpg"}}}
+        with patch.object(client, "get_own_recipe", AsyncMock(return_value=stored)), \
+                patch.object(client, "upload_cover", AsyncMock(side_effect=[41, 42])) as upload, \
+                patch.object(client, "update_recipe", AsyncMock()) as update:
+            changed = await command("cover", recipe_id=3, private_cover={"details": jpeg, "thumbnail": jpeg})
+        self.assertEqual(changed, {"image": "https://fixture.invalid/new.jpg", "status": "private-publish"})
+        self.assertEqual([c.args[1] for c in upload.await_args_list], ["details", "thumbnail"])
+        sent = update.await_args.args[1]
+        self.assertEqual((sent["detailsImage"]["landscapeMediaId"], sent["thumbnail"]["landscapeMediaId"]), (41, 42))
+        self.assertEqual(sent["status"], "private-publish")
         groups = await command("shopping")
         self.assertEqual(groups["recipes"][0]["name"], "Classic lángos")
         url = str(self.server.make_url("/soup"))

@@ -22,7 +22,8 @@ const words = {
   deleteList: ["Delete list", "Liste löschen"], listName: ["List name", "Listenname"], saveList: ["Save", "Speichern"],
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
-  removedFromList: ["Removed from", "Entfernt aus"], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
+  removedFromList: ["Removed from", "Entfernt aus"], changePhoto: ["Change photo", "Foto ändern"],
+  photoChanged: ["New photo saved", "Neues Foto gespeichert"], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
   recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
   favEmpty: ["No favourites yet. Find a recipe under Recipes and tap ♥ Favourites.", "Noch keine Favoriten. Such ein Rezept unter Rezepte und tippe auf ♥ Favoriten."],
   listNoRecipes: ["No recipes in this list yet. Add them from the search under Recipes.", "Noch keine Rezepte in dieser Liste. Füge sie über die Suche unter Rezepte hinzu."],
@@ -261,6 +262,10 @@ class McRecipePanel extends HTMLElement {
         .rcard details>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;--mdc-icon-size:18px}
         .rcard details>.chips{padding:2px 10px 12px}
         .icon-link{display:inline-flex;align-items:center;gap:6px;--mdc-icon-size:18px}
+        /* The native file input lies over the button: on iPhone a hidden input clicked by script is unreliable. */
+        .file-btn{position:relative;overflow:hidden;cursor:pointer;margin:0}
+        .file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0;width:100%;height:100%}
+        #photoBox{flex:1 1 100%;display:flex}
         button.ghost,a.ghost{background:transparent;border-color:color-mix(in srgb,var(--primary-text-color,CanvasText) 28%,transparent)}
         button.danger{color:var(--error-color,#c62828);border-color:color-mix(in srgb,var(--error-color,#c62828) 45%,transparent)}
         .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -351,7 +356,7 @@ class McRecipePanel extends HTMLElement {
       <output id="count" aria-live="polite"></output><div id="items"></div><button id="back">${this.t("back")}</button><button id="more">${this.t("more")}</button>
       <div id="actions" hidden><button id="open">${this.t("open")}</button><a id="web" class="button" target="_blank" rel="noopener noreferrer">${this.t("web")} ↗</a><output id="status" aria-live="polite"></output>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
-      <div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
+      <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary>${this.t("own")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
       <details id="edit"><summary>${this.t("editRecipe")}</summary><textarea id="json" aria-label="${this.t("editRecipe")}" rows="8" style="box-sizing:border-box;width:100%"></textarea><button id="recheck">${this.t("recheck")}</button></details>
       <pre id="preview"></pre><div id="photoTools" hidden><label>${this.t("photo")}<input id="photo" type="file" accept="image/*"></label>
@@ -779,6 +784,9 @@ class McRecipePanel extends HTMLElement {
         button.after(actions);
         actions.hidden = false;
         this.renderSaveChips();
+        const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
+        photo.replaceChildren(...(change ? [change] : []));
+        photo.hidden = !change;
         this.status();
       };
       items.append(button);
@@ -1027,6 +1035,8 @@ class McRecipePanel extends HTMLElement {
       link.append(this.icon("open-in-new"), this.t("web"));
       actions.append(link);
     }
+    const photo = this.photoButton(recipe, () => this.loadListRecipes(this.listPage));
+    if (photo) actions.append(photo);
     if (this.account.write && recipe.translation_id != null) {
       const remove = this.node("button", "ghost danger remove", this.t("remove"));
       remove.type = "button";
@@ -1071,6 +1081,27 @@ class McRecipePanel extends HTMLElement {
       wrap.append(chip);
     }
     return wrap;
+  }
+  // Own recipes only: the photo comes from the gallery (or camera), cropped like a new cover.
+  photoButton(recipe, done) {
+    const own = recipe.source === "own" || /^(private|draft)/.test(String(recipe.status || ""));
+    if (!own || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
+    const label = this.node("label", "button ghost icon-link file-btn"), input = document.createElement("input");
+    input.type = "file"; input.accept = "image/*"; input.setAttribute("aria-label", this.t("changePhoto"));
+    label.append(this.icon("image-edit-outline"), this.t("changePhoto"), input);
+    input.onchange = () => this.run(async () => {
+      const file = input.files[0];
+      input.value = "";
+      if (!file) return;
+      const cover = await prepareCover(file, 0.5);
+      const result = await this.ws("cover", {account:this.account.id, recipe_id:Number(recipe.id),
+        private_cover:{...cover, ai_generated:false}});
+      if (result?.image) recipe.image = result.image;
+      this.message(this.t("photoChanged") + ": " + (recipe.title || ""));
+      await this.refreshLists();
+      if (done) await done();
+    });
+    return label;
   }
   renderSaveChips() {
     const recipe = this.selected, box = this.el("saveBox");

@@ -521,6 +521,9 @@
     },
     "list_write_failed": {
       "message": "Monsieur Cuisine hat die Listenänderung nicht angenommen. Die Listen wurden neu geladen."
+    },
+    "invalid_cover": {
+      "message": "Wähle ein Foto mit mindestens 1560 × 945 Pixeln und höchstens 16 MB."
     }
   },
   "issues": {

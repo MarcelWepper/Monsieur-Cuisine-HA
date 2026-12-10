@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.3.0] – 2026-12-10
+
+### Added
+- **Change photo** for own recipes, on their cards in the Favourites tab and on a selected own
+  recipe in the search. The photo comes from the gallery or camera (at least 1560 × 945) and is
+  cropped like a new cover; the recipe is saved again with the new picture.
+
 ## [1.2.0] – 2026-12-10
 
 ### Changed
