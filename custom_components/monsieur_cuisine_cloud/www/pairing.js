@@ -61,29 +61,51 @@ async function readCode(file, progress) {
     }
     const width = image.naturalWidth, height = image.naturalHeight;
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    const decode = (x, y, w, h, limit) => {
+    const drawRegion = (x, y, w, h, limit) => {
       const ratio = Math.min(1, limit / Math.max(w, h));
       canvas.width = Math.max(1, Math.round(w * ratio));
       canvas.height = Math.max(1, Math.round(h * ratio));
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
       context.drawImage(image, x, y, w, h, 0, 0, canvas.width, canvas.height);
-      return decodeCanvas(context);
+      return context.getImageData(0, 0, canvas.width, canvas.height);
     };
-    const full = decode(0, 0, width, height, 1800);
-    if (full) return full;
-    // Preserve fine modules outside the centre of a high-resolution camera photo.
-    // Overlap adjacent tiles so a QR crossing a tile boundary is still complete.
-    const side = Math.min(1600, width, height);
-    const origins = span => {
-      const count = Math.ceil((span - side) / (side * 0.65));
-      return Array.from({length: count + 1}, (_, i) => count ? Math.round(i * (span - side) / count) : 0);
+    const tryModes = (pixels, invert = false) => {
+      const opts = { inversionAttempts: invert ? "attemptBoth" : "dontInvert" };
+      // 1. Dark-red QR on grey-white LCD (Monsieur Cuisine Smart): min(G, B) gives maximum contrast.
+      const redBoost = enhanceRedQr(pixels);
+      const fromRed = globalThis.jsQR(redBoost.data, redBoost.width, redBoost.height, opts)?.data;
+      if (fromRed) return fromRed;
+      // 2. Box-blurred min(G, B) removes LCD pixel-grid moire.
+      const smooth = boxBlurGray(redBoost);
+      const fromSmooth = globalThis.jsQR(smooth.data, smooth.width, smooth.height, opts)?.data;
+      if (fromSmooth) return fromSmooth;
+      // 3. Original RGB fallback (for black/blue/printed QR codes).
+      return globalThis.jsQR(pixels.data, pixels.width, pixels.height, opts)?.data;
     };
-    const tiles = origins(width).flatMap(x => origins(height).map(y => [x, y]));
-    const distance = ([x, y]) => Math.hypot(x + side / 2 - width / 2, y + side / 2 - height / 2);
-    tiles.sort((a, b) => distance(a) - distance(b));
-    for (const [i, [x, y]] of tiles.entries()) {
-      progress(i + 1, tiles.length);
+
+    // Multi-scale full frame first: lower resolutions average out LCD moire while keeping the whole QR intact.
+    const scales = [1000, 1400, 750, 1800, 2200];
+    for (const [i, limit] of scales.entries()) {
+      progress(i + 1, scales.length + 5);
       await new Promise(resolve => setTimeout(resolve, 0));
-      const code = decode(x, y, side, side, side);
+      const code = tryModes(drawRegion(0, 0, width, height, limit));
+      if (code) return code;
+    }
+
+    // Percentage-based centre & overlapping 65% crops for photos taken from further away.
+    const cropW = Math.round(width * 0.65), cropH = Math.round(height * 0.65);
+    const regions = [
+      [Math.round((width - cropW) / 2), Math.round((height - cropH) / 2), cropW, cropH],
+      [0, 0, cropW, cropH],
+      [width - cropW, 0, cropW, cropH],
+      [0, height - cropH, cropW, cropH],
+      [width - cropW, height - cropH, cropW, cropH],
+    ];
+    for (const [i, [x, y, w, h]] of regions.entries()) {
+      progress(scales.length + i + 1, scales.length + regions.length);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const code = tryModes(drawRegion(x, y, w, h, 1200), i === 0);
       if (code) return code;
     }
   } finally {
@@ -92,10 +114,53 @@ async function readCode(file, progress) {
   }
 }
 
+function enhanceRedQr(pixels) {
+  const { width, height, data } = pixels;
+  const out = new Uint8ClampedArray(data.length);
+  let lo = 255, hi = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const v = data[i + 1] < data[i + 2] ? data[i + 1] : data[i + 2];
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < data.length; i += 4) {
+    const v = data[i + 1] < data[i + 2] ? data[i + 1] : data[i + 2];
+    const norm = ((v - lo) * 255) / span;
+    out[i] = out[i + 1] = out[i + 2] = norm;
+    out[i + 3] = 255;
+  }
+  return new ImageData(out, width, height);
+}
+
+function boxBlurGray(pixels) {
+  const { width, height, data } = pixels;
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < height; y++) {
+    const y0 = y > 0 ? y - 1 : 0;
+    const y2 = y + 1 < height ? y + 1 : height - 1;
+    for (let x = 0; x < width; x++) {
+      const x0 = x > 0 ? x - 1 : 0;
+      const x2 = x + 1 < width ? x + 1 : width - 1;
+      const sum =
+        data[(y0 * width + x0) * 4] + data[(y0 * width + x) * 4] + data[(y0 * width + x2) * 4] +
+        data[(y * width + x0) * 4] + data[(y * width + x) * 4] + data[(y * width + x2) * 4] +
+        data[(y2 * width + x0) * 4] + data[(y2 * width + x) * 4] + data[(y2 * width + x2) * 4];
+      const v = (sum / 9) | 0;
+      const idx = (y * width + x) * 4;
+      out[idx] = out[idx + 1] = out[idx + 2] = v;
+      out[idx + 3] = 255;
+    }
+  }
+  return new ImageData(out, width, height);
+}
+
 function decodeCanvas(context) {
   const {width, height} = context.canvas;
   const pixels = context.getImageData(0, 0, width, height);
-  return globalThis.jsQR(pixels.data, width, height)?.data;
+  const red = enhanceRedQr(pixels);
+  return globalThis.jsQR(red.data, width, height, { inversionAttempts: "dontInvert" })?.data ||
+    globalThis.jsQR(pixels.data, width, height)?.data;
 }
 
 class SmartPairingPanel extends HTMLElement {

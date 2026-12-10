@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.8.2] – 2026-12-10
+### Fixed
+- **QR detection on photos of the Smart's red LCD QR code:**
+  - Added green/blue-channel contrast boost (`min(G, B)` + contrast stretch) and 3×3 box blur to
+    suppress LCD pixel-grid moiré on the Monsieur Cuisine Smart's dark-red QR code.
+  - Replaced fixed 1600 px tiling (which cut off corners on close-up phone photos) with multi-scale
+    full-frame decoding (`1000`, `1400`, `750`, `1800`, `2200` px) plus percentage-based 65% crops.
+
 ## [0.8.1] – 2026-12-10
 ### Changed
 - **Auto-generated cover with recipe title:** When saving a private recipe with `private: true`
