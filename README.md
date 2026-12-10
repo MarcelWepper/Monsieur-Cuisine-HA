@@ -160,6 +160,39 @@ captcha is never bypassed.
 
 Step-by-step: [`docs/SETUP.md`](docs/SETUP.md) (Deutsch: [`docs/EINRICHTUNG.md`](docs/EINRICHTUNG.md)).
 
+## Sign in with a coding agent
+
+An AI coding agent that controls Home Assistant through an MCP server (for
+example [ha-mcp](https://github.com/homeassistant-ai/ha-mcp)) can do the whole
+setup except the Lidl sign-in itself:
+
+1. **Agent:** start the config flow for `monsieur_cuisine_cloud` with the region
+   (`{"region": "DE"}` or `{"region": "CY"}`), then answer the menu with
+   `login_manual`. With ha-mcp:
+   `ha_set_integration(domain="monsieur_cuisine_cloud", config={"region": "DE"})`, then
+   `ha_set_integration(domain=…, flow_id=…, menu_choice="login_manual")`.
+2. **Agent → user:** pass on the sign-in link from the step's description
+   (`…/api/monsieur_cuisine_cloud/start?flow=…&s=…&m=1`) with three instructions:
+   open a new tab on a computer and open the browser console there first
+   (Chrome ⌥⌘J / Ctrl+Shift+J), then load the link and sign in, then copy the red
+   line `Failed to launch 'lidl-com.monsieur-cuisine.companion://login/prod?code=…'`
+   back into the chat.
+3. **Agent:** submit that line unchanged as the form field `redirect`
+   (`ha_set_integration(domain=…, flow_id=…, config={"redirect": "<line>"})`).
+   The code is single-use and expires within minutes, so submit it right away.
+
+Notes for agents:
+- Never type, read or store the user's Lidl password, and never try to solve
+  or bypass the captcha. The user signs in themselves.
+- Browser-automation extensions usually cannot see this redirect: query values
+  are masked, response headers are hidden, and Chrome's "Failed to launch" line
+  is not passed to extension console capture. Ask the user to copy it.
+- Signing in from a phone or tablet cannot work (the Monsieur Cuisine app takes
+  the code, and there are no developer tools).
+- A flow left open for long may be closed by Home Assistant; start a new one and
+  send a fresh link.
+- Re-login works the same way through the entry's reauthentication flow.
+
 ## Removal
 
 1. Settings → Devices & Services → *Monsieur Cuisine Cloud* → ⋮ → **Delete**.
