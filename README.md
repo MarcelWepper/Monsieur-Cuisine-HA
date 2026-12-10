@@ -272,6 +272,7 @@ The `mcbridge` library has no dependency on Home Assistant.
   #8, #9 and #10 by @Cryptoom (region-aware sign-in, Smart pairing and recipe
   panel, editable shopping list).
 - **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`).
+- **Icon:** chef hat and cloud from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0).
 - **Maintained by** [@MarcelWepper](https://github.com/MarcelWepper).
 
 Unofficial, not affiliated with Lidl, SilverCrest or Tecpal.

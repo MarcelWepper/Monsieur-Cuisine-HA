@@ -346,7 +346,7 @@ async def test_recipe_list_services(hass: HomeAssistant, config_entry, mock_clou
             blocking=True, return_response=True,
         )
         assert in_list["total"] == 1
-        assert in_list["recipes"][0]["translationId"] == 9001
+        assert in_list["recipes"][0]["translation_id"] == 9001
 
         removed = await hass.services.async_call(
             DOMAIN, "remove_recipes_from_list", {"list_id": 1, "translation_ids": [9001]},

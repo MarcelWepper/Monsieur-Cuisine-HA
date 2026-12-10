@@ -4,6 +4,21 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.0.0] – 2026-12-10
+First stable release.
+
+### Added
+- Own icon (chef hat and cloud, from Material Design Icons) instead of the original's icon.
+
+### Changed
+- `list_recipes_in_list` returns a compact summary per recipe (`translation_id`, `recipe_id`,
+  `name`, times, complexity, rating, `url`, `image`, `lists`, `added`) instead of the full recipe.
+
+### Verified live
+- Sign-in without the browser helper, Smart pairing (photo of the QR code), live cooking status,
+  shopping list, weekly planner, private recipes with generated cover, and all recipe-list
+  services (encrypted companion routes).
+
 ## [0.9.3] – 2026-12-10
 ### Fixed
 - Recipe lists: `rename_recipe_list`, `list_recipes_in_list`, `add_recipes_to_list` and

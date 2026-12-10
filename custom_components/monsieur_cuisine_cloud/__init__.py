@@ -367,6 +367,25 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     return response
 
 
+
+def _recipe_summary(row: dict) -> dict:
+    """One bookmark row reduced to what an action caller needs (the cloud sends the whole recipe)."""
+    recipe = row.get("recipe") if isinstance(row.get("recipe"), dict) else {}
+    thumb = recipe.get("thumbnail") if isinstance(recipe.get("thumbnail"), dict) else {}
+    return {
+        "translation_id": row.get("translationId", recipe.get("translationId")),
+        "recipe_id": recipe.get("id"),
+        "name": recipe.get("name"),
+        "duration_min": recipe.get("duration"),
+        "preparation_min": recipe.get("preparationDuration"),
+        "complexity": recipe.get("complexity"),
+        "rating": recipe.get("rating"),
+        "url": recipe.get("url"),
+        "image": thumb.get("landscape"),
+        "lists": [info.get("name") for info in row.get("listInfo") or [] if isinstance(info, dict)],
+        "added": row.get("lastUpdated"),
+    }
+
 def _service_reason(err: McApiError) -> str:
     reason = f"HTTP {err.status}"
     if type(err.code) is int:
@@ -572,7 +591,8 @@ def _register_services(hass: HomeAssistant) -> None:
             "page": data.get("currentPage", call.data["page"]),
             "total_pages": data.get("totalPage", 1),
             "total": data.get("total", 0),
-            "recipes": data.get("bookmarks", data.get("recipes", [])),
+            "recipes": [_recipe_summary(row) for row in data.get("bookmarks", data.get("recipes", []))
+                        if isinstance(row, dict)],
         }
 
     async def add_recipes_to_list(call: ServiceCall) -> dict[str, Any]:
