@@ -78,7 +78,8 @@ from `config_flow.py` must also be stubbed or loaded there.
   the companion app's **encrypted** routes work (`_request_encrypted`, see
   `docs/WEB-API-BOOKMARKS.md`). Verified live on 2026-12-10: list, create, rename, delete, list
   contents, add, remove, favourites (list 0), and `bookmark_memberships()` (favourites appear as
-  `listId 0`).
+  `listId 0`). Removing from the favourites uses `forceDelete`, which empties **every** list; since
+  1.3.1 `remove_recipes_from_list` re-adds the recipe's other lists right after.
 - **Sidebar panel (`www/recipes.js`, `recipe_panel.py`).** Tabs: Recipes, Favourites, Shopping,
   Planner. The Favourites tab has list tiles (cover collage from `coverPhoto`), recipe cards, and
   one chip per list (`role=checkbox`, `aria-checked`; never `aria-pressed`, which marks the search
@@ -88,10 +89,9 @@ from `config_flow.py` must also be stubbed or loaded there.
 
 ## Open work, roughly in order
 
-1. **HACS default store.** v1.3.0 is the current release; all checks pass. The application PR to
-   `hacs/default` (one line `"MarcelWepper/Monsieur-Cuisine-HA",` in `integration`, PR template
-   filled with the release and the HACS/hassfest run links) is **drafted but not opened**. Marcel
-   must approve the text before it is opened from his fork `MarcelWepper/default`.
+1. **HACS default store.** Application PR https://github.com/hacs/default/pull/16144 is open
+   (opened 2026-12-10, approved by Marcel). The failing "Require Pull Request labels" check is
+   normal until a HACS maintainer labels it. Answer reviewer questions; don't request reviews.
 2. **Live check of Change photo** (if Marcel reports a problem: read the HA log for
    `recipe_save_failed`).
 3. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances without a
