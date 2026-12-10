@@ -89,3 +89,16 @@ Use the same workflow in Claude, Codex or a ChatGPT client that already has auth
 Compare the complete original instructions, ingredients, yield, preparation, accessories and machine settings with the preview. Look for ingredients named only in the title, omitted finishing steps and ungrounded temperature, speed or time. Word matching produces review hints and cannot establish culinary correctness. After edits request a new preview. Save a draft or pick an authorized photo (JPG or PNG, at least 1560 × 945 pixels), inspect the crop, mark AI-generated artwork where appropriate and choose **Save privately with image**. The panel saves the new recipe twice: the manufacturer keeps a first save as a draft and the second makes it private. The message **Private recipe verified** with the recipe number confirms status, title, both images, ingredients and steps. This path created a private recipe in a Cyprus account on 30 November 2026. After **Private recipe verification incomplete**, open **My Recipes**: a recipe that is still a draft can be finished there with **Edit**, **Preview**, **Complete Recipe**, **Save to Private** and **Confirm and Save**. Do not save again from HA. For an original generated image, obtain the user's provider choice and spending limit first. Keep generation optional. The private import creates a new recipe. After an uncertain response, look up the saved title before another create.
 
 For external recipe discovery show sources, language, servings and documented time. The native panel also searches the localized MC catalogue, community recipes and accessible favourites. A favourite can also be an own or catalogue recipe. An unavailable source is shown in the results. No kitchen appliance action is necessary to verify a private recipe save.
+
+## Private recipes without a photo (`v0.8.1+`)
+
+Pass `private: true` (with `prepTime`, `totalTime`, ingredients and steps) to `monsieur_cuisine_cloud.send_recipe` without `private_cover`. The integration automatically generates a dark cover (`#223843`) with centred white recipe title text at `1560×945` and `780×473`, ready for `monsieur_cuisine_cloud.open_recipe_on_smart`.
+
+## Custom recipe lists & favourites (`v0.9.0+`)
+
+- `monsieur_cuisine_cloud.list_recipe_lists` — returns all custom lists plus `id: 0` (all favourites).
+- `monsieur_cuisine_cloud.create_recipe_list` — creates a custom list (`name`, 1–50 chars, up to 50 lists).
+- `monsieur_cuisine_cloud.rename_recipe_list` — renames a custom list (`list_id`, `name`).
+- `monsieur_cuisine_cloud.delete_recipe_list` — deletes a custom list (`list_id`; recipes remain in favourites).
+- `monsieur_cuisine_cloud.list_recipes_in_list` — lists recipes in a list (`list_id`, `page`, `page_size`).
+- `monsieur_cuisine_cloud.add_recipes_to_list` / `remove_recipes_from_list` — adds or removes recipes (`list_id`, `translation_ids` or `recipe_ids`).

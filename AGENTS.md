@@ -62,27 +62,33 @@ from `config_flow.py` must also be stubbed or loaded there.
 - **External step URL.** The Home Assistant frontend opens only absolute `http(s)` URLs
   and silently drops a relative path.
 - **iPhone.**
-  - Clicking a `display:none` file input does nothing.
-  - In the Home Assistant companion app, `capture="environment"` crashed the app (0.7.1).
-    Since 0.7.2: no `capture` attribute, and no live scan in the app. Not yet verified
-    on a device.
-- **Opening a recipe on the Smart.** It only works for recipes saved as private, and a
-  private recipe needs a cover: details at least 1560×945, thumbnail 780×473, both as
-  base64 JPEG. Drafts are refused (`catalogue_unavailable`). Sending a large base64
-  image through an MCP tool call is impractical.
+  - Clicking a `display:none` or `pointer-events:none` file input inside Shadow DOM is
+    unreliable on iOS. Since `0.8.1`, the native `<input type="file">` overlays the
+    "Scan a photo" button directly, and expired `flow_id` URLs auto-recover.
+  - In the Home Assistant companion app, `capture="environment"` crashed the app (0.7.1);
+    live scan is hidden in the app.
+  - The Smart's QR code is dark red on a grey-white LCD with moiré. Since `0.8.2`,
+    `pairing.js` extracts `min(G, B)` + contrast stretch, 3×3 box blur, and multi-scale
+    full-frame decoding. **Verified live on iPhone 2026-12-10 (`ha-monsieur-cuisine` paired).**
+- **Opening a recipe on the Smart.** Works for private recipes. Since `0.8.0`/`0.8.1`,
+  `send_recipe` with `private: true` (and no `private_cover`) auto-generates a dark cover
+  (`#223843`) with centred white recipe title text at 1560×945 and 780×473, so
+  `send_recipe(private=true)` + `open_recipe_on_smart` works in two calls.
+- **Custom recipe lists (`v0.9.0`).** Seven services are registered (`list_recipe_lists`,
+  `create_recipe_list`, `rename_recipe_list`, `delete_recipe_list`, `list_recipes_in_list`,
+  `add_recipes_to_list`, `remove_recipes_from_list`). Live-tested 2026-12-10 against
+  `mc-api.tecpal.com`: `list`, `create`, `delete` work; `rename` returned HTTP 404 and
+  `list_recipes_in_list` returned HTTP 422 (code 10005).
 
 ## Open work, roughly in order
 
-1. **Recipes on the Smart without a photo.** Generate a default cover inside the
-   integration (a plain JPEG at the required size) when no `private_cover` is given. Then
-   `send_recipe` + `open_recipe_on_smart` works in two calls. Marcel does not care about
-   the picture.
-2. **Pairing in the iOS companion app.** Verify that 0.7.2 no longer crashes and that the
-   photo picker reads the QR code.
-3. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances
+1. **Refine `rename_recipe_list` (HTTP 404) and `list_recipes_in_list` (HTTP 422)** against
+   `mc-api.tecpal.com`, and live-verify `add_recipes_to_list` / `remove_recipes_from_list`
+   for both catalogue and own private recipes.
+2. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances
    without a reload, icon translations, stale devices, strict typing, config-flow coverage
    in the Home Assistant harness, and the protocol code as a PyPI library.
-4. **English code and comments.** About half are still German.
+3. **English code and comments.** About half are still German.
 
 ## Rules
 
