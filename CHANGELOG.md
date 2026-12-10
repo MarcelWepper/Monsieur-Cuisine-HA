@@ -10,6 +10,15 @@ affiliated with Lidl, SilverCrest or Tecpal.
   and no photo, the generated cover now renders a dark slate-teal background with a subtle border
   and centred white recipe title text (using Pillow in Home Assistant, with solid-JPEG fallback).
 
+### Fixed
+- **Pairing page buttons disabled / not clickable on iOS:**
+  - Opening the pairing link from *Configure* closes the original `flow_id` when navigating away,
+    leaving all buttons disabled. `pairing.js` now automatically opens a fresh options flow when
+    the `flow_id` in the URL has expired.
+  - Replaced programmatic `input.click()` on a hidden 1×1 `pointer-events: none` file input inside
+    Shadow DOM with a native `<input type="file">` overlaid directly on the "Scan a photo" button
+    so iOS Safari and the Home Assistant Companion App open the photo picker reliably on tap.
+
 ## [0.8.0] – 2026-12-10
 ### Added
 - **Private recipes without a photo (`private: true`).** `monsieur_cuisine_cloud.send_recipe` now

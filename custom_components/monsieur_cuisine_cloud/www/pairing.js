@@ -118,18 +118,25 @@ class SmartPairingPanel extends HTMLElement {
         :host { display:block; min-height:100%; color:var(--primary-text-color); }
         main { margin:auto; max-width:32rem; padding:32px 20px; font:inherit; }
         h1 { font-size:1.5rem; } p { line-height:1.5; }
-        button { font:inherit; padding:12px 20px; border:0; border-radius:8px;
-                 background:var(--primary-color); color:var(--text-primary-color, white); cursor:pointer; }
+        button, .camera-btn { font:inherit; padding:12px 20px; border:0; border-radius:8px;
+                 background:var(--primary-color); color:var(--text-primary-color, white); cursor:pointer;
+                 display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; }
+        .camera-btn { position:relative; overflow:hidden; margin:0; }
+        .camera-btn.disabled { opacity:.6; pointer-events:none; }
         video { width:100%; max-height:48vh; margin:.6rem 0; } [hidden] { display:none !important; }
-        /* iOS (Safari, Home Assistant app) ignores click() on a display:none file input, so keep it rendered but invisible. */
-        .file { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none; } button:disabled { opacity:.6; } a { color:var(--primary-color); }
+        /* Overlay the native file input directly on the button so iOS Safari and the HA companion app
+           handle the tap natively without programmatic input.click() inside Shadow DOM. */
+        .file { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:100px; }
+        button:disabled { opacity:.6; } a { color:var(--primary-color); }
         details { margin-top:1rem; } summary { cursor:pointer; }
-        label { display:block; margin:1rem 0 .35rem; }
+        details label { display:block; margin:1rem 0 .35rem; }
         input[type=password] { box-sizing:border-box; width:100%; padding:.5rem; font:inherit; }
         details button { margin-top:.6rem; }
       </style>
-      <main><h1></h1><p class="help"></p><input class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
-      <video hidden muted playsinline></video><button type="button" class="live" hidden disabled></button> <button type="button" class="camera" disabled></button>
+      <main><h1></h1><p class="help"></p>
+      <video hidden muted playsinline></video>
+      <button type="button" class="live" hidden disabled></button>
+      <label class="camera-btn disabled"><span class="camera-text"></span><input class="file" type="file" accept="image/*" disabled></label>
       <details><summary></summary><form autocomplete="off">
       <label for="qr-text"></label><input id="qr-text" type="password" autocomplete="off"
         autocapitalize="off" spellcheck="false" maxlength="8192" required>
@@ -140,11 +147,12 @@ class SmartPairingPanel extends HTMLElement {
     root.querySelector(".help").textContent = this.text.help;
     root.querySelector("a").textContent = this.text.back;
     this.message = root.querySelector("[role=status]");
-    this.button = root.querySelector(".camera");
+    this.button = root.querySelector(".camera-btn");
+    this.fileInput = root.querySelector("input[type=file]");
     this.submit = root.querySelector("[type=submit]");
     this.submit.textContent = this.text.pair;
     root.querySelector("summary").textContent = this.text.paste;
-    root.querySelector("label").textContent = this.text.textLabel;
+    root.querySelector("details label").textContent = this.text.textLabel;
     const field = root.querySelector("#qr-text");
     root.querySelector("form").onsubmit = async (event) => {
       event.preventDefault();
@@ -153,12 +161,10 @@ class SmartPairingPanel extends HTMLElement {
       field.value = "";
       await this.scan(code);
     };
-    this.button.textContent = this.text.camera;
-    const input = root.querySelector("input[type=file]");
-    this.button.onclick = () => input.click();
-    input.onchange = async () => {
-      const file = input.files[0];
-      input.value = "";
+    root.querySelector(".camera-text").textContent = this.text.camera;
+    this.fileInput.onchange = async () => {
+      const file = this.fileInput.files[0];
+      this.fileInput.value = "";
       if (file) await this.scan(file);
     };
     this.live = root.querySelector(".live");
@@ -172,14 +178,27 @@ class SmartPairingPanel extends HTMLElement {
     this.prepare();
   }
 
+  setControlsDisabled(disabled) {
+    this.live.disabled = disabled;
+    this.fileInput.disabled = disabled;
+    this.submit.disabled = disabled;
+    this.button.classList.toggle("disabled", disabled);
+  }
+
   async prepare() {
     try {
       const entries = await this._hass.callWS({ type: "config_entries/get", domain: "monsieur_cuisine_cloud" });
       const id = new URLSearchParams(location.search).get("flow_id");
       let flow;
       if (id && /^[a-z0-9-]{20,64}$/i.test(id)) {
-        flow = await this._hass.callApi("GET", "config/config_entries/options/flow/" + id);
-      } else if (!id && entries.length === 1) {
+        try {
+          flow = await this._hass.callApi("GET", "config/config_entries/options/flow/" + id);
+        } catch {
+          // Navigating away from the Configure dialog closes its flow_id; open a fresh one below.
+          flow = null;
+        }
+      }
+      if (!flow && entries.length === 1) {
         flow = await this._hass.callApi("POST", "config/config_entries/options/flow", { handler: entries[0].entry_id });
       }
       if (flow?.type !== "form" || flow.step_id !== "init" ||
@@ -188,7 +207,7 @@ class SmartPairingPanel extends HTMLElement {
         throw new Error("No matching pairing dialog");
       }
       this.resource = "config/config_entries/options/flow/" + flow.flow_id;
-      this.live.disabled = this.button.disabled = this.submit.disabled = false;
+      this.setControlsDisabled(false);
     } catch {
       this.message.textContent = this.text.unavailable;
     }
@@ -240,9 +259,9 @@ class SmartPairingPanel extends HTMLElement {
   }
 
   async scan(source) {
-    if (this.button.disabled) return;
+    if (this.fileInput.disabled) return;
     this.stopLive();
-    this.live.disabled = this.button.disabled = this.submit.disabled = true;
+    this.setControlsDisabled(true);
     this.message.textContent = this.text.working;
     let sent = false;
     let reminder;
@@ -267,7 +286,7 @@ class SmartPairingPanel extends HTMLElement {
     } finally {
       clearTimeout(reminder);
     }
-    this.live.disabled = this.button.disabled = this.submit.disabled = false;
+    this.setControlsDisabled(false);
   }
 }
 
