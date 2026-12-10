@@ -70,3 +70,37 @@ async def test_action_without_loaded_account_raises_translated_error(hass: HomeA
         await hass.services.async_call(DOMAIN, "send_recipe", {"recipe": {"name": "Soup"}, "dry_run": True},
                                        blocking=True, return_response=True)
     assert err.value.translation_key == "account_not_loaded"
+
+
+IPHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 "
+          "(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1")
+MAC_CHROME = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
+
+
+async def test_open_website_stops_phones_and_forwards_desktop(hass: HomeAssistant, hass_client_no_auth) -> None:
+    assert await async_setup_component(hass, "http", {})
+    await hass.config.async_update(internal_url="http://ha.example:8123")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"region": "DE"})
+    assert result["type"] is FlowResultType.EXTERNAL_STEP
+    start = result["url"]
+    assert start.startswith("/api/monsieur_cuisine_cloud/start?flow=")
+
+    client = await hass_client_no_auth()
+    phone = await client.get(start, headers={"User-Agent": IPHONE, "Accept-Language": "de-DE"})
+    assert phone.status == 200
+    page = await phone.text()
+    assert "Bitte am Computer anmelden" in page
+    assert "accounts.lidl.com" not in page  # a phone never gets the one-time sign-in link
+
+    desktop = await client.get(start, headers={"User-Agent": MAC_CHROME})
+    assert desktop.status == 200
+    page = await desktop.text()
+    assert "https://accounts.lidl.com/connect/authorize" in page
+    assert "location.replace(target)" in page
+
+    wrong = await client.get(start.split("&s=")[0] + "&s=wrong", headers={"User-Agent": MAC_CHROME})
+    assert "accounts.lidl.com" not in await wrong.text()
+
+    hass.config_entries.flow.async_abort(result["flow_id"])

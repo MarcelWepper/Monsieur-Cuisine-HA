@@ -182,12 +182,14 @@ def test_reauth_nach_absenden_kommt_der_external_step():
     async def ablauf():
         flow, entry = _reauth_flow()
         await flow.async_step_reauth(entry.data)
-        return await flow.async_step_reauth_confirm({})
+        return flow, await flow.async_step_reauth_confirm({})
 
-    ergebnis = asyncio.run(ablauf())
+    flow, ergebnis = asyncio.run(ablauf())
     assert ergebnis["type"] == "external"
     assert ergebnis["step_id"] == "login"
-    assert ergebnis["url"].startswith("https://accounts.lidl.com/connect/authorize")
+    assert ergebnis["url"].startswith("/api/monsieur_cuisine_cloud/start?flow=")
+    starts = flow.hass.data["monsieur_cuisine_cloud"]["flow_starts"]
+    assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 
 
 def test_reauth_frischt_bestehenden_eintrag_auf_statt_neu_anzulegen():

@@ -62,8 +62,12 @@ EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
 # Login über den Browser-Helfer:
 # Die Empfangs-Adresse, an die der Helfer den `code` schickt.
 CALLBACK_PATH = f"/api/{DOMAIN}/callback"
+# Page behind the setup dialog's "Open website" link: checks the browser, then forwards to Lidl.
+START_PATH = f"/api/{DOMAIN}/start"
 # Pending sign-ins map a flow ID to its token and selected Lidl language.
 DATA_FLOW_TOKENS = "flow_tokens"
+# Sign-in link per running setup dialog, served by the start page.
+DATA_FLOW_STARTS = "flow_starts"
 # Flow-IDs, bei denen der Abschluss-Schritt schon betreten wurde. Nötig, weil
 # Dialog und Empfangs-Adresse ihn beide aufrufen könnten: wer zuerst drin ist,
 # beansprucht ihn, der andere hält sich still raus.

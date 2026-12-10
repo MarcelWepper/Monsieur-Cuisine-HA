@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.5.1] – 2026-12-10
+### Added
+- **Browser check before the Lidl sign-in.** "Open website" in the setup dialog now opens a
+  page on your Home Assistant first. On iPhone, iPad, Android and in the Home Assistant app it
+  explains that sign-in only works on a computer, and never opens the Lidl link (there the
+  Monsieur Cuisine app would take the one-time code). In Safari or Firefox on a computer it
+  warns that the helper needs Chrome, Edge or Brave. Chromium browsers go straight on to Lidl.
+
 ## [0.5.0] – 2026-12-10
 Own repository, based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine) 0.4.13.
 

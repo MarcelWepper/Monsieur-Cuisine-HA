@@ -9,7 +9,9 @@
 ## What you need
 - Home Assistant (current), with [HACS](https://hacs.xyz).
 - A **Monsieur Cuisine account** and a paired **Monsieur Cuisine Smart**.
-- A **browser on a computer** for the one-time sign-in.
+- **Chrome, Edge or Brave on a computer** for the one-time sign-in. It does not work on
+  iPhone, iPad or Android: there the Monsieur Cuisine app takes the sign-in code. The
+  setup dialog's "Open website" link checks this and tells you.
 - The small **browser helper** from `browser-helper/`. It is **required** for the
   one-time sign-in – without it the login code never reaches Home Assistant
   (reason below).

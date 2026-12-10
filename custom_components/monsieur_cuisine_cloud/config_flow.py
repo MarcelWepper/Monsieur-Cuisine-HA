@@ -28,6 +28,7 @@ import base64
 import json
 import logging
 import secrets
+import urllib.parse
 from typing import Any
 
 import voluptuous as vol
@@ -38,6 +39,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
+    START_PATH,
     CLOUD_LANGUAGES,
     CONF_REGION,
     LEGACY_REGION,
@@ -48,6 +50,7 @@ from .const import (
     CONF_JWT,
     CONF_LIDL_REFRESH_TOKEN,
     CONF_USER_ID,
+    DATA_FLOW_STARTS,
     DATA_FLOW_TOKENS,
     DOMAIN,
 )
@@ -196,10 +199,17 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         state = self._new_state()
         if state is None:
             return self.async_abort(reason="no_url")
+        lidl_url = authorize_url(
+            self._pkce, state=state, country=self._region, language=LOGIN_LANGUAGES[self._region]
+        )
+        # "Open website" goes to a page on this Home Assistant first. It stops
+        # phones and tablets, where the Lidl app would swallow the sign-in code,
+        # and forwards desktop Chromium browsers to Lidl.
+        token = self.hass.data[DOMAIN][DATA_FLOW_TOKENS][self.flow_id][0]
+        self.hass.data[DOMAIN].setdefault(DATA_FLOW_STARTS, {})[self.flow_id] = lidl_url
         return self.async_external_step(
-            step_id="login", url=authorize_url(
-                self._pkce, state=state, country=self._region, language=LOGIN_LANGUAGES[self._region]
-            )
+            step_id="login",
+            url=f"{START_PATH}?{urllib.parse.urlencode({'flow': self.flow_id, 's': token})}",
         )
 
     # --- state mit Flow-ID, HA-Empfangsadresse und Token ---------------------
@@ -315,4 +325,5 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         """
         daten = self.hass.data.get(DOMAIN, {})
         daten.get(DATA_FLOW_TOKENS, {}).pop(self.flow_id, None)
+        daten.get(DATA_FLOW_STARTS, {}).pop(self.flow_id, None)
         daten.get(DATA_FLOW_FINISHING, set()).discard(self.flow_id)

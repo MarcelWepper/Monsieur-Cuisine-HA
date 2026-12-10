@@ -15,6 +15,7 @@ import base64
 import hmac
 import json
 import logging
+import re
 from html import escape
 
 from aiohttp import web
@@ -26,7 +27,9 @@ from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from .const import (
     CALLBACK_PATH,
     DATA_FLOW_FINISHING,
+    DATA_FLOW_STARTS,
     DATA_FLOW_TOKENS,
+    START_PATH,
     DATA_VIEW_REGISTERED,
     DOMAIN,
 )
@@ -74,6 +77,7 @@ def ensure_views(hass: HomeAssistant) -> None:
     if data.get(DATA_VIEW_REGISTERED):
         return
     hass.http.register_view(McCallbackView())
+    hass.http.register_view(McStartView())
     data[DATA_VIEW_REGISTERED] = True
 
 
@@ -233,3 +237,106 @@ class McCallbackView(HomeAssistantView):
             return _page(language, "aborted", result.get("reason", ""))
 
         return _page(language, "success")
+
+
+# Phones and tablets hand the sign-in redirect to the Monsieur Cuisine app;
+# the browser helper only runs in desktop Chromium browsers.
+_MOBILE_UA = re.compile(r"iPhone|iPad|iPod|Android|Mobile|Home ?Assistant/", re.IGNORECASE)
+
+_START_TEXT = {
+    "de": {
+        "title": "Bitte am Computer anmelden",
+        "mobile": "Die Lidl-Anmeldung klappt nicht auf iPhone, iPad oder Android: Dort schnappt sich "
+                  "die Monsieur-Cuisine-App den Anmelde-Code, bevor er Home Assistant erreicht.",
+        "browser": "Der Anmelde-Helfer läuft nur in Chrome, Edge oder Brave. In diesem Browser kommt der "
+                   "Anmelde-Code nicht bei Home Assistant an.",
+        "todo": "Öffne Home Assistant am Computer in Chrome (mit dem Anmelde-Helfer) und starte die "
+                "Einrichtung dort neu. Danach funktioniert alles auch auf dem Handy.",
+        "anyway": "Trotzdem fortfahren",
+        "forward": "Weiter zur Lidl-Anmeldung …",
+    },
+    "en": {
+        "title": "Please sign in on a computer",
+        "mobile": "Lidl sign-in does not work on iPhone, iPad or Android: the Monsieur Cuisine app "
+                  "takes the sign-in code before it reaches Home Assistant.",
+        "browser": "The sign-in helper only runs in Chrome, Edge or Brave. In this browser the sign-in "
+                   "code does not reach Home Assistant.",
+        "todo": "Open Home Assistant on a computer in Chrome (with the sign-in helper) and start the setup "
+                "there again. Afterwards everything works on the phone too.",
+        "anyway": "Continue anyway",
+        "forward": "Continuing to the Lidl sign-in …",
+    },
+}
+
+
+def _start_page(language: str, lidl_url: str | None, mobile: bool) -> web.Response:
+    lang = "de" if language.lower().startswith("de") else "en"
+    t = _START_TEXT[lang]
+    # The Lidl link goes into a script as JSON; "</" is escaped so it cannot end the script.
+    target = json.dumps(lidl_url or "").replace("</", "<\\/")
+    html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>{escape(t["title"])}</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f6f7f9;margin:0;
+display:flex;min-height:100vh;align-items:center;justify-content:center">
+<div style="background:#fff;border-radius:16px;padding:32px 40px;max-width:460px;margin:16px;
+box-shadow:0 2px 16px rgba(0,0,0,.08);text-align:center">
+<p id="forward" style="color:#444">{escape(t["forward"])}</p>
+<div id="stop" hidden>
+<div style="font-size:48px">💻</div>
+<h1 style="color:#c62828;font-size:20px;margin:12px 0">{escape(t["title"])}</h1>
+<p id="why-mobile" hidden style="color:#444;line-height:1.5">{escape(t["mobile"])}</p>
+<p id="why-browser" hidden style="color:#444;line-height:1.5">{escape(t["browser"])}</p>
+<p style="color:#444;line-height:1.5">{escape(t["todo"])}</p>
+<p id="anyway-row" hidden><a id="anyway" href="#" style="color:#666;font-size:14px">{escape(t["anyway"])}</a></p>
+</div></div>
+<script>
+const target = {target};
+const ua = navigator.userAgent;
+// iPadOS Safari reports itself as a Mac; touch support gives it away.
+const mobile = {str(mobile).lower()} || /iPhone|iPad|iPod|Android|Mobile/i.test(ua)
+  || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+// userAgentData only exists on HTTPS; on plain HTTP fall back to the user agent string.
+const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands
+  && navigator.userAgentData.brands.some(b => /Chromium|Google Chrome|Microsoft Edge|Brave/.test(b.brand)))
+  || (/\\b(Chrome|Chromium|Edg)\\//.test(ua) && !/Firefox|FxiOS|OPR\\//.test(ua));
+if (target && !mobile && chromium) {{
+  location.replace(target);
+}} else {{
+  document.getElementById("forward").hidden = true;
+  document.getElementById("stop").hidden = false;
+  document.getElementById(mobile ? "why-mobile" : "why-browser").hidden = false;
+  if (target && !mobile) {{
+    document.getElementById("anyway-row").hidden = false;
+    document.getElementById("anyway").href = target;
+  }}
+}}
+</script></body></html>"""
+    return web.Response(text=html, content_type="text/html",
+                        headers={"Content-Language": lang, "Cache-Control": "no-store",
+                                 "Referrer-Policy": "no-referrer"})
+
+
+class McStartView(HomeAssistantView):
+    """Behind "Open website": stops phones and non-Chromium browsers, forwards the rest to Lidl."""
+
+    url = START_PATH
+    name = f"api:{DOMAIN}:start"
+    requires_auth = False  # opened by the dialog in a new browser tab without a Home Assistant token
+
+    async def get(self, request: web.Request) -> web.Response:
+        hass: HomeAssistant = request.app["hass"]
+        flow_id = request.query.get("flow", "")
+        token = request.query.get("s", "")
+        browser_language = request.headers.get("Accept-Language", "de").split(",", 1)[0].strip()
+        data = hass.data.get(DOMAIN, {})
+        pending = data.get(DATA_FLOW_TOKENS, {}).get(flow_id)
+        expected, language = pending if isinstance(pending, tuple) else (pending, browser_language)
+        lidl_url = data.get(DATA_FLOW_STARTS, {}).get(flow_id)
+        if (not isinstance(expected, str) or not lidl_url
+                or not hmac.compare_digest(expected.encode(), token.encode())):
+            return _page(browser_language, "expired")
+        mobile = bool(_MOBILE_UA.search(request.headers.get("User-Agent", "")))
+        _LOGGER.debug("MC-Start: mobile=%s", mobile)
+        # A phone never gets the Lidl link: opening it there would burn the sign-in.
+        return _start_page(language, None if mobile else lidl_url, mobile)

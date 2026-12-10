@@ -331,13 +331,16 @@ def test_nach_absenden_kommt_der_external_step():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user(None)
-        return await flow.async_step_user({})
+        return flow, await flow.async_step_user({})
 
-    ergebnis = asyncio.run(ablauf())
+    flow, ergebnis = asyncio.run(ablauf())
     assert ergebnis["type"] == "external"
     # Die step_id muss "login" sein, sonst findet der Code-Rückruf den Schritt nicht.
     assert ergebnis["step_id"] == "login"
-    assert ergebnis["url"].startswith("https://accounts.lidl.com/connect/authorize")
+    # "Open website" opens the browser check on Home Assistant, which holds the Lidl link.
+    assert ergebnis["url"].startswith("/api/monsieur_cuisine_cloud/start?flow=")
+    starts = flow.hass.data["monsieur_cuisine_cloud"]["flow_starts"]
+    assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 
 
 def test_code_geht_an_den_login_schritt():

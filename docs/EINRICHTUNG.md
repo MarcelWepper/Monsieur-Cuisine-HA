@@ -9,7 +9,9 @@
 ## Was du brauchst
 - Home Assistant (aktuell), mit [HACS](https://hacs.xyz).
 - Ein **Monsieur-Cuisine-Konto** und einen gekoppelten **Monsieur Cuisine Smart**.
-- Einen **Browser am Computer** für die einmalige Anmeldung.
+- **Chrome, Edge oder Brave am Computer** für die einmalige Anmeldung. Auf iPhone, iPad
+  oder Android klappt sie nicht: Dort schnappt sich die Monsieur-Cuisine-App den
+  Anmelde-Code. Der Link „Website öffnen“ im Einrichtungsdialog prüft das und sagt Bescheid.
 - Den kleinen **Browser-Helfer** aus `browser-helper/`. Er ist für die einmalige
   Anmeldung **nötig** – ohne ihn kommt der Anmelde-Code nicht bei Home Assistant
   an (Begründung unten).
