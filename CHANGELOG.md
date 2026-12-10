@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.7.1] – 2026-12-10
+### Fixed
+- Pairing page: "Scan a photo" did nothing on iPhone (Safari and the Home Assistant app). iOS ignores
+  a click on a hidden file input; the input is now rendered but invisible, so the camera opens.
+
 ## [0.7.0] – 2026-12-10
 ### Added
 - **Repair notice for an unpaired Smart.** Until a Monsieur Cuisine Smart of the account is

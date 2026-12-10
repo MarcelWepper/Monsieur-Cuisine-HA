@@ -120,13 +120,15 @@ class SmartPairingPanel extends HTMLElement {
         h1 { font-size:1.5rem; } p { line-height:1.5; }
         button { font:inherit; padding:12px 20px; border:0; border-radius:8px;
                  background:var(--primary-color); color:var(--text-primary-color, white); cursor:pointer; }
-        video { width:100%; max-height:48vh; margin:.6rem 0; } [hidden] { display:none !important; } button:disabled { opacity:.6; } a { color:var(--primary-color); }
+        video { width:100%; max-height:48vh; margin:.6rem 0; } [hidden] { display:none !important; }
+        /* iOS (Safari, Home Assistant app) ignores click() on a display:none file input, so keep it rendered but invisible. */
+        .file { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none; } button:disabled { opacity:.6; } a { color:var(--primary-color); }
         details { margin-top:1rem; } summary { cursor:pointer; }
         label { display:block; margin:1rem 0 .35rem; }
         input[type=password] { box-sizing:border-box; width:100%; padding:.5rem; font:inherit; }
         details button { margin-top:.6rem; }
       </style>
-      <main><h1></h1><p class="help"></p><input hidden type="file" accept="image/*" capture="environment">
+      <main><h1></h1><p class="help"></p><input class="file" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
       <video hidden muted playsinline></video><button type="button" class="live" hidden disabled></button> <button type="button" class="camera" disabled></button>
       <details><summary></summary><form autocomplete="off">
       <label for="qr-text"></label><input id="qr-text" type="password" autocomplete="off"
