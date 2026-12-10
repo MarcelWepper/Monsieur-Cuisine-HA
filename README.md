@@ -16,12 +16,6 @@
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcelWepper&repository=Monsieur-Cuisine-HA&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
 </p>
 
-> 💡 **Inspired by and based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine)**
-> (MIT). This repository continues that work under its own domain
-> (`monsieur_cuisine_cloud`) and merges the open upstream pull requests #6–#10.
-> All credit for reverse-engineering the sign-in, the live status and the recipe
-> format goes to MrVain74 and the upstream contributors.
-
 > ⚠️ **Unofficial.** Not affiliated with Lidl, SilverCrest or Tecpal. Uses the undocumented
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
 > For your own account only, gentle polling (max. 1 request/second, every 15 minutes).
@@ -280,3 +274,9 @@ The `mcbridge` library has no dependency on Home Assistant.
 Unofficial, not affiliated with Lidl, SilverCrest or Tecpal.
 
 License: MIT (see [LICENSE](LICENSE); the original copyright notice is kept).
+
+> 💡 **Inspired by and based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine)**
+> (MIT). This repository continues that work under its own domain
+> (`monsieur_cuisine_cloud`) and merges the open upstream pull requests #6–#10.
+> All credit for reverse-engineering the sign-in, the live status and the recipe
+> format goes to MrVain74 and the upstream contributors.
