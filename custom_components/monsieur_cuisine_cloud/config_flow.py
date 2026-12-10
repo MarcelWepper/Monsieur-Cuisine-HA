@@ -207,9 +207,11 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # and forwards desktop Chromium browsers to Lidl.
         token = self.hass.data[DOMAIN][DATA_FLOW_TOKENS][self.flow_id][0]
         self.hass.data[DOMAIN].setdefault(DATA_FLOW_STARTS, {})[self.flow_id] = lidl_url
+        # The frontend only opens absolute http(s) links here; a relative path is dropped.
+        base = get_url(self.hass, allow_external=True, allow_internal=True)
         return self.async_external_step(
             step_id="login",
-            url=f"{START_PATH}?{urllib.parse.urlencode({'flow': self.flow_id, 's': token})}",
+            url=f"{base}{START_PATH}?{urllib.parse.urlencode({'flow': self.flow_id, 's': token})}",
         )
 
     # --- state mit Flow-ID, HA-Empfangsadresse und Token ---------------------

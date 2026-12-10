@@ -187,7 +187,7 @@ def test_reauth_nach_absenden_kommt_der_external_step():
     flow, ergebnis = asyncio.run(ablauf())
     assert ergebnis["type"] == "external"
     assert ergebnis["step_id"] == "login"
-    assert ergebnis["url"].startswith("/api/monsieur_cuisine_cloud/start?flow=")
+    assert ergebnis["url"].startswith("https://ha.example/api/monsieur_cuisine_cloud/start?flow=")
     starts = flow.hass.data["monsieur_cuisine_cloud"]["flow_starts"]
     assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 

@@ -84,8 +84,9 @@ async def test_open_website_stops_phones_and_forwards_desktop(hass: HomeAssistan
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"region": "DE"})
     assert result["type"] is FlowResultType.EXTERNAL_STEP
-    start = result["url"]
-    assert start.startswith("/api/monsieur_cuisine_cloud/start?flow=")
+    # The frontend drops anything but absolute http(s) URLs in an external step.
+    assert result["url"].startswith("http://ha.example:8123/api/monsieur_cuisine_cloud/start?flow=")
+    start = result["url"].removeprefix("http://ha.example:8123")
 
     client = await hass_client_no_auth()
     phone = await client.get(start, headers={"User-Agent": IPHONE, "Accept-Language": "de-DE"})

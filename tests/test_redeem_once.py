@@ -338,7 +338,7 @@ def test_nach_absenden_kommt_der_external_step():
     # Die step_id muss "login" sein, sonst findet der Code-Rückruf den Schritt nicht.
     assert ergebnis["step_id"] == "login"
     # "Open website" opens the browser check on Home Assistant, which holds the Lidl link.
-    assert ergebnis["url"].startswith("/api/monsieur_cuisine_cloud/start?flow=")
+    assert ergebnis["url"].startswith("https://ha.example/api/monsieur_cuisine_cloud/start?flow=")
     starts = flow.hass.data["monsieur_cuisine_cloud"]["flow_starts"]
     assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 
