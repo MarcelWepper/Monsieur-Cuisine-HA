@@ -530,6 +530,17 @@ class McClient:
             await self._require_custom_list(list_id)
             body = {"bookmarkItem": [{"translationId": tid, "listId": int(list_id), "isActive": False}
                                      for tid in ids]}
+        keep: dict[int, list[int]] = {}
+        if list_id == DEFAULT_LIST_ID:
+            # forceDelete takes the recipe out of every list, not only the favourites
+            # (seen live on 2026-12-10). Note its own lists first and put it back afterwards.
+            memberships = await self.bookmark_memberships()
+            keep = {tid: [i for i in memberships.get(tid, []) if i != DEFAULT_LIST_ID] for tid in ids}
         data = await self._request_encrypted("PUT", "api/encrypt/v3/bookmarks/recipe", body=body)
+        restore = [{"translationId": tid, "listId": int(other), "isActive": True}
+                   for tid, others in keep.items() for other in others]
+        if restore:
+            await self._request_encrypted("PUT", "api/encrypt/v3/bookmarks/recipe",
+                                          body={"bookmarkItem": restore})
         self._favorites = None
         return data if isinstance(data, dict) else {}

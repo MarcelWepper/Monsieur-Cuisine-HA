@@ -76,9 +76,18 @@ def test_remove_from_favourites_force_deletes(monkeypatch):
     monkeypatch.setattr(auth_module, "server_public_key", _public_key)
     calls = []
     client = _client(calls, {})
+
+    async def memberships():
+        return {70924: [0, 42, 43]}
+    client.bookmark_memberships = memberships
     asyncio.run(client.remove_recipes_from_list([70924]))
     assert calls[0][4] == {"bookmarkItem": [
         {"translationId": 70924, "listId": 0, "isActive": False, "forceDelete": True}]}
+    # forceDelete empties every list, so the recipe goes back into its own lists.
+    assert calls[1][4] == {"bookmarkItem": [
+        {"translationId": 70924, "listId": 42, "isActive": True},
+        {"translationId": 70924, "listId": 43, "isActive": True}]}
+    assert len(calls) == 2
 
 
 def test_rename_sends_list_of_names_and_rereads(monkeypatch):
