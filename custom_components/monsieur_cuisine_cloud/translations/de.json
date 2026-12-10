@@ -524,6 +524,9 @@
     },
     "invalid_cover": {
       "message": "Wähle ein Foto mit mindestens 1560 × 945 Pixeln und höchstens 16 MB."
+    },
+    "photo_would_lose_data": {
+      "message": "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Ändere das Foto in der Monsieur-Cuisine-App."
     }
   },
   "issues": {

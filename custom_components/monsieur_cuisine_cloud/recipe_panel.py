@@ -17,7 +17,7 @@ from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMA
 
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
-from .mcbridge.cover import jpeg_bytes
+from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, recipe_from_api
 from .runtime import loaded_runtimes
 
@@ -188,7 +188,7 @@ async def panel_command(hass, connection, msg):
     if action == "cover":
         if not account_allowed(hass, user, account, POLICY_CONTROL):
             raise Unauthorized
-        connection.send_result(msg["id"], await _replace_cover(runtime["client"], msg))
+        connection.send_result(msg["id"], await _replace_cover(hass, runtime["client"], msg))
         await runtime["coordinator"].async_request_refresh()
         return
     if action.startswith("list"):
@@ -367,19 +367,39 @@ async def panel_command(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
-async def _replace_cover(client, msg):
+def _rewrite_would_lose(stored) -> bool:
+    """Saving a photo rewrites the whole recipe; refuse when that would drop parts of it.
+
+    Recipes from the manufacturer's editor can hold more than we rebuild: several portion
+    sizes, several settings in one step, or ingredients attached to a step.
+    """
+    sizes = stored.get("servingSizes") or []
+    if len(sizes) > 1:
+        return True
+    return any(step.get("ingredients") or len((step.get("mode") or {}).get("deviceSettings") or []) > 1
+               for size in sizes for step in size.get("steps") or [])
+
+
+async def _replace_cover(hass, client, msg):
     """Give an own recipe a new photo: upload both sizes and save the recipe with them."""
     cover = msg.get("private_cover")
-    if msg.get("recipe_id") is None or not isinstance(cover, dict):
+    if msg.get("recipe_id") is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_cover")
-    try:
-        images = {role: jpeg_bytes(cover.get(role)) for role in ("details", "thumbnail")}
-    except ValueError as err:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_cover") from err
-    ai_generated = bool(cover.get("ai_generated"))
+    images = None
+    if cover is not None:
+        try:
+            images = {role: jpeg_bytes(cover.get(role)) for role in ("details", "thumbnail")}
+        except ValueError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_cover") from err
+    ai_generated = bool(cover and cover.get("ai_generated"))
     recipe_id = int(msg["recipe_id"])
     try:
         stored = await client.get_own_recipe(recipe_id)
+        if _rewrite_would_lose(stored):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="photo_would_lose_data")
+        if images is None:
+            # No picture sent: draw the title cover again (repairs covers without umlauts).
+            images = await hass.async_add_executor_job(default_cover, stored.get("title") or "")
         # The same round trip the private save uses: read, rebuild, write with the new images.
         payload = build_payload(recipe_from_api(stored), status=stored.get("status") or STATUS_PRIVATE, existing=stored)
         for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):

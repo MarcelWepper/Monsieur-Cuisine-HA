@@ -120,3 +120,19 @@ def test_saved_as_reviewed_checks_media_and_contents():
     assert saved_as_reviewed(saved, payload)
     assert not saved_as_reviewed({**saved, "status": "draft"}, payload)
     assert not saved_as_reviewed({**saved, "thumbnail": {"landscapeMedia": {"id": 99}}}, payload)
+
+
+def test_cover_font_draws_umlauts():
+    pytest = __import__("pytest")
+    pytest.importorskip("PIL")
+    from PIL import ImageFont
+
+    from mcbridge import cover as module
+
+    font = module._load_font(60)
+    assert font.path == module._BUNDLED_FONT
+    # A missing glyph draws the same box for every character.
+    missing = bytes(font.getmask("\uffff"))
+    for char in "äöüÄÖÜßéșț":
+        assert bytes(font.getmask(char)) != missing, char
+    assert isinstance(font, ImageFont.FreeTypeFont)

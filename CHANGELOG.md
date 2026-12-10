@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.5.1] – 2026-12-10
+
+### Fixed
+- Generated recipe covers show ä, ö, ü, ß and accented letters instead of boxes. The integration
+  now ships Noto Sans Bold (SIL Open Font License) for them.
+- **Change photo** refuses recipes it could not save back completely (several portion sizes,
+  several settings per step, step ingredients) instead of simplifying them.
+
 ## [1.5.0] – 2026-12-10
 
 ### Added

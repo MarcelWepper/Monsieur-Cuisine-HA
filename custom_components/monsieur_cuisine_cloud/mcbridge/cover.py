@@ -5,13 +5,18 @@ import base64
 import binascii
 from functools import lru_cache
 import io
+import os
 import struct
 
 DETAILS_SIZE = (1560, 945)
 THUMBNAIL_SIZE = (780, 473)
 DEFAULT_COVER_RGB = (34, 56, 67)
 _DEFAULT_TITLE = "Monsieur Cuisine"
+# Bundled first: the Home Assistant container ships none of the system fonts below, and Pillow's
+# built-in fallback has no umlauts or ß (they printed as boxes on the Smart).
+_BUNDLED_FONT = os.path.join(os.path.dirname(__file__), "fonts", "NotoSans-Bold-subset.ttf")
 _FONT_CANDIDATES = (
+    _BUNDLED_FONT,
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/ttf-dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
@@ -291,17 +296,13 @@ def _titled_jpeg(width: int, height: int, title: str, rgb: tuple[int, int, int] 
         font = _load_font(base_size)
         lines = _wrap_title(draw, clean_title, font, max_text_width, max_lines=3)
 
-    line_spacing = round(base_size * 0.28)
-    line_heights = []
+    # A fixed line height: measuring each line's own glyphs spaced the lines unevenly.
+    step = round(base_size * 1.34)
+    y = (height - step * len(lines)) / 2
     for line in lines:
-        bbox = draw.textbbox((0, 0), line, font=font)
-        line_heights.append(bbox[3] - bbox[1])
-    total_h = sum(line_heights) + line_spacing * (len(lines) - 1)
-    y = (height - total_h) / 2
-    for line, lh in zip(lines, line_heights):
         lw = draw.textlength(line, font=font)
         draw.text(((width - lw) / 2, y), line, fill=(255, 255, 255), font=font)
-        y += lh + line_spacing
+        y += step
 
     out = io.BytesIO()
     img.save(out, format="JPEG", quality=88, subsampling=2)

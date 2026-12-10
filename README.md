@@ -267,7 +267,8 @@ The `mcbridge` library has no dependency on Home Assistant.
   #7 by @giuseppe-falco (MC Compact live status),
   #8, #9 and #10 by @Cryptoom (region-aware sign-in, Smart pairing and recipe
   panel, editable shopping list).
-- **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`).
+- **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`); Noto Sans Bold, subset, for
+  generated covers (SIL OFL 1.1, see `mcbridge/fonts/OFL.txt`).
 - **Icon:** chef hat and cloud from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0).
 - **Maintained by** [@MarcelWepper](https://github.com/MarcelWepper).
 
