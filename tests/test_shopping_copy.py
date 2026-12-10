@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"))
 
 from mcbridge.account import ShoppingEntry  # noqa: E402
 from mcbridge.shopping_copy import marker, plan_copy  # noqa: E402

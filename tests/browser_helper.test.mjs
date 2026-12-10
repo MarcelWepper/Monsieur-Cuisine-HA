@@ -8,7 +8,7 @@ test("an explicit HA origin retains its port and has exactly one callback path",
   assert.equal(homeAssistantOrigin("http://homeassistant.local:8123/"), "http://homeassistant.local:8123");
   assert.equal(homeAssistantOrigin(""), null);
   assert.equal(homeAssistantOrigin("https://ha.example/settings"), null);
-  assert.equal(expectedCallback("https://ha.example"), "https://ha.example/api/monsieur_cuisine/callback");
+  assert.equal(expectedCallback("https://ha.example"), "https://ha.example/api/monsieur_cuisine_cloud/callback");
 });
 
 test("the two browser events complete one approved sign-in; setup is required first", async () => {

@@ -4,21 +4,42 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.5.0] – 2026-12-10
+Own repository, based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine) 0.4.13.
+
+### Changed
+- **New domain `monsieur_cuisine_cloud`** and name "Monsieur Cuisine Cloud (unofficial)",
+  so this integration can be installed next to the original without a clash.
+  Services are now `monsieur_cuisine_cloud.*`; the sign-in callback moved to
+  `/api/monsieur_cuisine_cloud/callback`, panel assets to `/monsieur-cuisine-cloud-assets/`.
+- Requires Home Assistant 2026.11 or newer.
+- German and Austrian sign-in send both the lower-case `country_code`/`language`
+  (from #8) and the 0.4.x `CountryCode`/`Language` parameters.
+
+### Added (from open upstream pull requests)
+- #8 (@Cryptoom): Cyprus English accounts, region-aware sign-in, reauth on refused JWT refresh.
+- #9 (@Cryptoom): pair a Smart from its QR code, open recipes on the Smart, recipe panel, import review.
+- #10 (@Cryptoom): copy the shopping list into a to-do list, tick off and delete items.
+- #7 (@giuseppe-falco): live status for the MC Compact (MC0.5), per device.
+
+### Fixed (from open upstream pull requests)
+- #6 (@fight4christ): `send_recipe` picks a loaded config entry.
+
 ## [Unreleased]
 ### Added
 - **Cyprus (English) accounts.** Setup and **Reconfigure** offer Cyprus / English and Germany / German. Cyprus signs in with `country_code=CY` and `language=en-CY` and reads data with `en-US`; Germany keeps `de-DE`.
 - The account locale is used for shopping lists, weekly plans, recipe details and imported drafts.
 - English machine instructions and fractional ingredients are imported from schema.org pages and JSON.
 - With several accounts loaded, the recipe destination is selected explicitly.
-- **Open a recipe on the Smart.** Pair Home Assistant with a Smart by photographing its current QR code (or pasting the QR text) in the integration's **Configure** dialog; the scanner reads dense and off-centre codes and, in compatible browsers, live camera frames. `monsieur_cuisine.open_recipe_on_smart` requests a catalogue recipe or a privately saved one (resolved through its owner's account), checks the paired connection first and waits up to 5 min 30 s for **Open** or **Deny** on the appliance. A **Recipe request** sensor reports the answer.
+- **Open a recipe on the Smart.** Pair Home Assistant with a Smart by photographing its current QR code (or pasting the QR text) in the integration's **Configure** dialog; the scanner reads dense and off-centre codes and, in compatible browsers, live camera frames. `monsieur_cuisine_cloud.open_recipe_on_smart` requests a catalogue recipe or a privately saved one (resolved through its owner's account), checks the paired connection first and waits up to 5 min 30 s for **Open** or **Deny** on the appliance. A **Recipe request** sensor reports the answer.
 - **Recipe panel** (Monsieur Cuisine in the sidebar): search your own recipes, the localized catalogue, community recipes and favourites; select a result and open it on the Smart; follow the kitchen status (current recipe, step and timer) in a compact bar. The shopping list and the weekly planner have their own views (`/mc-recipes/shopping`, `/mc-recipes/planner`).
 - Shopping list view grouped by supermarket aisle or by recipe, with same-named ingredients added up, staples folded into "Probably at home" and bought items into "Done".
 - Weekly planner view: today's dish with picture, ingredients and a start time for a chosen ready time (in Home Assistant's 12/24-hour format), the week as day cards and a summary of dishes, cooking time and items still to buy.
-- **Recipe import review.** `monsieur_cuisine.send_recipe` and the panel preview a link or recipe JSON as machine steps before anything is saved. **Save privately with image** crops a cover photo and saves a new recipe twice, as the manufacturer editor does (the first save stays a draft). English and German category and difficulty identifiers of the respective catalogue are used; a missing preparation time is reported before any upload.
+- **Recipe import review.** `monsieur_cuisine_cloud.send_recipe` and the panel preview a link or recipe JSON as machine steps before anything is saved. **Save privately with image** crops a cover photo and saves a new recipe twice, as the manufacturer editor does (the first save stays a draft). English and German category and difficulty identifiers of the respective catalogue are used; a missing preparation time is reported before any upload.
 - Browning instructions with one time and one temperature become a **Roast** step; English recipes keep tablespoons, teaspoons, pinches and punnets as units; imported steps keep the step names of their source.
 - Recipe guides for AI assistants (`skills/monsieur-cuisine-recipes`).
 - Read-only `language_check` panel command that compares account counts across request languages (see HOW-IT-WORKS, issue 4).
-- **Copy the shopping list into a to-do list.** `monsieur_cuisine.copy_shopping_list` (and a control on the panel's shopping view) copies the open lines with their totals into a to-do list that stores descriptions, for example Local To-do. Repeating it adds nothing twice; a line renamed or ticked off in the target list stays that way until its amount changes, then the copied line is updated. `dry_run` reports the plan without writing. Two copies into the same list run one after the other.
+- **Copy the shopping list into a to-do list.** `monsieur_cuisine_cloud.copy_shopping_list` (and a control on the panel's shopping view) copies the open lines with their totals into a to-do list that stores descriptions, for example Local To-do. Repeating it adds nothing twice; a line renamed or ticked off in the target list stays that way until its amount changes, then the copied line is updated. `dry_run` reports the plan without writing. Two copies into the same list run one after the other.
 - **Edit the Monsieur Cuisine shopping list from Home Assistant** through the companion app's plain shopping list routes (Android app 1.4.3): ticking a line in the to-do entity or on the panel writes it back, free items can be deleted, and the panel removes a recipe from the list or clears the list after a second tap. Removing and clearing apply only to the account and the list as shown.
 
 ### Changed
@@ -63,7 +84,7 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [0.4.11] – 2026-10-14
 ### Presentation
-- **Eigenes Icon** (`custom_components/monsieur_cuisine/brand/icon.png` +
+- **Eigenes Icon** (`custom_components/monsieur_cuisine_cloud/brand/icon.png` +
   `icon@2x.png`, eigenes Design, kein Hersteller-Logo) – erscheint in HACS und
   deckt zugleich den HACS-brands-Rückfallpfad ab.
 - **README** mit Logo, Badges (Tests, hassfest, HACS, Release, Lizenz) und
@@ -149,7 +170,7 @@ affiliated with Lidl, SilverCrest or Tecpal.
   und eine Test-CI (pytest).
 
 ### Added
-- **Blueprint** `blueprints/automation/monsieur_cuisine/koch_benachrichtigung.yaml`:
+- **Blueprint** `blueprints/automation/monsieur_cuisine_cloud/koch_benachrichtigung.yaml`:
   Push-Mitteilung bei fertigem Schritt (`step_done`) und/oder fertigem Rezept/
   Vorgang (`done`/`recipe_done`), Ziel-Dienst und Umfang wählbar.
 

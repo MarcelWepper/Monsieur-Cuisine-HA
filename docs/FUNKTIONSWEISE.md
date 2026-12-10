@@ -101,13 +101,13 @@ siehe [`EINRICHTUNG.md`](EINRICHTUNG.md). Das Captcha wird nie umgangen.
 
 ## Rezepte
 
-`monsieur_cuisine.send_recipe` wandelt eine Rezeptseite mit schema.org-Daten
+`monsieur_cuisine_cloud.send_recipe` wandelt eine Rezeptseite mit schema.org-Daten
 oder ein Recipe-JSON in ein eigenes Rezept mit Maschinenschritten um. In Home
 Assistant lässt sich zuerst die Vorschau prüfen und danach ein Entwurf im
 Lidl-Konto speichern. Das Rezeptbild ergänzt du im Webeditor von Monsieur
 Cuisine. Dort kannst du das Rezept privat speichern.
 
-`monsieur_cuisine.open_recipe_on_smart` fordert ein Katalogrezept oder ein im
+`monsieur_cuisine_cloud.open_recipe_on_smart` fordert ein Katalogrezept oder ein im
 gewählten Konto als **Privat** gespeichertes Rezept auf dem gekoppelten Smart an.
 Die Rezept-ID findest du auf der Detailseite. Home Assistant braucht eine aktive Verbindung
 zu diesem Smart. Nach deiner Bestätigung am Gerät erscheint die Rezeptübersicht.

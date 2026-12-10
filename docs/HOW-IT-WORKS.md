@@ -100,12 +100,12 @@ never bypassed.
 
 ## Recipes
 
-`monsieur_cuisine.send_recipe` converts a schema.org recipe page or Recipe JSON
+`monsieur_cuisine_cloud.send_recipe` converts a schema.org recipe page or Recipe JSON
 into a personal recipe with machine steps. Preview it in Home Assistant, then
 save it as a draft in your Lidl account. Add a picture and save the recipe
 privately in the Monsieur Cuisine web editor.
 
-`monsieur_cuisine.open_recipe_on_smart` asks a paired Smart to display an
+`monsieur_cuisine_cloud.open_recipe_on_smart` asks a paired Smart to display an
 existing catalogue recipe or a recipe saved as **Private** in the selected
 account. Use the recipe ID from its detail page. Home Assistant needs an active connection to that
 Smart. Confirm **Open** on the appliance to see the recipe overview. Home
@@ -148,7 +148,7 @@ The recipe search marks favourites when the account's bookmark list can be read.
 
 The Android companion APK 1.4.3 contains separate catalogue search, bookmark detail, account recipe and planner routes. APK strings identify candidate endpoints. A read of the public catalogue for the same query `langos` returned 21 results for en-US, 31 for de-DE and 12 for ro-RO on 30 November 2026. The Romanian result was “Langoși clasici”. Catalogue results alone cannot establish how an individual Romanian account stores its shopping list or plans.
 
-For a read-only comparison in an installed account, an administrator can call the integration WebSocket command `monsieur_cuisine/recipes` with `action: language_check` and the config entry ID in `account`. This requests counts for the same account and local 30-day date range using three different Accept-Language headers. Login and configured region stay the same. A successful Romanian catalogue query does not certify Romanian sign-in. See [upstream report 4](https://github.com/MrVain74/ha-monsieur-cuisine/issues/4).
+For a read-only comparison in an installed account, an administrator can call the integration WebSocket command `monsieur_cuisine_cloud/recipes` with `action: language_check` and the config entry ID in `account`. This requests counts for the same account and local 30-day date range using three different Accept-Language headers. Login and configured region stay the same. A successful Romanian catalogue query does not certify Romanian sign-in. See [upstream report 4](https://github.com/MrVain74/ha-monsieur-cuisine/issues/4).
 
 **Authenticated comparison on a Cyprus account.** With the account, login country and 30-day planner window held constant, own recipes, planner entries and recipes on the shopping list were returned with en-US only; de-DE and ro-RO returned none of them.
 

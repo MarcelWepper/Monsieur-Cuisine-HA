@@ -19,17 +19,17 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from custom_components.monsieur_cuisine import async_setup_entry
-from custom_components.monsieur_cuisine.calendar import McWeeklyPlanner
-from custom_components.monsieur_cuisine.const import (
+from custom_components.monsieur_cuisine_cloud import async_setup_entry
+from custom_components.monsieur_cuisine_cloud.calendar import McWeeklyPlanner
+from custom_components.monsieur_cuisine_cloud.const import (
     CONF_SMART_PAIRINGS, DATA_ACCOUNT, DATA_LIVE, DOMAIN, PAIR_QR_FIELD, SERVICE_OPEN_RECIPE, SERVICE_SEND_RECIPE,
 )
-from custom_components.monsieur_cuisine.mcbridge.grpcstatus import DeviceStatus
-from custom_components.monsieur_cuisine.smart_setup import SmartOptionsFlow
-from custom_components.monsieur_cuisine.mcbridge import client as client_module
-from custom_components.monsieur_cuisine.mcbridge.status import DeviceLiveStatus
-from custom_components.monsieur_cuisine.sensor import McLiveMode
-from custom_components.monsieur_cuisine.todo import McShoppingList
+from custom_components.monsieur_cuisine_cloud.mcbridge.grpcstatus import DeviceStatus
+from custom_components.monsieur_cuisine_cloud.smart_setup import SmartOptionsFlow
+from custom_components.monsieur_cuisine_cloud.mcbridge import client as client_module
+from custom_components.monsieur_cuisine_cloud.mcbridge.status import DeviceLiveStatus
+from custom_components.monsieur_cuisine_cloud.sensor import McLiveMode
+from custom_components.monsieur_cuisine_cloud.todo import McShoppingList
 
 
 class CyprusAccount(IsolatedAsyncioTestCase):
@@ -170,12 +170,12 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.session = await self.enterAsyncContext(ClientSession())
         self.enterContext(patch.object(client_module, "API_BASE", str(self.server.make_url("")).rstrip("/")))
         # The fixture web server runs on loopback: allow exactly that address, judge all others for real.
-        from custom_components.monsieur_cuisine import recipe_fetch
+        from custom_components.monsieur_cuisine_cloud import recipe_fetch
         self.address_allowed = recipe_fetch.address_allowed
         self.enterContext(patch.object(recipe_fetch, "address_allowed",
                                        lambda host: host == "127.0.0.1" or self.address_allowed(host)))
         self.enterContext(patch.object(client_module, "MIN_INTERVAL_S", 0))
-        prefix = "custom_components.monsieur_cuisine"
+        prefix = "custom_components.monsieur_cuisine_cloud"
         self.enterContext(patch(prefix + ".async_get_clientsession", return_value=self.session))
         self.enterContext(patch(prefix + ".McLiveCoordinator.async_start"))  # no physical appliance
         self.hass.config_entries = Mock()
@@ -322,7 +322,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.connect_reply = DeviceStatus(device_id="test-smart", app_connecting_id="phone",
                                           iot_connection_status="CONNECT",
                                           event_timestamp=int(datetime.now(UTC).timestamp()))
-        tracker_module = "custom_components.monsieur_cuisine.mcbridge.recipe_requests"
+        tracker_module = "custom_components.monsieur_cuisine_cloud.mcbridge.recipe_requests"
         with patch(tracker_module + ".CONNECT_WINDOW_SECONDS", 0.02), self.assertRaises(HomeAssistantError) as silent:
             await service(DOMAIN, SERVICE_OPEN_RECIPE, switch, blocking=True)
         self.assertEqual(silent.exception.translation_key, "connection_unconfirmed")
@@ -336,8 +336,8 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.runtime[DATA_LIVE].recipe_requests.close()
 
     async def test_kitchen_entities_publish_freshness_without_new_frames(self):
-        from custom_components.monsieur_cuisine.binary_sensor import McCloudConnection
-        from custom_components.monsieur_cuisine.sensor import McKitchenStatus
+        from custom_components.monsieur_cuisine_cloud.binary_sensor import McCloudConnection
+        from custom_components.monsieur_cuisine_cloud.sensor import McKitchenStatus
 
         self.devices = [{"id": "smart", "modelName": "MC3.0", "iotConnectionStatus": "DISCONNECT"}]
         poll = self.runtime["coordinator"]
@@ -350,7 +350,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         unsubscribe = live.async_add_listener(lambda: updates.append(kitchen.available))
         self.addCleanup(unsubscribe)
         self.addAsyncCleanup(live.async_stop)
-        with patch("custom_components.monsieur_cuisine.coordinator.LIVE_STALE_AFTER",
+        with patch("custom_components.monsieur_cuisine_cloud.coordinator.LIVE_STALE_AFTER",
                    timedelta(milliseconds=20)):
             live._verarbeiten(DeviceStatus(device_id="smart", extra_info=json.dumps({
                 "commandType": "running", "remainingTime": 20000, "isUpwardTimer": False})))
@@ -371,7 +371,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
         from homeassistant.util.yaml import load_yaml
 
-        path = Path(__file__).resolve().parents[1] / "blueprints/automation/monsieur_cuisine/koch_benachrichtigung.yaml"
+        path = Path(__file__).resolve().parents[1] / "blueprints/automation/monsieur_cuisine_cloud/koch_benachrichtigung.yaml"
         raw = await self.hass.async_add_executor_job(load_yaml, str(path))
         blueprint = Blueprint(raw, schema=AUTOMATION_BLUEPRINT_SCHEMA, expected_domain="automation")
         inputs = BlueprintInputs(blueprint, {"use_blueprint": {"input": {
@@ -387,7 +387,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         english = McLiveMode(live, "fixture", english=True)
         self.assertEqual(english.native_value, "steam")
         self.assertEqual(McLiveMode(live, "fixture").native_value, "dämpfen")
-        file = Path(__file__).resolve().parents[1] / "custom_components/monsieur_cuisine/translations/en.json"
+        file = Path(__file__).resolve().parents[1] / "custom_components/monsieur_cuisine_cloud/translations/en.json"
         labels = json.loads(file.read_text())["entity"]["sensor"]["device_mode"]["state"]
         self.assertEqual(set(english.options), set(labels))
         self.assertEqual(labels[english.native_value], "Steam")
@@ -465,7 +465,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
     async def test_panel_frozen_preview_and_recovery_after_lost_reply(self):
         from inspect import unwrap
         from homeassistant.core import Context
-        from custom_components.monsieur_cuisine.recipe_panel import panel_command
+        from custom_components.monsieur_cuisine_cloud.recipe_panel import panel_command
 
         connection = Mock()
         connection.user = Mock(is_admin=True, id="panel-user")
@@ -545,7 +545,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
     async def test_panel_private_account_access_and_media(self):
         from inspect import unwrap
         from homeassistant.exceptions import Unauthorized
-        from custom_components.monsieur_cuisine.recipe_panel import _summary, panel_command
+        from custom_components.monsieur_cuisine_cloud.recipe_panel import _summary, panel_command
 
         image = "https://example.invalid/cover"
         for field in ({"landscapeMedia": {"url": image}}, {"landscape": image}, image):
@@ -557,7 +557,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         permissions.check_entity.side_effect = lambda entity, policy: policy == "read"
         registry = Mock()
         registry.async_get_entity_id.return_value = "sensor.own"
-        with patch("custom_components.monsieur_cuisine.recipe_panel.er.async_get", return_value=registry):
+        with patch("custom_components.monsieur_cuisine_cloud.recipe_panel.er.async_get", return_value=registry):
             command = unwrap(panel_command)
             await command(self.hass, connection, {"id":1, "action":"accounts"})
             [account] = connection.send_result.call_args.args[1]
@@ -575,7 +575,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
 
     async def test_shopping_list_ticks_deletes_and_clears_through_the_app_routes(self):
         from homeassistant.components.todo import TodoItem, TodoItemStatus
-        from custom_components.monsieur_cuisine.todo import McShoppingList
+        from custom_components.monsieur_cuisine_cloud.todo import McShoppingList
         account = self.runtime[DATA_ACCOUNT]
         todo = McShoppingList(account, self.entry.entry_id, client=self.runtime["client"])
         todo.hass = self.hass
@@ -597,12 +597,12 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual(self.list_writes[-1], ("DELETE", "customItems/9", None))
         # Panel actions: a foreign or missing recipe id and a stale or missing list version write nothing.
         from inspect import unwrap
-        from custom_components.monsieur_cuisine.recipe_panel import panel_command
+        from custom_components.monsieur_cuisine_cloud.recipe_panel import panel_command
         connection = Mock()
         connection.user = Mock(is_admin=True, id="panel-user")
         registry = Mock()
         registry.async_get_entity_id.return_value = "todo.shopping"
-        self.enterContext(patch("custom_components.monsieur_cuisine.recipe_panel.er.async_get", return_value=registry))
+        self.enterContext(patch("custom_components.monsieur_cuisine_cloud.recipe_panel.er.async_get", return_value=registry))
 
         async def command(action, **values):
             await unwrap(panel_command)(self.hass, connection, {"id": 1, "account": self.entry.entry_id, "query": "",
@@ -678,7 +678,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual(own.exception.translation_key, "copy_target_unsupported")
 
     async def test_recipe_links_reach_only_public_addresses(self):
-        from custom_components.monsieur_cuisine.recipe_fetch import check_public
+        from custom_components.monsieur_cuisine_cloud.recipe_fetch import check_public
         for host in ("127.0.0.1", "192.168.1.10", "10.0.0.1", "169.254.169.254", "100.64.0.1", "::1", "::ffff:127.0.0.1",
                      "64:ff9b::7f00:1", "fec0::1", "2002:c0a8:10a::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
                      "224.0.0.1", "0.0.0.0", "not-an-address"):
@@ -689,7 +689,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                 await check_public(self.hass, url)
         await check_public(self.hass, "https://8.8.8.8/recipe")
         # The connection's own name resolution keeps public addresses only (no rebinding to a local one).
-        from custom_components.monsieur_cuisine.recipe_fetch import PublicResolver
+        from custom_components.monsieur_cuisine_cloud.recipe_fetch import PublicResolver
         resolver = PublicResolver()
         resolver._inner = Mock(resolve=AsyncMock(return_value=[{"host": "10.0.0.1"}, {"host": "8.8.8.8"}]))
         self.assertEqual(await resolver.resolve("recipes.example"), [{"host": "8.8.8.8"}])

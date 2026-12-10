@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"))
 
 from mcbridge.account import (  # noqa: E402
     join_text,

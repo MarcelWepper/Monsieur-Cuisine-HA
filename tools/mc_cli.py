@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "custom_components" / "monsieur_cuisine"))
+sys.path.insert(0, str(ROOT / "custom_components" / "monsieur_cuisine_cloud"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcbridge import build_payload, from_schema_org, parse_setting  # noqa: E402

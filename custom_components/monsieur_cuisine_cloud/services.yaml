@@ -16,19 +16,19 @@ open_recipe_on_smart:
       selector:
         device:
           filter:
-            - integration: monsieur_cuisine
+            - integration: monsieur_cuisine_cloud
               model: Monsieur Cuisine Smart
     config_entry_id:
       selector:
         config_entry:
-          integration: monsieur_cuisine
+          integration: monsieur_cuisine_cloud
 
 send_recipe:
   fields:
     config_entry_id:
       selector:
         config_entry:
-          integration: monsieur_cuisine
+          integration: monsieur_cuisine_cloud
     url:
       example: "https://example.org/recipes/vegetable-soup"
       selector:
@@ -64,7 +64,7 @@ copy_shopping_list:
     config_entry_id:
       selector:
         config_entry:
-          integration: monsieur_cuisine
+          integration: monsieur_cuisine_cloud
     dry_run:
       default: false
       selector:

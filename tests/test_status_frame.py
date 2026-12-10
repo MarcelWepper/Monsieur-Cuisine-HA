@@ -12,7 +12,7 @@ import pytest
 
 # Hinten anhängen (im Komponenten-Verzeichnis liegt http.py, das sonst das
 # Standardmodul "http" verdeckt).
-sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"))
 
 from mcbridge.status import (  # noqa: E402
     McStatusError,

@@ -16,7 +16,7 @@
 
 ## 1. Installation über HACS (benutzerdefiniertes Repository)
 1. HACS → oben rechts **⋮** → **Benutzerdefinierte Repositorys**.
-2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, Kategorie **Integration**, hinzufügen.
+2. Repository: `https://github.com/MarcelWepper/Monsieur-Cuisine-HA`, Kategorie **Integration**, hinzufügen.
 3. In HACS **„Monsieur Cuisine"** suchen und **herunterladen**.
 4. **Home Assistant neu starten**.
 
@@ -64,7 +64,7 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
 - **Einkaufsliste** als To-do-Liste und **Wochenplaner** als Kalender aus deinem
   Konto. Einträge lassen sich abhaken, freie Einträge löschen; der Wochenplaner
   ist nur lesend.
-- **Aktion „Rezept an Monsieur Cuisine senden"** (`monsieur_cuisine.send_recipe`):
+- **Aktion „Rezept an Monsieur Cuisine senden"** (`monsieur_cuisine_cloud.send_recipe`):
   wandelt eine Rezept-Webseite (schema.org, z. B. Chefkoch/Mealie) in ein Gerät-Rezept
   mit Maschinenschritten um.
 
@@ -88,4 +88,4 @@ Für einen neuen Entwurf füge einen Rezeptlink ein und prüfe die Vorschau. **A
 
 ## Rezept aus dem Teilen-Menü des iPhones prüfen
 
-Erstelle unter iOS 17 oder neuer einen Kurzbefehl für das Teilen von URLs. In einem Wörterbuch erhält `url` die geteilte Adresse und `dry_run` den Wahrheitswert „Wahr“. Wähle in der Companion-Aktion **Aktion ausführen** den HA-Server und `monsieur_cuisine.send_recipe`. Übergib das Wörterbuch als Aktionsdaten. Bei mehreren Konten gehört die `config_entry_id` des gewünschten Kontos dazu. Mit **Ergebnis anzeigen** liest du Schritte und Warnungen vor dem Speichern. [Kurzbefehle der HA-Companion-App](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+Erstelle unter iOS 17 oder neuer einen Kurzbefehl für das Teilen von URLs. In einem Wörterbuch erhält `url` die geteilte Adresse und `dry_run` den Wahrheitswert „Wahr“. Wähle in der Companion-Aktion **Aktion ausführen** den HA-Server und `monsieur_cuisine_cloud.send_recipe`. Übergib das Wörterbuch als Aktionsdaten. Bei mehreren Konten gehört die `config_entry_id` des gewünschten Kontos dazu. Mit **Ergebnis anzeigen** liest du Schritte und Warnungen vor dem Speichern. [Kurzbefehle der HA-Companion-App](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)

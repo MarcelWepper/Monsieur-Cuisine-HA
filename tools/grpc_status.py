@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROTO = ROOT / "custom_components" / "monsieur_cuisine" / "mcbridge" / "status.proto"
+PROTO = ROOT / "custom_components" / "monsieur_cuisine_cloud" / "mcbridge" / "status.proto"
 GEN = ROOT / "local" / "_grpc_gen"
 HOST = "mc-grpc.tecpal.com:443"
 

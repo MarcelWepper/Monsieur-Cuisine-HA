@@ -1,20 +1,26 @@
-# Monsieur Cuisine for Home Assistant (unofficial)
+# Monsieur Cuisine Cloud for Home Assistant (unofficial)
 
 <p align="center">
-  <img src="custom_components/monsieur_cuisine/brand/icon.png" width="116" alt="Monsieur Cuisine (unofficial)">
+  <img src="custom_components/monsieur_cuisine_cloud/brand/icon.png" width="116" alt="Monsieur Cuisine Cloud (unofficial)">
 </p>
 
 <p align="center">
-  <a href="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/tests.yml"><img src="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/hassfest.yml"><img src="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/hassfest.yml/badge.svg" alt="hassfest"></a>
+  <a href="https://github.com/MarcelWepper/Monsieur-Cuisine-HA/actions/workflows/tests.yml"><img src="https://github.com/MarcelWepper/Monsieur-Cuisine-HA/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/MarcelWepper/Monsieur-Cuisine-HA/actions/workflows/hassfest.yml"><img src="https://github.com/MarcelWepper/Monsieur-Cuisine-HA/actions/workflows/hassfest.yml/badge.svg" alt="hassfest"></a>
   <img src="https://img.shields.io/badge/HACS-custom-41BDF5.svg" alt="HACS custom">
-  <img src="https://img.shields.io/github/v/release/MrVain74/ha-monsieur-cuisine?sort=semver&display_name=tag" alt="Release">
-  <img src="https://img.shields.io/github/license/MrVain74/ha-monsieur-cuisine" alt="License">
+  <img src="https://img.shields.io/github/v/release/MarcelWepper/Monsieur-Cuisine-HA?sort=semver&display_name=tag" alt="Release">
+  <img src="https://img.shields.io/github/license/MarcelWepper/Monsieur-Cuisine-HA" alt="License">
 </p>
 
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=MrVain74&repository=ha-monsieur-cuisine&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcelWepper&repository=Monsieur-Cuisine-HA&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
 </p>
+
+> 💡 **Inspired by and based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine)**
+> (MIT). This repository continues that work under its own domain
+> (`monsieur_cuisine_cloud`) and merges the open upstream pull requests #6–#10.
+> All credit for reverse-engineering the sign-in, the live status and the recipe
+> format goes to MrVain74 and the upstream contributors.
 
 > ⚠️ **Unofficial.** Not affiliated with Lidl, SilverCrest or Tecpal. Uses the undocumented
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
@@ -45,8 +51,8 @@ To import a web recipe, paste its link, review the preview and choose **Save as 
 
 | Feature | State |
 |---|---|
-| **Import a personal recipe** (`monsieur_cuisine.send_recipe`) from a schema.org recipe page or Recipe JSON | ✅ Preview the machine steps with `dry_run: true`, then save a draft in your Lidl account. |
-| **Open a catalogue recipe on the Smart** (`monsieur_cuisine.open_recipe_on_smart`) | ✅ Tested on a paired MC Smart. Confirm **Open** on the appliance to display the recipe overview. Start cooking from that overview. |
+| **Import a personal recipe** (`monsieur_cuisine_cloud.send_recipe`) from a schema.org recipe page or Recipe JSON | ✅ Preview the machine steps with `dry_run: true`, then save a draft in your Lidl account. |
+| **Open a catalogue recipe on the Smart** (`monsieur_cuisine_cloud.open_recipe_on_smart`) | ✅ Tested on a paired MC Smart. Confirm **Open** on the appliance to display the recipe overview. Start cooking from that overview. |
 | **Open a private recipe from My Recipes** | ✅ Tested on a paired MC Smart. After **Open** on the appliance, the Smart shows the private recipe with its cover and Home Assistant receives the acceptance. |
 | **Step translator**: “30 sec/speed 5”, “10 min/100 °C/reverse/speed 1”, “weigh 250 g” → device values | ✅ |
 | Sensor *Own recipes* | ✅ |
@@ -54,7 +60,7 @@ To import a web recipe, paste its link, review the preview and choose **Save as 
 | Sign-in (Lidl login directly in Home Assistant) | ✅ setup dialog |
 | **Live cooking status** (cooking state, mode, target temperature, speed, remaining time, recipe & step, preheating, scale) | ✅ via the cloud (gRPC push), decoded – for the MC Smart |
 | **Recipe navigation** | Search your recipes, shopping list and weekly planner by title. Select a result to see its source and available serving or time information. The shopping list and weekly planner have their own addresses under `/mc-recipes`. Their **Back** button opens the recipe search with your query and selection in place. |
-| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ Tick off lines and delete free items; copy the open lines into another to-do list (`monsieur_cuisine.copy_shopping_list`). The planner is read-only. |
+| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ Tick off lines and delete free items; copy the open lines into another to-do list (`monsieur_cuisine_cloud.copy_shopping_list`). The planner is read-only. |
 | **Finish a personal recipe with a picture** | New private recipes accept an original photo and landscape crop in the panel. The manufacturer editor remains available for existing drafts. |
 
 ## Entities
@@ -94,7 +100,7 @@ For a favourite recipe, add a **Button** card to your dashboard. Set its tap act
 ## Example
 
 ```yaml
-action: monsieur_cuisine.send_recipe
+action: monsieur_cuisine_cloud.send_recipe
 data:
   url: https://example.org/recipe/tomato-soup
   dry_run: true   # preview first
@@ -134,7 +140,7 @@ Pass that ID to update the same draft. Updating a previously private recipe thro
 
 1. HACS → top right ⋮ → **Custom repositories** → this repo, category *Integration*.
 2. Install “Monsieur Cuisine”, restart Home Assistant.
-3. Settings → Devices & Services → Add integration → *Monsieur Cuisine*.
+3. Settings → Devices & Services → Add integration → *Monsieur Cuisine Cloud*.
 
 Lidl only ever hands the one-time code to an address compiled into the vendor
 app (`lidl-com…://login/prod`), and a browser cannot pass that on to Home
@@ -155,7 +161,7 @@ Step-by-step: [`docs/SETUP.md`](docs/SETUP.md) (Deutsch: [`docs/EINRICHTUNG.md`]
 ## Testing & other models
 
 Want to help? Bug reports and wishes go to the
-[issues](https://github.com/MrVain74/ha-monsieur-cuisine/issues). Owners of other
+[issues](https://github.com/MarcelWepper/Monsieur-Cuisine-HA/issues). Owners of other
 models (MC Compact / Connect / Plus) can help add support by capturing a short
 debug log – see [`docs/TESTING.md`](docs/TESTING.md) (Deutsch:
 [`docs/TESTEN.md`](docs/TESTEN.md)).
@@ -170,8 +176,19 @@ python3 tools/mc_cli.py preview --schema recipe.json
 
 The `mcbridge` library has no dependency on Home Assistant.
 
-## Author
+## Credits
 
-Built by **MrVain74** ([@MrVain74](https://github.com/MrVain74)). Unofficial, not affiliated with Lidl, SilverCrest or Tecpal. Thanks to everyone helping to test.
+- **Original integration:** [MrVain74/ha-monsieur-cuisine](https://github.com/MrVain74/ha-monsieur-cuisine)
+  by [@MrVain74](https://github.com/MrVain74), MIT licence. Sign-in, live status,
+  recipe translator and the `mcbridge` library come from there.
+- **Upstream pull requests merged here:**
+  #6 by @fight4christ (config entry selection in `send_recipe`),
+  #7 by @giuseppe-falco (MC Compact live status),
+  #8, #9 and #10 by @Cryptoom (region-aware sign-in, Smart pairing and recipe
+  panel, editable shopping list).
+- **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`).
+- **Maintained by** [@MarcelWepper](https://github.com/MarcelWepper).
 
-License: MIT
+Unofficial, not affiliated with Lidl, SilverCrest or Tecpal.
+
+License: MIT (see [LICENSE](LICENSE); the original copyright notice is kept).

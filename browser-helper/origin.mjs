@@ -12,5 +12,5 @@ export function homeAssistantOrigin(value) {
 
 export function expectedCallback(origin) {
   const trusted = homeAssistantOrigin(origin);
-  return trusted ? trusted + "/api/monsieur_cuisine/callback" : null;
+  return trusted ? trusted + "/api/monsieur_cuisine_cloud/callback" : null;
 }

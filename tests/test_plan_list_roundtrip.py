@@ -8,7 +8,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"
 
 
 def _platform(monkeypatch, name, zone):

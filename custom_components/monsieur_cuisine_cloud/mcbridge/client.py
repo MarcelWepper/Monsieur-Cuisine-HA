@@ -26,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 API_BASE = "https://mc-api.tecpal.com"
 CLIENT_ID = "monsieurcuisineappcompanionclient"
-USER_AGENT = "ha-monsieur-cuisine (inoffiziell)"
+USER_AGENT = "Monsieur-Cuisine-HA (unofficial)"
 # The Android companion app 1.4.3 (build 10040315) adds these to every request in its
 # OkHttp interceptor; without them its routes answer code 90002 "Invalid request header".
 COMPANION_APP_HEADERS = {"Device-Type": "android", "AppMinorVersion": "10040315"}

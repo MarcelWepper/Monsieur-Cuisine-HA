@@ -1,4 +1,4 @@
-"""Monsieur Cuisine (inoffiziell) – Rezepte aus Home Assistant aufs Gerät.
+"""Monsieur Cuisine Cloud (unofficial) – Rezepte aus Home Assistant aufs Gerät.
 
 Inoffizielle Integration, keine Verbindung zu Lidl, SilverCrest oder Tecpal.
 """

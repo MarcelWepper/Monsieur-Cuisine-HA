@@ -4,7 +4,7 @@ This Chromium extension completes sign-in from Home Assistant to your Lidl accou
 
 ## Install or update
 
-1. Download and extract the [repository ZIP](https://github.com/MrVain74/ha-monsieur-cuisine/archive/refs/heads/main.zip).
+1. Download and extract the [repository ZIP](https://github.com/MarcelWepper/Monsieur-Cuisine-HA/archive/refs/heads/main.zip).
 2. Open `chrome://extensions` (Edge: `edge://extensions`). Enable **Developer mode**.
 3. Select **Load unpacked** and choose the extracted **browser-helper** folder.
 4. If you already use an unpacked copy, replace the contents of its original folder and press **Reload** on its extension card. If you choose a different folder, disable the old copy before loading the new one. Verify **0.3.0** in **Details**.

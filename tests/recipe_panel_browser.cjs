@@ -14,7 +14,7 @@ for (const language of ["en", "de"]) {
       const url = new URL(route.request().url());
       if (url.host !== "panel.test") return route.abort();
       if (["/recipes.js", "/kitchen.js", "/cover.js"].includes(url.pathname)) {
-        return route.fulfill({path:path.join(__dirname, "../custom_components/monsieur_cuisine/www", url.pathname),
+        return route.fulfill({path:path.join(__dirname, "../custom_components/monsieur_cuisine_cloud/www", url.pathname),
           contentType:"text/javascript"});
       }
       if (!url.pathname.startsWith("/mc-recipes")) return route.fulfill({contentType:"text/html",body:"<p>Overview</p>"});

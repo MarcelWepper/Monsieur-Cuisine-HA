@@ -15,7 +15,7 @@ import sys
 import types
 from pathlib import Path
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"
 
 
 def _load_migration():

@@ -111,7 +111,7 @@ class McRecipePanel extends HTMLElement {
   el(id) { return this.shadowRoot.getElementById(id); }
   message(text) { this.el("message").textContent = text; }
   ws(action, data = {}) {
-    return this.call({type: "monsieur_cuisine/recipes", action, ...data});
+    return this.call({type: "monsieur_cuisine_cloud/recipes", action, ...data});
   }
   async call(request) {
     const generation = this.generation;
@@ -811,7 +811,7 @@ class McRecipePanel extends HTMLElement {
     this.el("copyNone").hidden = !!lists.length;
   }
   async copyList() {
-    const reply = await this.call({type:"call_service", domain:"monsieur_cuisine", service:"copy_shopping_list", return_response:true,
+    const reply = await this.call({type:"call_service", domain:"monsieur_cuisine_cloud", service:"copy_shopping_list", return_response:true,
       service_data:{config_entry_id:this.account.id, target:this.el("copyTarget").value, include_staples:this.el("copyStaples").checked}});
     const r = reply.response;
     this.message([r.added + " " + this.t("added"), r.updated + " " + this.t("updated"), r.unchanged + " " + this.t("unchangedItems"),
@@ -824,7 +824,7 @@ class McRecipePanel extends HTMLElement {
     const attempt = this.attempt = {device:d.id, id:r.id, previous:state?.attributes.started, waiting:true};
     this.status();
     try {
-      const reply = await this.call({type:"call_service",domain:"monsieur_cuisine",service:"open_recipe_on_smart",
+      const reply = await this.call({type:"call_service",domain:"monsieur_cuisine_cloud",service:"open_recipe_on_smart",
         return_response:true,service_data:{config_entry_id:this.account.id,device_id:d.id,
           recipe_id:r.id,connect_if_needed:this.el("switch").checked}});
       attempt.started = reply.response.started;

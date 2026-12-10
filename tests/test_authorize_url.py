@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Hinten anhaengen, nicht vorn: im Komponenten-Verzeichnis liegt http.py, das
 # sonst das Standardmodul "http" verdeckt (aiohttp importiert http.cookies).
-sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"))
 
 from mcbridge.auth import REDIRECT_URI, authorize_url, new_pkce  # noqa: E402
 

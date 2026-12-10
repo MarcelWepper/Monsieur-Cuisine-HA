@@ -15,7 +15,7 @@ class BlueprintLoader(yaml.SafeLoader):
 
 
 BlueprintLoader.add_constructor("!input", lambda loader, node: loader.construct_scalar(node))
-path = Path(__file__).resolve().parents[1] / "blueprints/automation/monsieur_cuisine/koch_benachrichtigung.yaml"
+path = Path(__file__).resolve().parents[1] / "blueprints/automation/monsieur_cuisine_cloud/koch_benachrichtigung.yaml"
 blueprint = yaml.load(path.read_text(), Loader=BlueprintLoader)
 jinja = Environment(undefined=StrictUndefined)
 jinja.filters["bool"] = bool

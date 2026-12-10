@@ -16,7 +16,7 @@
 
 ## 1. Install via HACS (custom repository)
 1. HACS → top right **⋮** → **Custom repositories**.
-2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, category **Integration**, add.
+2. Repository: `https://github.com/MarcelWepper/Monsieur-Cuisine-HA`, category **Integration**, add.
 3. In HACS, search for **"Monsieur Cuisine"** and **download** it.
 4. **Restart Home Assistant**.
 
@@ -50,7 +50,7 @@ Your password and captcha stay entirely between you and Lidl.
 
 If you have an existing integration entry, keep it and use **Reconfigure** to select Cyprus. After sign-in, compare a known recipe ingredient and a custom item with the app's shopping list, including their checked status. Open the HA calendar on a date with a known planned recipe. Set the HA time zone to **Asia/Nicosia** if that is your home time zone. An unavailable source indicates a failed read. A successful read with zero items is an empty list.
 
-For an English import, run **monsieur_cuisine.send_recipe** with **dry_run: true** first. A schema.org page or JSON recipe with “30 sec/speed 5” previews a 30-second mixing step. A normal baking instruction stays text. Cups and spoons stay with the ingredient name. New drafts use en-US. Updating an existing recipe retains its stored locale. Source text is imported in its original language. The planner is read-only.
+For an English import, run **monsieur_cuisine_cloud.send_recipe** with **dry_run: true** first. A schema.org page or JSON recipe with “30 sec/speed 5” previews a 30-second mixing step. A normal baking instruction stays text. Cups and spoons stay with the ingredient name. New drafts use en-US. Updating an existing recipe retains its stored locale. Source text is imported in its original language. The planner is read-only.
 
 ## 4. What you get
 - **Device "Monsieur Cuisine Smart"** with:
@@ -65,7 +65,7 @@ For an English import, run **monsieur_cuisine.send_recipe** with **dry_run: true
 - **Shopping list** as a to-do list and **Weekly planner** as a calendar from your
   account. Lines can be ticked off and free items deleted; the planner is
   read-only.
-- **Action "Send recipe to Monsieur Cuisine"** (`monsieur_cuisine.send_recipe`):
+- **Action "Send recipe to Monsieur Cuisine"** (`monsieur_cuisine_cloud.send_recipe`):
   converts a recipe web page (schema.org, e.g. Chefkoch/Mealie) into a device
   recipe with machine steps.
 
@@ -83,4 +83,4 @@ For an English import, run **monsieur_cuisine.send_recipe** with **dry_run: true
 
 ## Preview a recipe from the iPhone share sheet
 
-On iOS 17 or later, open Shortcuts and create a shortcut that accepts **URLs** from the share sheet. Add a **Dictionary** with the text key `url` set to the shared URL and the Boolean key `dry_run` set to true. In the Home Assistant **Perform action** step, select your server, choose `monsieur_cuisine.send_recipe`, and use that dictionary for the action data. If several Monsieur Cuisine accounts are loaded, add the chosen account's `config_entry_id`. Use **Show Result** to read the returned preview and warnings. Sharing a recipe this way leaves it available for review before you decide to save a draft. [HA Companion shortcut setup](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)
+On iOS 17 or later, open Shortcuts and create a shortcut that accepts **URLs** from the share sheet. Add a **Dictionary** with the text key `url` set to the shared URL and the Boolean key `dry_run` set to true. In the Home Assistant **Perform action** step, select your server, choose `monsieur_cuisine_cloud.send_recipe`, and use that dictionary for the action data. If several Monsieur Cuisine accounts are loaded, add the chosen account's `config_entry_id`. Use **Show Result** to read the returned preview and warnings. Sharing a recipe this way leaves it available for review before you decide to save a draft. [HA Companion shortcut setup](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)

@@ -1,7 +1,7 @@
 """Konstanten der Monsieur-Cuisine-Integration."""
 from datetime import timedelta
 
-DOMAIN = "monsieur_cuisine"
+DOMAIN = "monsieur_cuisine_cloud"
 CONF_REGION = "region"
 # Lidl sign-in and the recipe catalogue use different English locale codes.
 LOGIN_LANGUAGES = {"CY": "en-CY", "DE": "de-DE"}

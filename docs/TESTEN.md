@@ -11,7 +11,7 @@ Testen und eine kurze Anleitung für Besitzer **anderer Monsieur-Cuisine-Modelle
 ## Für alle: Fehler & Wünsche melden
 1. Über HACS installieren (siehe [Einrichtung](EINRICHTUNG.md)).
 2. Nutzen und notieren, was hakt oder was du dir wünschst.
-3. Ein **GitHub-Issue** anlegen: https://github.com/MrVain74/ha-monsieur-cuisine/issues
+3. Ein **GitHub-Issue** anlegen: https://github.com/MarcelWepper/Monsieur-Cuisine-HA/issues
    (am besten ein Thema pro Issue). Bitte Integrations-Version, dein Modell und
    deine Home-Assistant-Version angeben.
 
@@ -28,7 +28,7 @@ Integration kann es für dich mitloggen.
   ```yaml
   logger:
     logs:
-      custom_components.monsieur_cuisine: debug
+      custom_components.monsieur_cuisine_cloud: debug
   ```
   danach Home Assistant neu starten / neu laden.
 

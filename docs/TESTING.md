@@ -11,7 +11,7 @@ and a short guide for owners of **other Monsieur Cuisine models**.
 ## Everyone: report bugs & wishes
 1. Install via HACS (see [Setup](SETUP.md)).
 2. Use it and note anything that breaks or that you'd like to see.
-3. Open a **GitHub issue**: https://github.com/MrVain74/ha-monsieur-cuisine/issues
+3. Open a **GitHub issue**: https://github.com/MarcelWepper/Monsieur-Cuisine-HA/issues
    (one issue per topic is easiest). Include your integration version, your model,
    and your Home Assistant version.
 
@@ -27,7 +27,7 @@ the cloud. No packet sniffer needed — the integration can log it for you.
   ```yaml
   logger:
     logs:
-      custom_components.monsieur_cuisine: debug
+      custom_components.monsieur_cuisine_cloud: debug
   ```
   then restart / reload Home Assistant.
 

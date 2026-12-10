@@ -65,7 +65,7 @@ _LOGGER = logging.getLogger(__name__)
 # Link zum Browser-Helfer – als Platzhalter in die Texte gereicht. hassfest
 # verbietet URLs direkt in den Übersetzungen (strings.json/translations), darum
 # steht der Link hier im Code und nicht im Text.
-HELPER_LINK = "https://github.com/MrVain74/ha-monsieur-cuisine/tree/main/browser-helper"
+HELPER_LINK = "https://github.com/MarcelWepper/Monsieur-Cuisine-HA/tree/main/browser-helper"
 
 
 def _b64url(obj: dict) -> str:

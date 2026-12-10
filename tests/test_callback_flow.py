@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"
 
 
 class FlowResultType(Enum):
@@ -131,7 +131,7 @@ class FakeHass:
         self.config_entries = types.SimpleNamespace(flow=manager)
 
 
-def _state(flow_id="flow1", token="tok1", cb="https://ha.example/api/monsieur_cuisine/callback"):
+def _state(flow_id="flow1", token="tok1", cb="https://ha.example/api/monsieur_cuisine_cloud/callback"):
     raw = json.dumps({"fid": flow_id, "cb": cb, "s": token}, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 

@@ -133,7 +133,7 @@ class SmartPairingPanel extends HTMLElement {
         autocapitalize="off" spellcheck="false" maxlength="8192" required>
       <button type="submit" disabled></button></form></details>
       <p role="status" aria-live="polite"></p>
-      <a href="/config/integrations/integration/monsieur_cuisine"></a></main>`;
+      <a href="/config/integrations/integration/monsieur_cuisine_cloud"></a></main>`;
     root.querySelector("h1").textContent = this.text.title;
     root.querySelector(".help").textContent = this.text.help;
     root.querySelector("a").textContent = this.text.back;
@@ -169,7 +169,7 @@ class SmartPairingPanel extends HTMLElement {
 
   async prepare() {
     try {
-      const entries = await this._hass.callWS({ type: "config_entries/get", domain: "monsieur_cuisine" });
+      const entries = await this._hass.callWS({ type: "config_entries/get", domain: "monsieur_cuisine_cloud" });
       const id = new URLSearchParams(location.search).get("flow_id");
       let flow;
       if (id && /^[a-z0-9-]{20,64}$/i.test(id)) {
