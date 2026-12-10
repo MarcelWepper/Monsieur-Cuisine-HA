@@ -117,6 +117,9 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # noch nicht, und der Callback liefe auf 404.
         ensure_views(self.hass)
 
+        if user_input is None:
+            # Pre-select the region from Home Assistant's country setting.
+            self._region = "CY" if self.hass.config.country == "CY" else LEGACY_REGION
         return await self._choose_region("user", user_input)
 
     async def _choose_region(self, step_id: str, user_input: dict | None) -> ConfigFlowResult:

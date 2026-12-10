@@ -146,6 +146,7 @@ FLOW_NS, CONST = _load_config_flow()
 class FakeHass:
     def __init__(self):
         self.data = {}
+        self.config = types.SimpleNamespace(country="DE")
 
     def async_create_task(self, coro):
         return asyncio.ensure_future(coro)

@@ -348,6 +348,27 @@
     },
     "recipe_save_failed": {
       "message": "Saving did not complete. Check the cover photo and My Recipes before saving again."
+    },
+    "account_not_loaded": {
+      "message": "No matching Monsieur Cuisine account is loaded."
+    },
+    "select_account": {
+      "message": "Several Monsieur Cuisine accounts are set up. Choose one with config_entry_id."
+    },
+    "no_schema_recipe": {
+      "message": "The page contains no schema.org recipe."
+    },
+    "url_or_recipe": {
+      "message": "Provide either a recipe URL or recipe data."
+    },
+    "private_needs_new_recipe": {
+      "message": "A private import needs a new recipe with ingredients and steps."
+    },
+    "private_unverified": {
+      "message": "The private recipe could not be fully verified. Check it under My recipes."
+    },
+    "cloud_refused": {
+      "message": "The Monsieur Cuisine cloud refused the request ({reason})."
     }
   }
 }

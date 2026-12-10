@@ -10,9 +10,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McDeviceEntity, McLiveEntity
 
+# Data comes from coordinators; no per-entity update limit needed.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
-    daten = hass.data[DOMAIN][entry.entry_id]
+    daten = entry.runtime_data
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 

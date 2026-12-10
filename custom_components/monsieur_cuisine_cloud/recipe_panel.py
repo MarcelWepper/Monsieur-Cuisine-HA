@@ -17,6 +17,7 @@ from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMA
 
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
+from .runtime import loaded_runtimes
 
 COMMAND = f"{DOMAIN}/recipes"
 
@@ -132,7 +133,7 @@ def _journal(hass, entry_id):
 async def panel_command(hass, connection, msg):
     action = msg["action"]
     user = connection.user
-    loaded = hass.data.get(DOMAIN, {})
+    loaded = loaded_runtimes(hass)
     if action == "accounts":
         accounts = [{"id": entry.entry_id, "name": entry.title, "region": entry.data.get(CONF_REGION),
                      "write": account_allowed(hass, user, entry.entry_id, POLICY_CONTROL),
@@ -335,7 +336,7 @@ async def panel_command(hass, connection, msg):
                 await journal.async_save(marker)
                 if await journal.async_load() != marker:
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="draft_journal_unavailable")
-                if hass.data.get(DOMAIN, {}).get(account) is not runtime:
+                if loaded_runtimes(hass).get(account) is not runtime:
                     await journal.async_remove()
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="preview_expired")
                 cover = {"private_cover": msg["private_cover"]} if "private_cover" in msg else {}

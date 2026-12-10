@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from custom_components.monsieur_cuisine_cloud import async_setup_entry
+from custom_components.monsieur_cuisine_cloud import async_setup, async_setup_entry
 from custom_components.monsieur_cuisine_cloud.calendar import McWeeklyPlanner
 from custom_components.monsieur_cuisine_cloud.const import (
     CONF_SMART_PAIRINGS, DATA_ACCOUNT, DATA_LIVE, DOMAIN, PAIR_QR_FIELD, SERVICE_OPEN_RECIPE, SERVICE_SEND_RECIPE,
@@ -182,8 +182,26 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.hass.config_entries.async_entries.return_value = [self.entry]
         self.hass.config_entries.async_forward_entry_setups = AsyncMock()
         self.hass.data[DOMAIN] = {"view_registered": True}
+        await async_setup(self.hass, {})
         await async_setup_entry(self.hass, self.entry)
-        self.runtime = self.hass.data[DOMAIN][self.entry.entry_id]
+        # Set up outside the config entry manager: mark the entry loaded by hand.
+        self.entry._async_set_state(self.hass, ConfigEntryState.LOADED, None)
+        self.runtime = self.entry.runtime_data
+
+    async def test_diagnostics_hold_no_credentials_or_ids(self):
+        from custom_components.monsieur_cuisine_cloud.diagnostics import async_get_config_entry_diagnostics
+        self.devices = [{"id": "test-smart", "modelName": "MC3.0", "iotConnectionStatus": "CONNECT"}]
+        await self.runtime["coordinator"].async_refresh()
+        diag = await async_get_config_entry_diagnostics(self.hass, self.entry)
+        text = json.dumps(diag)
+        for secret in [str(v) for v in self.entry.data.values() if isinstance(v, str) and len(v) > 8]:
+            if secret not in ("CY", "en-CY"):
+                self.assertNotIn(secret, text)
+        self.assertNotIn("test-smart", text)
+        self.assertEqual(diag["entry"]["data"]["jwt"], "**REDACTED**")
+        self.assertEqual(diag["entry"]["data"]["companion_app_id"], "**REDACTED**")
+        self.assertEqual(diag["account_poll"]["devices"], {"device_1": {"modelName": "MC3.0",
+                                                                         "iotConnectionStatus": "CONNECT"}})
 
     async def test_real_options_flow_and_recipe_service_require_pairing_and_local_reply(self):
         self.devices = [{"id": "test-smart", "modelName": "MC3.0"}]
@@ -712,9 +730,9 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         imported = await service(DOMAIN, SERVICE_SEND_RECIPE, url_data, blocking=True, return_response=True)
         self.assertEqual(imported["steps"][0], {"title": "Mix", "setting": "30 sec / speed 5"})
         self.assertFalse(self.writes)
-        other = Mock(entry_id="second-account")
+        other = Mock(entry_id="second-account", state=ConfigEntryState.LOADED,
+                     runtime_data={**self.runtime, "client": Mock()})
         self.hass.config_entries.async_entries.return_value.append(other)
-        self.hass.data[DOMAIN][other.entry_id] = {**self.runtime, "client": Mock()}
         with self.assertRaises(HomeAssistantError):
             await service(DOMAIN, SERVICE_SEND_RECIPE, data, blocking=True, return_response=True)
         self.runtime["coordinator"].async_request_refresh = AsyncMock()

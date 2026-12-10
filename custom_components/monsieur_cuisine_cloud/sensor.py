@@ -18,9 +18,12 @@ from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McLiveEntity
 from .mcbridge.steps import schritt_info
 
+# Data comes from coordinators; no per-entity update limit needed.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
-    daten = hass.data[DOMAIN][entry.entry_id]
+    daten = entry.runtime_data
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 

@@ -8,6 +8,7 @@ from homeassistant.helpers import selector
 
 from .const import CONF_COMPANION_APP_ID, CONF_SMART_PAIRINGS, DOMAIN, PAIR_PANEL, PAIR_QR_FIELD
 from .mcbridge.client import McApiError
+from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
 
 
@@ -43,7 +44,7 @@ class SmartOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         entry = self._account
-        runtime = self.hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        runtime = loaded_runtimes(self.hass).get(entry.entry_id)
         if not runtime:
             return self.async_abort(reason="account_unavailable")
         errors = {}
@@ -61,7 +62,7 @@ class SmartOptionsFlow(OptionsFlow):
                 except (ValueError, aiohttp.ClientError, TimeoutError):
                     errors["base"] = "pair_unconfirmed"
                 else:
-                    if (self.hass.data.get(DOMAIN, {}).get(entry.entry_id) is not runtime
+                    if (loaded_runtimes(self.hass).get(entry.entry_id) is not runtime
                             or entry.data[CONF_COMPANION_APP_ID] != companion_id):
                         return self.async_abort(reason="account_unavailable")
                     paired = dict(entry.data.get(CONF_SMART_PAIRINGS, {}))

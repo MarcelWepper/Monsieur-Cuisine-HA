@@ -348,6 +348,27 @@
     },
     "recipe_save_failed": {
       "message": "Das Speichern wurde nicht abgeschlossen. Bitte Titelbild und Meine Rezepte prüfen, bevor erneut gespeichert wird."
+    },
+    "account_not_loaded": {
+      "message": "Kein passendes Monsieur-Cuisine-Konto ist geladen."
+    },
+    "select_account": {
+      "message": "Es sind mehrere Monsieur-Cuisine-Konten eingerichtet. Wähle eines mit config_entry_id."
+    },
+    "no_schema_recipe": {
+      "message": "Die Seite enthält kein schema.org-Rezept."
+    },
+    "url_or_recipe": {
+      "message": "Gib entweder eine Rezept-Adresse oder Rezeptdaten an."
+    },
+    "private_needs_new_recipe": {
+      "message": "Ein privater Import braucht ein neues Rezept mit Zutaten und Schritten."
+    },
+    "private_unverified": {
+      "message": "Das private Rezept ließ sich nicht vollständig prüfen. Sieh unter Meine Rezepte nach."
+    },
+    "cloud_refused": {
+      "message": "Die Monsieur-Cuisine-Cloud hat die Anfrage abgelehnt ({reason})."
     }
   }
 }

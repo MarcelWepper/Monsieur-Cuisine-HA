@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers.typing import ConfigType
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -46,6 +46,7 @@ from .const import (
     SERVICE_COPY_SHOPPING,
 )
 from .migration import CURRENT_VERSION, migrate_data
+from .runtime import McConfigEntry, loaded_runtimes
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_schema_org
@@ -67,6 +68,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     ensure_views(hass)
     from .smart_setup import register_pairing_panel
     await register_pairing_panel(hass)
+    # Actions are registered once for the integration, not per account; they
+    # raise a translated error while no account is loaded.
+    _register_services(hass)
     return True
 
 SEND_SCHEMA = vol.Schema(
@@ -193,7 +197,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     session = async_get_clientsession(hass)
 
     def _save_jwt(jwt: str) -> None:
@@ -222,7 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     live = McLiveCoordinator(hass, entry, auth, client)
     live.async_start()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
+    entry.runtime_data = {
         "client": client, "coordinator": coordinator,
         DATA_ACCOUNT: account, DATA_LIVE: live,
     }
@@ -230,33 +234,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
         # Do not leave the live stream running for an entry that failed to set up.
-        hass.data[DOMAIN].pop(entry.entry_id, None)
         try:
             await live.async_stop()
         except Exception:  # keep the original setup error
             _LOGGER.exception("Stopping the live connection after a failed setup failed")
         raise
-    _register_services(hass)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
-        daten = hass.data[DOMAIN].pop(entry.entry_id, None) or {}
-        if live := daten.get(DATA_LIVE):
+        if live := entry.runtime_data.get(DATA_LIVE):
             await live.async_stop()
     return ok
 
 
 def _loaded_account(hass, requested_id):
-    runtime = hass.data.get(DOMAIN, {})
+    runtime = loaded_runtimes(hass)
     entries = [entry for entry in hass.config_entries.async_entries(DOMAIN)
                if entry.entry_id in runtime and requested_id in (None, entry.entry_id)]
     if not entries:
-        raise HomeAssistantError("No matching Monsieur Cuisine account is loaded")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="account_not_loaded")
     if len(entries) > 1:
-        raise HomeAssistantError("Select the Monsieur Cuisine account using config_entry_id")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="select_account")
     return entries[0], runtime[entries[0].entry_id]
 
 
@@ -304,7 +305,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     requests = account[DATA_LIVE].recipe_requests
 
     def check_pairing() -> None:
-        if (hass.data.get(DOMAIN, {}).get(entry.entry_id) is not account
+        if (loaded_runtimes(hass).get(entry.entry_id) is not account
                 or entry.data.get(CONF_SMART_PAIRINGS, {}).get(device_id) != pairing):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pair_first")
 
@@ -386,12 +387,11 @@ def _register_services(hass: HomeAssistant) -> None:
             html = await fetch_recipe_page(hass, url)
             data = await hass.async_add_executor_job(find_schema_recipe, html)
             if data is None:
-                raise HomeAssistantError("No schema.org recipe found" if client.language.startswith("en")
-                                         else "Kein schema.org-Rezept gefunden")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_schema_recipe")
         else:
             data = call.data.get(ATTR_RECIPE)
         if not data:
-            raise HomeAssistantError("Provide either 'url' or 'recipe'")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="url_or_recipe")
 
         _check_recipe_size(data)
         try:
@@ -415,7 +415,7 @@ def _register_services(hass: HomeAssistant) -> None:
         try:
             if cover := call.data.get("private_cover"):
                 if call.data.get(ATTR_RECIPE_ID) or not recipe.steps or not any(g.ingredients for g in recipe.groups):
-                    raise HomeAssistantError("Private import requires a new recipe with ingredients and steps")
+                    raise ServiceValidationError(translation_domain=DOMAIN, translation_key="private_needs_new_recipe")
                 if recipe.preparation_min < 1 or recipe.ready_in_min < 1:
                     # The manufacturer refuses a private recipe without both times. Stop before uploading images.
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_times_required")
@@ -436,7 +436,7 @@ def _register_services(hass: HomeAssistant) -> None:
                     await client.update_recipe(result["id"], final)
                     stored = await client.get_own_recipe(result["id"])
                 if not saved_as_reviewed(stored, payload):
-                    raise HomeAssistantError("Private recipe verification incomplete. Check My Recipes.")
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="private_unverified")
                 result = stored
             elif rid := call.data.get(ATTR_RECIPE_ID):
                 existing = await client.get_own_recipe(rid)
@@ -445,7 +445,8 @@ def _register_services(hass: HomeAssistant) -> None:
                 # Neue Rezepte als Entwurf: "Privat" verlangt ein Rezeptbild.
                 result = await client.create_recipe(build_payload(recipe, status=STATUS_DRAFT))
         except McApiError as err:
-            raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
         except (ValueError, aiohttp.ClientError, TimeoutError) as err:
             # A cover that is no valid JPEG or a lost upload: say so instead of a raw traceback.
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_save_failed") from err

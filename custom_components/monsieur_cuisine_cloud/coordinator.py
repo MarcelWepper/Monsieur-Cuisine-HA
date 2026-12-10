@@ -50,7 +50,7 @@ class McCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except McApiError as err:
             raise UpdateFailed(str(err)) from err
-        runtime = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {})
+        runtime = getattr(self.config_entry, "runtime_data", None) or {}
         if live := runtime.get("live"):
             for device in devices:
                 if device.get("iotConnectionStatus") == "DISCONNECT":

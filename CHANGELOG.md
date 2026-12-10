@@ -16,6 +16,20 @@ Own repository, based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVai
 - German and Austrian sign-in send both the lower-case `country_code`/`language`
   (from #8) and the 0.4.x `CountryCode`/`Language` parameters.
 
+### Added
+- **Diagnostics download** with tokens, account and device IDs and recipe names removed.
+- `quality_scale.yaml` with the status of every Home Assistant quality rule.
+- Tests in Home Assistant's own test harness (`tests_ha/`, pytest-homeassistant-custom-component).
+- Release workflow: a `v*` tag publishes a GitHub release with notes from this file.
+- README sections on removal and diagnostics.
+
+### Changed (Home Assistant conventions)
+- Account data lives in `entry.runtime_data` instead of `hass.data`.
+- Actions are registered once in `async_setup` and raise a translated error while no account is loaded.
+- All service and calendar errors are translated (7 plain-text messages replaced).
+- `PARALLEL_UPDATES` set on every platform.
+- The setup dialog pre-selects the region from Home Assistant's country (Germany unless the country is Cyprus).
+
 ### Added (from open upstream pull requests)
 - #8 (@Cryptoom): Cyprus English accounts, region-aware sign-in, reauth on refused JWT refresh.
 - #9 (@Cryptoom): pair a Smart from its QR code, open recipes on the Smart, recipe panel, import review.

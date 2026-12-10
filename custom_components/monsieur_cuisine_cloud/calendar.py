@@ -31,6 +31,9 @@ from .entity import main_device_id
 from .mcbridge.account import PlannerEvent, planner_events, planner_windows
 from .mcbridge.client import McApiError, McClient
 
+# Data comes from coordinators; no per-entity update limit needed.
+PARALLEL_UPDATES = 0
+
 def _als_event(ev: PlannerEvent) -> CalendarEvent:
     return CalendarEvent(
         start=ev.day,
@@ -42,7 +45,7 @@ def _als_event(ev: PlannerEvent) -> CalendarEvent:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
-    daten = hass.data[DOMAIN][entry.entry_id]
+    daten = entry.runtime_data
     add([McWeeklyPlanner(daten[DATA_ACCOUNT], daten["client"], entry.entry_id,
                          main_device_id(daten["coordinator"]))])
 
@@ -95,7 +98,7 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
             try:
                 data = await self._client.get_weekly_planner(start, ende)
             except (McApiError, aiohttp.ClientError, TimeoutError) as err:
-                raise HomeAssistantError("Unable to read the Monsieur Cuisine weekly planner") from err
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="planner_unavailable") from err
             for ev in planner_events(data["weeklyPlanner"], self._client.language):
                 gefunden[ev.uid] = ev
 

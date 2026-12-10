@@ -139,7 +139,7 @@ Pass that ID to update the same draft. Updating a previously private recipe thro
 ## Installation (HACS, custom repository)
 
 1. HACS → top right ⋮ → **Custom repositories** → this repo, category *Integration*.
-2. Install “Monsieur Cuisine”, restart Home Assistant.
+2. Install “Monsieur Cuisine Cloud (unofficial)”, restart Home Assistant.
 3. Settings → Devices & Services → Add integration → *Monsieur Cuisine Cloud*.
 
 Lidl only ever hands the one-time code to an address compiled into the vendor
@@ -158,6 +158,22 @@ captcha is never bypassed.
 
 Step-by-step: [`docs/SETUP.md`](docs/SETUP.md) (Deutsch: [`docs/EINRICHTUNG.md`](docs/EINRICHTUNG.md)).
 
+## Removal
+
+1. Settings → Devices & Services → *Monsieur Cuisine Cloud* → ⋮ → **Delete**.
+   This removes the account, its entities and the stored sign-in tokens.
+2. Optional: HACS → *Monsieur Cuisine Cloud (unofficial)* → ⋮ → **Remove**, then
+   restart Home Assistant.
+3. Optional: remove the browser helper in Chrome under `chrome://extensions`.
+
+A Smart you paired from Home Assistant may still list it as a connected
+companion afterwards; remove it there or in the Monsieur Cuisine app if needed.
+
+## Diagnostics
+
+Settings → Devices & Services → *Monsieur Cuisine Cloud* → ⋮ → **Download
+diagnostics**. Tokens, account and device IDs and recipe names are removed.
+
 ## Testing & other models
 
 Want to help? Bug reports and wishes go to the
@@ -169,7 +185,9 @@ debug log – see [`docs/TESTING.md`](docs/TESTING.md) (Deutsch:
 ## Development
 
 ```bash
-python3 -m pytest tests            # translator and payload
+python3 -m pytest tests            # unit tests (Home Assistant stubbed)
+python3 -m pytest tests_ha         # against Home Assistant (pytest-homeassistant-custom-component, Python 3.14)
+python3 tests/ha_runtime_smoke.py  # services and panel against a local cloud fixture
 python3 tools/mc_cli.py parse "10 min/100 °C/speed 1" --language en-US
 python3 tools/mc_cli.py preview --schema recipe.json
 ```

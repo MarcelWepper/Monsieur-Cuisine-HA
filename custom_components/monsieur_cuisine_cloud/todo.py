@@ -27,9 +27,12 @@ from .mcbridge.client import McApiError
 
 import aiohttp
 
+# Writes to the cloud shopping list one at a time.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
-    daten = hass.data[DOMAIN][entry.entry_id]
+    daten = entry.runtime_data
     add([McShoppingList(daten[DATA_ACCOUNT], entry.entry_id, main_device_id(daten["coordinator"]), daten.get("client"))])
 
 
