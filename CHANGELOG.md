@@ -4,6 +4,17 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.9.0] – 2026-12-10
+### Added
+- **Custom recipe lists & favourites services:**
+  - `monsieur_cuisine_cloud.list_recipe_lists` (`GET api/v1/bookmarks/customList`)
+  - `monsieur_cuisine_cloud.create_recipe_list` (`POST api/v1/bookmarks/customList`)
+  - `monsieur_cuisine_cloud.rename_recipe_list` (`PUT api/v1/bookmarks/customList`)
+  - `monsieur_cuisine_cloud.delete_recipe_list` (`DELETE api/v1/bookmarks/customList`)
+  - `monsieur_cuisine_cloud.list_recipes_in_list` (`GET api/v2/bookmarks/recipe/details/page/{p}/size/{s}`)
+  - `monsieur_cuisine_cloud.add_recipes_to_list` (`POST api/v2/bookmarks/recipe`, accepts `translation_ids` or `recipe_ids`)
+  - `monsieur_cuisine_cloud.remove_recipes_from_list` (`PUT api/v2/bookmarks/recipe`, accepts `translation_ids` or `recipe_ids`)
+
 ## [0.8.2] – 2026-12-10
 ### Fixed
 - **QR detection on photos of the Smart's red LCD QR code:**

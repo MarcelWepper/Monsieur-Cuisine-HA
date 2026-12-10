@@ -267,6 +267,128 @@
           "description": "Melden, was hinzukäme oder aktualisiert würde, ohne die Liste zu ändern."
         }
       }
+    },
+    "list_recipe_lists": {
+      "name": "Rezeptlisten abrufen",
+      "description": "Liefert alle eigenen Favoritenlisten in deinem Monsieur-Cuisine-Konto.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "create_recipe_list": {
+      "name": "Rezeptliste anlegen",
+      "description": "Legt eine neue eigene Favoritenliste an (1–50 Zeichen, max. 50 Listen).",
+      "fields": {
+        "name": {
+          "name": "Listenname",
+          "description": "Name der neuen Rezeptliste."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "rename_recipe_list": {
+      "name": "Rezeptliste umbenennen",
+      "description": "Benennt eine bestehende eigene Rezeptliste um.",
+      "fields": {
+        "list_id": {
+          "name": "Listen-ID",
+          "description": "ID der eigenen Liste (aus list_recipe_lists)."
+        },
+        "name": {
+          "name": "Neuer Name",
+          "description": "Neuer Name der Rezeptliste (1–50 Zeichen)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "delete_recipe_list": {
+      "name": "Rezeptliste löschen",
+      "description": "Löscht eine eigene Rezeptliste. Gespeicherte Rezepte bleiben in den Favoriten.",
+      "fields": {
+        "list_id": {
+          "name": "Listen-ID",
+          "description": "ID der zu löschenden eigenen Liste."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "list_recipes_in_list": {
+      "name": "Rezepte einer Liste abrufen",
+      "description": "Liefert die gemerkten Rezepte einer eigenen Liste (oder list_id 0 für alle Favoriten).",
+      "fields": {
+        "list_id": {
+          "name": "Listen-ID",
+          "description": "ID der eigenen Liste oder 0 für alle Favoriten."
+        },
+        "page": {
+          "name": "Seite",
+          "description": "Seitennummer ab 1."
+        },
+        "page_size": {
+          "name": "Seitengröße",
+          "description": "Anzahl Rezepte pro Seite (1–50)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "add_recipes_to_list": {
+      "name": "Rezepte zu Liste hinzufügen",
+      "description": "Fügt ein oder mehrere Rezepte einer eigenen Liste (oder list_id 0 für Favoriten) hinzu.",
+      "fields": {
+        "list_id": {
+          "name": "Listen-ID",
+          "description": "ID der eigenen Liste oder 0 für Favoriten."
+        },
+        "translation_ids": {
+          "name": "Translation-IDs",
+          "description": "Liste von translationId-Werten."
+        },
+        "recipe_ids": {
+          "name": "Rezept-IDs",
+          "description": "Liste von Rezept-IDs (werden automatisch in translationId aufgelöst)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "remove_recipes_from_list": {
+      "name": "Rezepte aus Liste entfernen",
+      "description": "Entfernt ein oder mehrere Rezepte aus einer eigenen Liste (oder list_id 0 zum vollständigen Entfavorisieren).",
+      "fields": {
+        "list_id": {
+          "name": "Listen-ID",
+          "description": "ID der eigenen Liste oder 0 zum Entfernen aus allen Favoriten."
+        },
+        "translation_ids": {
+          "name": "Translation-IDs",
+          "description": "Liste von translationId-Werten."
+        },
+        "recipe_ids": {
+          "name": "Rezept-IDs",
+          "description": "Liste von Rezept-IDs (werden automatisch in translationId aufgelöst)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {

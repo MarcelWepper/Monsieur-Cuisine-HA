@@ -42,9 +42,16 @@ from .const import (
     EVENT_RECIPE_SENT,
     LIVE_MODEL,
     LIVE_STALE_AFTER,
-    SERVICE_OPEN_RECIPE,
-    SERVICE_SEND_RECIPE,
+    SERVICE_ADD_RECIPES_TO_LIST,
     SERVICE_COPY_SHOPPING,
+    SERVICE_CREATE_RECIPE_LIST,
+    SERVICE_DELETE_RECIPE_LIST,
+    SERVICE_LIST_RECIPES_IN_LIST,
+    SERVICE_LIST_RECIPE_LISTS,
+    SERVICE_OPEN_RECIPE,
+    SERVICE_REMOVE_RECIPES_FROM_LIST,
+    SERVICE_RENAME_RECIPE_LIST,
+    SERVICE_SEND_RECIPE,
 )
 from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, loaded_runtimes
@@ -478,3 +485,176 @@ def _register_services(hass: HomeAssistant) -> None:
 
     hass.services.async_register(DOMAIN, SERVICE_SEND_RECIPE, send_recipe, schema=SEND_SCHEMA,
                                  supports_response=SupportsResponse.OPTIONAL)
+
+    async def _resolve_translation_ids(client: McClient, call: ServiceCall) -> list[int]:
+        tids = [int(i) for i in (call.data.get("translation_ids") or [])]
+        for rid in (call.data.get("recipe_ids") or []):
+            recipe_data = None
+            try:
+                recipe_data = await client.get_own_recipe(int(rid))
+            except McApiError:
+                recipe_data = await client.get_recipe(int(rid))
+            tid = (recipe_data or {}).get("translationId") if isinstance(recipe_data, dict) else None
+            if tid is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="cloud_refused",
+                    translation_placeholders={"reason": f"Recipe {rid} has no translationId"},
+                )
+            tids.append(int(tid))
+        if not tids:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="cloud_refused",
+                translation_placeholders={"reason": "Provide translation_ids or recipe_ids"},
+            )
+        return list(dict.fromkeys(tids))
+
+    async def list_recipe_lists(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        try:
+            lists = await account["client"].list_custom_lists()
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {"lists": lists}
+
+    async def create_recipe_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        try:
+            return await account["client"].create_custom_list(call.data["name"])
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+
+    async def rename_recipe_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        try:
+            lists = await account["client"].rename_custom_list(call.data["list_id"], call.data["name"])
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {"lists": lists}
+
+    async def delete_recipe_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        try:
+            lists = await account["client"].delete_custom_list(call.data["list_id"])
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {"lists": lists}
+
+    async def list_recipes_in_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        list_id = call.data["list_id"]
+        try:
+            data = await account["client"].list_recipes_in_list(
+                list_id=list_id, page=call.data["page"], page_size=call.data["page_size"],
+            )
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {
+            "list_id": list_id,
+            "page": data.get("currentPage", call.data["page"]),
+            "total_pages": data.get("totalPage", 1),
+            "total": data.get("total", 0),
+            "recipes": data.get("bookmarks", data.get("recipes", [])),
+        }
+
+    async def add_recipes_to_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        client = account["client"]
+        list_id = call.data["list_id"]
+        try:
+            tids = await _resolve_translation_ids(client, call)
+            await client.add_recipes_to_list(tids, list_id=list_id)
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {"list_id": list_id, "translation_ids": tids}
+
+    async def remove_recipes_from_list(call: ServiceCall) -> dict[str, Any]:
+        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        client = account["client"]
+        list_id = call.data["list_id"]
+        try:
+            tids = await _resolve_translation_ids(client, call)
+            await client.remove_recipes_from_list(tids, list_id=list_id)
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                         translation_placeholders={"reason": str(err)}) from err
+        except McApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",
+                                     translation_placeholders={"reason": _service_reason(err)}) from err
+        return {"list_id": list_id, "translation_ids": tids}
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_LIST_RECIPE_LISTS, list_recipe_lists,
+        schema=vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_CREATE_RECIPE_LIST, create_recipe_list,
+        schema=vol.Schema({vol.Required("name"): cv.string, vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_RENAME_RECIPE_LIST, rename_recipe_list,
+        schema=vol.Schema({
+            vol.Required("list_id"): vol.Coerce(int),
+            vol.Required("name"): cv.string,
+            vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+        }),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_DELETE_RECIPE_LIST, delete_recipe_list,
+        schema=vol.Schema({
+            vol.Required("list_id"): vol.Coerce(int),
+            vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+        }),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_LIST_RECIPES_IN_LIST, list_recipes_in_list,
+        schema=vol.Schema({
+            vol.Optional("list_id", default=0): vol.Coerce(int),
+            vol.Optional("page", default=1): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional("page_size", default=12): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+            vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+        }),
+        supports_response=SupportsResponse.ONLY,
+    )
+    _list_recipes_mutation_schema = vol.Schema({
+        vol.Optional("list_id", default=0): vol.Coerce(int),
+        vol.Optional("translation_ids"): vol.All(cv.ensure_list, [vol.Coerce(int)]),
+        vol.Optional("recipe_ids"): vol.All(cv.ensure_list, [vol.Coerce(int)]),
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+    })
+    hass.services.async_register(
+        DOMAIN, SERVICE_ADD_RECIPES_TO_LIST, add_recipes_to_list,
+        schema=_list_recipes_mutation_schema,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_REMOVE_RECIPES_FROM_LIST, remove_recipes_from_list,
+        schema=_list_recipes_mutation_schema,
+        supports_response=SupportsResponse.OPTIONAL,
+    )

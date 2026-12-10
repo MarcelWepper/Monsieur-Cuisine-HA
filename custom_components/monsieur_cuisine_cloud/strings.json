@@ -267,6 +267,128 @@
           "description": "Report what would be added or updated without changing the list."
         }
       }
+    },
+    "list_recipe_lists": {
+      "name": "List recipe lists",
+      "description": "Returns all custom favourite lists in your Monsieur Cuisine account.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "create_recipe_list": {
+      "name": "Create recipe list",
+      "description": "Creates a new custom favourite list (1–50 characters, up to 50 lists).",
+      "fields": {
+        "name": {
+          "name": "List name",
+          "description": "Name of the new recipe list."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "rename_recipe_list": {
+      "name": "Rename recipe list",
+      "description": "Renames an existing custom recipe list.",
+      "fields": {
+        "list_id": {
+          "name": "List ID",
+          "description": "ID of the custom list (from list_recipe_lists)."
+        },
+        "name": {
+          "name": "New name",
+          "description": "New name for the recipe list (1–50 characters)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "delete_recipe_list": {
+      "name": "Delete recipe list",
+      "description": "Deletes a custom recipe list. Bookmarked recipes remain in your favourites.",
+      "fields": {
+        "list_id": {
+          "name": "List ID",
+          "description": "ID of the custom list to delete."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "list_recipes_in_list": {
+      "name": "List recipes in a list",
+      "description": "Returns the bookmarked recipes in a custom list (or list_id 0 for all favourites).",
+      "fields": {
+        "list_id": {
+          "name": "List ID",
+          "description": "Custom list ID, or 0 for all favourites."
+        },
+        "page": {
+          "name": "Page",
+          "description": "1-based page number."
+        },
+        "page_size": {
+          "name": "Page size",
+          "description": "Number of recipes per page (1–50)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "add_recipes_to_list": {
+      "name": "Add recipes to list",
+      "description": "Adds one or more recipes to a custom list (or list_id 0 for favourites).",
+      "fields": {
+        "list_id": {
+          "name": "List ID",
+          "description": "Custom list ID, or 0 for favourites."
+        },
+        "translation_ids": {
+          "name": "Translation IDs",
+          "description": "List of recipe translationId values."
+        },
+        "recipe_ids": {
+          "name": "Recipe IDs",
+          "description": "List of recipe IDs (resolved automatically to translationId)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "remove_recipes_from_list": {
+      "name": "Remove recipes from list",
+      "description": "Removes one or more recipes from a custom list (or list_id 0 to un-bookmark completely).",
+      "fields": {
+        "list_id": {
+          "name": "List ID",
+          "description": "Custom list ID, or 0 to remove from all favourites."
+        },
+        "translation_ids": {
+          "name": "Translation IDs",
+          "description": "List of recipe translationId values."
+        },
+        "recipe_ids": {
+          "name": "Recipe IDs",
+          "description": "List of recipe IDs (resolved automatically to translationId)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
     }
   },
   "options": {

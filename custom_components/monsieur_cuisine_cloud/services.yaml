@@ -73,3 +73,122 @@ copy_shopping_list:
       default: false
       selector:
         boolean:
+
+list_recipe_lists:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+create_recipe_list:
+  fields:
+    name:
+      required: true
+      example: "Mittagessen"
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+rename_recipe_list:
+  fields:
+    list_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    name:
+      required: true
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+delete_recipe_list:
+  fields:
+    list_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+list_recipes_in_list:
+  fields:
+    list_id:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 999999999
+          mode: box
+    page:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+    page_size:
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+add_recipes_to_list:
+  fields:
+    list_id:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 999999999
+          mode: box
+    translation_ids:
+      selector:
+        object:
+    recipe_ids:
+      selector:
+        object:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+remove_recipes_from_list:
+  fields:
+    list_id:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 999999999
+          mode: box
+    translation_ids:
+      selector:
+        object:
+    recipe_ids:
+      selector:
+        object:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud

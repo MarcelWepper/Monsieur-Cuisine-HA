@@ -266,3 +266,78 @@ async def test_send_recipe_private_generates_default_cover(hass: HomeAssistant, 
         "landscapeMediaId": 502, "portraitMediaId": None,
         "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False,
     }
+
+
+async def test_recipe_list_services(hass, config_entry, mock_cloud):
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    client = config_entry.runtime_data["client"]
+    lists_state = [{"id": 0, "name": "default", "seqNo": 0}]
+
+    async def fake_request(method: str, path: str, *, params=None, json=None):
+        if path == "api/v1/bookmarks/customList" and method == "GET":
+            return {"customFavoritesLists": list(lists_state)}
+        if path == "api/v1/bookmarks/customList" and method == "POST":
+            new_id = max(item["id"] for item in lists_state) + 1
+            lists_state.append({"id": new_id, "name": json[0]["name"], "seqNo": json[0]["seqNo"]})
+            return {"customFavoritesLists": list(lists_state)}
+        if path == "api/v1/bookmarks/customList" and method == "PUT":
+            for item in lists_state:
+                if item["id"] == json[0]["listId"]:
+                    item["name"] = json[0]["name"]
+            return {"customFavoritesLists": list(lists_state)}
+        if path == "api/v1/bookmarks/customList" and method == "DELETE":
+            lists_state[:] = [item for item in lists_state if item["id"] != json[0]["listId"]]
+            return {"customFavoritesLists": list(lists_state)}
+        if path.startswith("api/v2/bookmarks/recipe/details"):
+            return {"currentPage": 1, "totalPage": 1, "total": 1, "bookmarks": [{"translationId": 9001}]}
+        if path == "api/v2/bookmarks/recipe" and method in ("POST", "PUT"):
+            return {"bookmarkItem": json["bookmarkItem"]}
+        raise AssertionError(f"Unexpected bookmark call: {method} {path}")
+
+    with patch.object(client, "_request_bookmarks", side_effect=fake_request):
+        created = await hass.services.async_call(
+            DOMAIN, "create_recipe_list", {"name": "Mittagessen"},
+            blocking=True, return_response=True,
+        )
+        assert created["created_list"]["id"] == 1
+        assert created["created_list"]["name"] == "Mittagessen"
+
+        listed = await hass.services.async_call(
+            DOMAIN, "list_recipe_lists", {},
+            blocking=True, return_response=True,
+        )
+        assert [item["name"] for item in listed["lists"]] == ["default", "Mittagessen"]
+
+        renamed = await hass.services.async_call(
+            DOMAIN, "rename_recipe_list", {"list_id": 1, "name": "Abendessen"},
+            blocking=True, return_response=True,
+        )
+        assert renamed["lists"][1]["name"] == "Abendessen"
+
+        added = await hass.services.async_call(
+            DOMAIN, "add_recipes_to_list", {"list_id": 1, "translation_ids": [9001]},
+            blocking=True, return_response=True,
+        )
+        assert added == {"list_id": 1, "translation_ids": [9001]}
+
+        in_list = await hass.services.async_call(
+            DOMAIN, "list_recipes_in_list", {"list_id": 1},
+            blocking=True, return_response=True,
+        )
+        assert in_list["total"] == 1
+        assert in_list["recipes"][0]["translationId"] == 9001
+
+        removed = await hass.services.async_call(
+            DOMAIN, "remove_recipes_from_list", {"list_id": 1, "translation_ids": [9001]},
+            blocking=True, return_response=True,
+        )
+        assert removed == {"list_id": 1, "translation_ids": [9001]}
+
+        deleted = await hass.services.async_call(
+            DOMAIN, "delete_recipe_list", {"list_id": 1},
+            blocking=True, return_response=True,
+        )
+        assert [item["id"] for item in deleted["lists"]] == [0]

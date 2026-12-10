@@ -30,6 +30,10 @@ USER_AGENT = "Monsieur-Cuisine-HA (unofficial)"
 # The Android companion app 1.4.3 (build 10040315) adds these to every request in its
 # OkHttp interceptor; without them its routes answer code 90002 "Invalid request header".
 COMPANION_APP_HEADERS = {"Device-Type": "android", "AppMinorVersion": "10040315"}
+WEB_APP_HEADERS = {"Device-Type": "web"}
+DEFAULT_LIST_ID = 0
+MAX_CUSTOM_LISTS = 50
+MAX_LIST_NAME_LENGTH = 50
 MIN_INTERVAL_S = 1.0
 _DEVICE_COMMAND_PATH = "iot/v1/sendCommand"
 
@@ -356,3 +360,121 @@ class McClient:
         if not isinstance(data, dict) or not isinstance(data.get("weeklyPlanner"), list):
             raise McApiError(200, message="Unexpected weekly planner response")
         return data
+
+    # --- Custom recipe lists & favourites ----------------------------------
+    async def _request_bookmarks(self, method: str, path: str, *,
+                                 params: dict | None = None, json: Any = None) -> Any:
+        try:
+            return await self._request(method, path, params=params, json=json,
+                                       extra_headers=WEB_APP_HEADERS)
+        except McApiError as err:
+            if err.status == 400 and err.code == 90002:
+                return await self._request(method, path, params=params, json=json,
+                                           extra_headers=COMPANION_APP_HEADERS)
+            raise
+
+    @staticmethod
+    def _extract_custom_lists(data: Any) -> list[dict[str, Any]]:
+        if isinstance(data, dict):
+            lists = data.get("customFavoritesLists")
+            if isinstance(lists, list):
+                return lists
+        return []
+
+    async def _require_custom_list(self, list_id: int) -> dict[str, Any]:
+        lists = await self.list_custom_lists()
+        by_id = {item.get("id"): item for item in lists}
+        if list_id not in by_id:
+            raise ValueError(f"No recipe list with id {list_id}")
+        return by_id[list_id]
+
+    async def list_custom_lists(self) -> list[dict[str, Any]]:
+        data = await self._request_bookmarks("GET", "api/v1/bookmarks/customList")
+        return self._extract_custom_lists(data)
+
+    async def create_custom_list(self, name: str) -> dict[str, Any]:
+        clean = (name or "").strip()
+        if not clean or len(clean) > MAX_LIST_NAME_LENGTH:
+            raise ValueError(f"List name must be 1-{MAX_LIST_NAME_LENGTH} characters")
+        existing = await self.list_custom_lists()
+        custom = [item for item in existing if item.get("id") != DEFAULT_LIST_ID]
+        if len(custom) >= MAX_CUSTOM_LISTS:
+            raise ValueError(f"Maximum of {MAX_CUSTOM_LISTS} custom lists reached")
+        seq_no = max((item.get("seqNo") or 0 for item in existing), default=0) + 1
+        data = await self._request_bookmarks("POST", "api/v1/bookmarks/customList",
+                                             json=[{"name": clean, "seqNo": seq_no}])
+        refreshed = self._extract_custom_lists(data)
+        before_ids = {item.get("id") for item in existing}
+        added = [item for item in refreshed if item.get("id") not in before_ids]
+        created = max(added, key=lambda item: item.get("id") or 0) if added else None
+        return {"created_list": created, "lists": refreshed}
+
+    async def rename_custom_list(self, list_id: int, name: str) -> list[dict[str, Any]]:
+        if list_id == DEFAULT_LIST_ID:
+            raise ValueError("The default favourites list cannot be renamed")
+        clean = (name or "").strip()
+        if not clean or len(clean) > MAX_LIST_NAME_LENGTH:
+            raise ValueError(f"List name must be 1-{MAX_LIST_NAME_LENGTH} characters")
+        item = await self._require_custom_list(list_id)
+        data = await self._request_bookmarks("PUT", "api/v1/bookmarks/customList", json=[{
+            "listId": int(list_id),
+            "name": clean,
+            "isActive": ("isActive" not in item) or bool(item.get("isActive")),
+        }])
+        return self._extract_custom_lists(data)
+
+    async def delete_custom_list(self, list_id: int) -> list[dict[str, Any]]:
+        if list_id == DEFAULT_LIST_ID:
+            raise ValueError("The default favourites list cannot be deleted")
+        await self._require_custom_list(list_id)
+        data = await self._request_bookmarks("DELETE", "api/v1/bookmarks/customList",
+                                             json=[{"listId": int(list_id)}])
+        return self._extract_custom_lists(data)
+
+    async def list_recipes_in_list(self, list_id: int = DEFAULT_LIST_ID, page: int = 1,
+                                   page_size: int = 12, sort_field: str = "date",
+                                   sort_direction: str = "DESC") -> dict[str, Any]:
+        if list_id != DEFAULT_LIST_ID:
+            await self._require_custom_list(list_id)
+        params = {
+            "filters[listId]": int(list_id),
+            "sortBy[0][field]": sort_field,
+            "sortBy[0][direction]": sort_direction,
+        }
+        data = await self._request_bookmarks(
+            "GET", f"api/v2/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}",
+            params=params,
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def add_recipes_to_list(self, translation_ids: list[int],
+                                  list_id: int = DEFAULT_LIST_ID) -> dict[str, Any]:
+        ids = [int(item) for item in translation_ids]
+        if not ids:
+            raise ValueError("At least one translationId is required")
+        if list_id != DEFAULT_LIST_ID:
+            await self._require_custom_list(list_id)
+            items = [{"translationId": tid} for tid in ids] + [
+                {"translationId": tid, "listId": int(list_id)} for tid in ids
+            ]
+        else:
+            items = [{"translationId": tid} for tid in ids]
+        data = await self._request_bookmarks("POST", "api/v2/bookmarks/recipe",
+                                             json={"bookmarkItem": items})
+        self._favorites = None
+        return data if isinstance(data, dict) else {}
+
+    async def remove_recipes_from_list(self, translation_ids: list[int],
+                                       list_id: int = DEFAULT_LIST_ID) -> dict[str, Any]:
+        ids = [int(item) for item in translation_ids]
+        if not ids:
+            raise ValueError("At least one translationId is required")
+        if list_id == DEFAULT_LIST_ID:
+            items = [{"translationId": tid, "isActive": False, "forceDelete": True} for tid in ids]
+        else:
+            await self._require_custom_list(list_id)
+            items = [{"translationId": tid, "listId": int(list_id), "isActive": False} for tid in ids]
+        data = await self._request_bookmarks("PUT", "api/v2/bookmarks/recipe",
+                                             json={"bookmarkItem": items})
+        self._favorites = None
+        return data if isinstance(data, dict) else {}
