@@ -74,21 +74,32 @@ from `config_flow.py` must also be stubbed or loaded there.
   `send_recipe` with `private: true` (and no `private_cover`) auto-generates a dark cover
   (`#223843`) with centred white recipe title text at 1560×945 and 780×473, so
   `send_recipe(private=true)` + `open_recipe_on_smart` works in two calls.
-- **Custom recipe lists (`v0.9.0`).** Seven services are registered (`list_recipe_lists`,
-  `create_recipe_list`, `rename_recipe_list`, `delete_recipe_list`, `list_recipes_in_list`,
-  `add_recipes_to_list`, `remove_recipes_from_list`). Live-tested 2026-12-10 against
-  `mc-api.tecpal.com`: `list`, `create`, `delete` work; `rename` returned HTTP 404 and
-  `list_recipes_in_list` returned HTTP 422 (code 10005).
+- **Recipe lists and favourites.** The plain bookmark routes are refused on `mc-api.tecpal.com`;
+  the companion app's **encrypted** routes work (`_request_encrypted`, see
+  `docs/WEB-API-BOOKMARKS.md`). Verified live on 2026-12-10: list, create, rename, delete, list
+  contents, add, remove, favourites (list 0), and `bookmark_memberships()` (favourites appear as
+  `listId 0`).
+- **Sidebar panel (`www/recipes.js`, `recipe_panel.py`).** Tabs: Recipes, Favourites, Shopping,
+  Planner. The Favourites tab has list tiles (cover collage from `coverPhoto`), recipe cards, and
+  one chip per list (`role=checkbox`, `aria-checked`; never `aria-pressed`, which marks the search
+  result rows). Own recipes get **Change photo** (panel command `cover`: read the own recipe,
+  `recipe_from_api` → `build_payload`, upload both sizes, `update_recipe`).
+- **Change photo is not yet verified live** (v1.3.0). Marcel tests it on his phone.
 
 ## Open work, roughly in order
 
-1. **Refine `rename_recipe_list` (HTTP 404) and `list_recipes_in_list` (HTTP 422)** against
-   `mc-api.tecpal.com`, and live-verify `add_recipes_to_list` / `remove_recipes_from_list`
-   for both catalogue and own private recipes.
-2. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances
-   without a reload, icon translations, stale devices, strict typing, config-flow coverage
-   in the Home Assistant harness, and the protocol code as a PyPI library.
-3. **English code and comments.** About half are still German.
+1. **HACS default store.** v1.3.0 is the current release; all checks pass. The application PR to
+   `hacs/default` (one line `"MarcelWepper/Monsieur-Cuisine-HA",` in `integration`, PR template
+   filled with the release and the HACS/hassfest run links) is **drafted but not opened**. Marcel
+   must approve the text before it is opened from his fork `MarcelWepper/default`.
+2. **Live check of Change photo** (if Marcel reports a problem: read the HA log for
+   `recipe_save_failed`).
+3. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances without a
+   reload, icon translations, stale devices, strict typing, config-flow coverage in the HA harness,
+   and the protocol code as a PyPI library.
+4. **English code and comments.** About half are still German.
+5. Testing the panel in a browser needs Node + Playwright (`tests/recipe_panel_browser.cjs`,
+   run in CI). There is no Node on Marcel's Mac; rely on CI.
 
 ## Rules
 
