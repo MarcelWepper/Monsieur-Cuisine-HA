@@ -67,6 +67,11 @@ def test_default_cover_sizes_and_validity():
     cover["details"] = b""
     assert _parse_jpeg(default_cover()["details"]) == (*DETAILS_SIZE, True)
 
+    titled = default_cover("Cremige Tomatensuppe mit Basilikum")
+    assert set(titled) == {"details", "thumbnail"}
+    assert _parse_jpeg(titled["details"]) == (*DETAILS_SIZE, True)
+    assert _parse_jpeg(titled["thumbnail"]) == (*THUMBNAIL_SIZE, True)
+
 
 @pytest.mark.parametrize("size", [(1, 1), (16, 16), (33, 17), (780, 473), (1560, 945)])
 @pytest.mark.parametrize("rgb", [(0, 0, 0), (255, 255, 255), (255, 0, 0), (0, 255, 0), (0, 0, 255), (242, 238, 232)])

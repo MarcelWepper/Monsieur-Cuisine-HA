@@ -4,11 +4,22 @@ from __future__ import annotations
 import base64
 import binascii
 from functools import lru_cache
+import io
 import struct
 
 DETAILS_SIZE = (1560, 945)
 THUMBNAIL_SIZE = (780, 473)
-DEFAULT_COVER_RGB = (242, 238, 232)
+DEFAULT_COVER_RGB = (34, 56, 67)
+_DEFAULT_TITLE = "Monsieur Cuisine"
+_FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/ttf-dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+    "/Library/Fonts/Arial.ttf",
+)
 
 # Standard ITU-T T.81 Annex K quantization tables (natural 8x8 order) and zig-zag scan order.
 _ZIGZAG = (
@@ -212,15 +223,104 @@ def solid_jpeg(width: int, height: int, rgb: tuple[int, int, int] = DEFAULT_COVE
     return b"\xff\xd8" + app0 + dqt_y + dqt_c + sof0 + dht + sos + bytes(scan) + b"\xff\xd9"
 
 
+def _load_font(size: int):
+    from PIL import ImageFont
+
+    for path in _FONT_CANDIDATES:
+        try:
+            return ImageFont.truetype(path, size=size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def _wrap_title(draw, text: str, font, max_width: int, max_lines: int = 3) -> list[str]:
+    words = text.split()
+    if not words:
+        return [_DEFAULT_TITLE]
+    lines: list[str] = []
+    current = words[0]
+    for word in words[1:]:
+        candidate = f"{current} {word}"
+        if draw.textlength(candidate, font=font) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    if len(lines) <= max_lines:
+        return lines
+    kept = lines[:max_lines]
+    last = kept[-1]
+    while len(last) > 1 and draw.textlength(f"{last}…", font=font) > max_width:
+        last = last[:-1].rstrip()
+    kept[-1] = f"{last}…"
+    return kept
+
+
+def _titled_jpeg(width: int, height: int, title: str, rgb: tuple[int, int, int] = DEFAULT_COVER_RGB) -> bytes | None:
+    """Render a JPEG cover with a dark background and centred white title text using Pillow."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return None
+
+    clean_title = " ".join((title or "").split()) or _DEFAULT_TITLE
+    img = Image.new("RGB", (width, height), rgb)
+    draw = ImageDraw.Draw(img)
+
+    # Subtle inset frame to give the card structure on the Smart display.
+    margin = max(12, round(min(width, height) * 0.05))
+    frame_rgb = tuple(min(255, c + 36) for c in rgb)
+    draw.rectangle(
+        (margin, margin, width - margin, height - margin),
+        outline=frame_rgb,
+        width=max(2, round(min(width, height) * 0.005)),
+    )
+
+    max_text_width = round(width * 0.80)
+    base_size = max(24, round(height * 0.115))
+    font = _load_font(base_size)
+    lines = _wrap_title(draw, clean_title, font, max_text_width, max_lines=3)
+    # Shrink slightly if any single long word still overflows.
+    while base_size > 20 and any(draw.textlength(line, font=font) > max_text_width for line in lines):
+        base_size = round(base_size * 0.85)
+        font = _load_font(base_size)
+        lines = _wrap_title(draw, clean_title, font, max_text_width, max_lines=3)
+
+    line_spacing = round(base_size * 0.28)
+    line_heights = []
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_heights.append(bbox[3] - bbox[1])
+    total_h = sum(line_heights) + line_spacing * (len(lines) - 1)
+    y = (height - total_h) / 2
+    for line, lh in zip(lines, line_heights):
+        lw = draw.textlength(line, font=font)
+        draw.text(((width - lw) / 2, y), line, fill=(255, 255, 255), font=font)
+        y += lh + line_spacing
+
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=88, subsampling=2)
+    return out.getvalue()
+
+
 @lru_cache(maxsize=1)
 def _cached_default_cover() -> tuple[bytes, bytes]:
     return (solid_jpeg(*DETAILS_SIZE), solid_jpeg(*THUMBNAIL_SIZE))
 
 
-def default_cover() -> dict[str, bytes]:
-    """Return a plain JPEG pair sized for a private Monsieur Cuisine recipe."""
-    details, thumbnail = _cached_default_cover()
-    return {"details": details, "thumbnail": thumbnail}
+def default_cover(title: str | None = None) -> dict[str, bytes]:
+    """Return a JPEG cover pair sized for a private Monsieur Cuisine recipe."""
+    details = _titled_jpeg(*DETAILS_SIZE, title or _DEFAULT_TITLE)
+    thumbnail = _titled_jpeg(*THUMBNAIL_SIZE, title or _DEFAULT_TITLE)
+    if details is not None and thumbnail is not None:
+        return {"details": details, "thumbnail": thumbnail}
+    fallback_details, fallback_thumbnail = _cached_default_cover()
+    return {"details": fallback_details, "thumbnail": fallback_thumbnail}
 
 
 def jpeg_bytes(value):

@@ -440,7 +440,7 @@ def _register_services(hass: HomeAssistant) -> None:
                     images = {key: jpeg_bytes(cover[key]) for key in ("details", "thumbnail")}
                     ai_generated = cover["ai_generated"]
                 else:
-                    images = default_cover()
+                    images = await hass.async_add_executor_job(default_cover, recipe.title)
                     ai_generated = False
                 for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
                     media_id = await client.upload_cover(images[role], role)

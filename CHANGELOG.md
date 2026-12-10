@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.8.1] – 2026-12-10
+### Changed
+- **Auto-generated cover with recipe title:** When saving a private recipe with `private: true`
+  and no photo, the generated cover now renders a dark slate-teal background with a subtle border
+  and centred white recipe title text (using Pillow in Home Assistant, with solid-JPEG fallback).
+
 ## [0.8.0] – 2026-12-10
 ### Added
 - **Private recipes without a photo (`private: true`).** `monsieur_cuisine_cloud.send_recipe` now
