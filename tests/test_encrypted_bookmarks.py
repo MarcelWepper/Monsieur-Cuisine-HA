@@ -134,3 +134,20 @@ def test_bookmark_memberships_map_recipes_to_lists(monkeypatch):
     monkeypatch.setattr(reader, "_request_encrypted", answer)
     assert asyncio.run(reader.bookmark_memberships()) == {50: [7], 51: [0]}
     assert seen == [("GET", "api/encrypt/v3/bookmarks/recipe")]
+
+
+def test_favourites_list_leaves_out_recipes_of_other_lists(monkeypatch):
+    reader = McClient(None, None, language="de-DE")
+    seen = []
+
+    async def answer(method, path, **options):
+        seen.append(options.get("params"))
+        return {"bookmarks": [{"translationId": 1, "listInfo": [{"listId": 7}, {"listId": 0}]},
+                              {"translationId": 2, "listInfo": [{"listId": 7}]},
+                              {"translationId": 3, "listInfo": []}], "totalPage": 1}
+
+    monkeypatch.setattr(reader, "_request_encrypted", answer)
+    data = asyncio.run(reader.list_recipes_in_list(0, page=1, page_size=1))
+    assert [row["translationId"] for row in data["bookmarks"]] == [1]
+    assert (data["total"], data["totalPage"]) == (2, 2)
+    assert "filters[listId]" not in seen[0]

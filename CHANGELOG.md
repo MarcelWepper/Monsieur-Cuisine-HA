@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.5.2] – 2026-12-10
+
+### Fixed
+- The **Favourites** list (list 0) showed every saved recipe of all lists, in the panel, in the
+  list filter, in the search's "Favourite" label and in `list_recipes_in_list`. It now holds
+  only the favourites.
+
 ## [1.5.1] – 2026-12-10
 
 ### Fixed

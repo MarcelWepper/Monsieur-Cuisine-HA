@@ -262,16 +262,9 @@ class McClient:
         failed = getattr(self, "_favorites_failed", None)
         if failed and time.monotonic() - failed[0] < 600:
             raise failed[1]
-        rows = []
         try:
-            for page in range(1, 21):
-                data = await self.list_recipes_in_list(DEFAULT_LIST_ID, page=page, page_size=30)
-                batch = data.get("bookmarks", data.get("recipes")) if isinstance(data, dict) else None
-                if not isinstance(batch, list):
-                    raise ValueError("Unknown bookmarks format")
-                rows.extend(r.get("recipe", r) for r in batch if isinstance(r, dict))
-                if not batch or page >= (data.get("totalPage") or 1):
-                    break
+            data = await self.list_recipes_in_list(DEFAULT_LIST_ID, page=1, page_size=600)
+            rows = [r.get("recipe", r) for r in data["bookmarks"]]
         except (McApiError, ValueError) as err:
             reason = f"HTTP {err.status}, code {err.code}, {err.message}" if isinstance(err, McApiError) else str(err)
             _LOGGER.warning("Favourites are unavailable: %s", reason)
@@ -466,13 +459,31 @@ class McClient:
     async def list_recipes_in_list(self, list_id: int = DEFAULT_LIST_ID, page: int = 1,
                                    page_size: int = 12, sort_field: str = "date",
                                    sort_direction: str = "DESC") -> dict[str, Any]:
-        if list_id != DEFAULT_LIST_ID:
-            await self._require_custom_list(list_id)
-        # App: getCustomBookmarkRecipeDetails / getAllCustomBookmarkRecipeDetails.
-        path = f"api/encrypt/v3/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
         params = {"sortBy[0][field]": sort_field, "sortBy[0][direction]": sort_direction}
         if list_id != DEFAULT_LIST_ID:
-            params = {"filters[listId]": int(list_id), **params}
+            await self._require_custom_list(list_id)
+            # App: getCustomBookmarkRecipeDetails.
+            return await self._bookmark_page({"filters[listId]": int(list_id), **params}, page, page_size)
+        # Without a list filter the route answers with every saved recipe of every list
+        # (getAllCustomBookmarkRecipeDetails). Keep the favourites and page them here.
+        rows: list = []
+        for number in range(1, 21):
+            data = await self._bookmark_page(params, number, 30)
+            batch = data.get("bookmarks", data.get("recipes"))
+            if not isinstance(batch, list):
+                raise ValueError("Unknown bookmarks format")
+            rows.extend(batch)
+            if not batch or number >= (data.get("totalPage") or 1):
+                break
+        favourites = [row for row in rows if isinstance(row, dict) and (
+            not row.get("listInfo")
+            or any(info.get("listId") == DEFAULT_LIST_ID for info in row["listInfo"] if isinstance(info, dict)))]
+        size = int(page_size)
+        return {"bookmarks": favourites[(int(page) - 1) * size:int(page) * size], "total": len(favourites),
+                "totalPage": max(1, -(-len(favourites) // size)), "currentPage": int(page)}
+
+    async def _bookmark_page(self, params: dict, page: int, page_size: int) -> dict[str, Any]:
+        path = f"api/encrypt/v3/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
         data = await self._request_encrypted("GET", path, params=params)
         return data if isinstance(data, dict) else {"items": data}
 
