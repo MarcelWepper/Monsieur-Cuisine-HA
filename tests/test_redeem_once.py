@@ -347,7 +347,7 @@ def test_nach_absenden_kommt_der_external_step():
         flow = _neuer_flow()
         await flow.async_step_user(None)
         menu = await flow.async_step_user({})
-        assert menu["type"] == "menu" and menu["menu_options"] == ["login_manual", "login"]
+        assert menu["type"] == "menu" and menu["menu_options"] == ["login", "login_manual"]
         return flow, await flow.async_step_login()
 
     flow, ergebnis = asyncio.run(ablauf())

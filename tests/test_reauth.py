@@ -190,7 +190,7 @@ def test_reauth_nach_absenden_kommt_der_external_step():
         flow, entry = _reauth_flow()
         await flow.async_step_reauth(entry.data)
         menu = await flow.async_step_reauth_confirm({})
-        assert menu["type"] == "menu" and menu["menu_options"] == ["login_manual", "login"]
+        assert menu["type"] == "menu" and menu["menu_options"] == ["login", "login_manual"]
         return flow, await flow.async_step_login()
 
     flow, ergebnis = asyncio.run(ablauf())

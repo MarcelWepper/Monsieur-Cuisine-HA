@@ -25,15 +25,15 @@
       },
       "method": {
         "title": "Wie möchtest du dich anmelden?",
-        "description": "Beide Wege brauchen einen Computer. Für den Browser-Helfer: erst den [Helfer]({helper_link}) installieren und in seinen Optionen **{ha_origin}** speichern.",
+        "description": "Beide Wege brauchen einen Computer (nicht iPhone, iPad oder Android). Für den Browser-Helfer erst den [Helfer]({helper_link}) installieren und in seinen Optionen **{ha_origin}** speichern.",
         "menu_options": {
-          "login_manual": "Ohne Erweiterung: Anmelde-Adresse aus den Entwicklertools kopieren",
-          "login": "Mit der Browser-Helfer-Erweiterung (Chrome, Edge, Brave), läuft von allein durch"
+          "login": "Mit dem Browser-Helfer (Chrome, Edge, Brave): läuft von allein durch",
+          "login_manual": "Ohne Helfer: eine Zeile aus den Entwicklertools kopieren"
         }
       },
       "login_manual": {
-        "title": "Bei Lidl anmelden (ohne Erweiterung)",
-        "description": "1. Öffne **[die Lidl-Anmeldung]({url})**. Sie öffnet sich in einem neuen Tab.\n2. Öffne in diesem Tab die Entwicklertools (Chrome: **⌥⌘I** auf dem Mac, **F12** unter Windows; Safari: Entwickler → Webinformationen einblenden) und wähle den Reiter **Konsole**.\n3. Melde dich mit deiner Lidl-E-Mail, deinem Passwort und dem Captcha an. Fragt der Browser, ob er die Monsieur-Cuisine-App öffnen soll, wähle **Abbrechen**.\n4. In der Konsole steht jetzt eine rote Zeile wie `Failed to launch 'lidl-com.monsieur-cuisine.Companion://login/prod?code=…'`. Kopiere die ganze Zeile (oder nur die Adresse darin) und füge sie unten ein.\n\nKeine rote Zeile? Im Reiter **Netzwerk** das Häkchen **Protokoll beibehalten** setzen, ab Schritt 1 neu anmelden, dann den letzten Eintrag von `accounts.lidl.com` anklicken und unter Antwort-Header den Wert von **location** kopieren.\n\nDer Code gilt nur einmal und nur wenige Minuten, also gleich einfügen.",
+        "title": "Bei Lidl anmelden (ohne Helfer)",
+        "description": "1. Öffne **[die Lidl-Anmeldung]({url})** (neuer Tab).\n2. Drücke in diesem Tab **⌥⌘I** (Mac) oder **F12** (Windows) und wähle **Konsole**. Safari: Entwickler → Webinformationen einblenden.\n3. Melde dich bei Lidl an. Bietet der Browser an, die Monsieur-Cuisine-App zu öffnen: **Abbrechen**.\n4. Kopiere die rote Zeile, die mit `Failed to launch 'lidl-com.monsieur-cuisine.Companion://` beginnt, und füge sie unten ein.\n\nKeine rote Zeile? Im Reiter **Netzwerk** **Protokoll beibehalten** setzen, ab Schritt 1 neu anmelden und beim letzten Eintrag von `accounts.lidl.com` den Wert von **location** kopieren.\n\nDer Code gilt nur einmal und nur wenige Minuten.",
         "data": {
           "redirect": "Anmelde-Adresse"
         },

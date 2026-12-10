@@ -25,15 +25,15 @@
       },
       "method": {
         "title": "How do you want to sign in?",
-        "description": "Both ways need a computer. For the browser helper: install the [helper]({helper_link}) first and save **{ha_origin}** in its options.",
+        "description": "Both ways need a computer (not iPhone, iPad or Android). For the browser helper, install the [helper]({helper_link}) first and save **{ha_origin}** in its options.",
         "menu_options": {
-          "login_manual": "Without an extension: copy the sign-in address from the developer tools",
-          "login": "With the browser helper extension (Chrome, Edge, Brave), finishes by itself"
+          "login": "With the browser helper (Chrome, Edge, Brave): finishes by itself",
+          "login_manual": "Without the helper: copy one line from the developer tools"
         }
       },
       "login_manual": {
-        "title": "Sign in with Lidl (without an extension)",
-        "description": "1. Open **[the Lidl sign-in]({url})**. It opens in a new tab.\n2. In that tab, open the developer tools (Chrome: **⌥⌘I** on a Mac, **F12** on Windows; Safari: Develop → Show Web Inspector) and choose the **Console** tab.\n3. Sign in with your Lidl e-mail, password and captcha. If the browser asks to open the Monsieur Cuisine app, choose **Cancel**.\n4. The Console now shows a red line like `Failed to launch 'lidl-com.monsieur-cuisine.Companion://login/prod?code=…'`. Copy that whole line (or just the address in it) and paste it below.\n\nNo red line? In the **Network** tab, tick **Preserve log**, sign in again from step 1, then click the last `accounts.lidl.com` entry and copy the **location** value under Response Headers.\n\nThe code works only once and only for a few minutes, so paste it straight away.",
+        "title": "Sign in with Lidl (without the helper)",
+        "description": "1. Open **[the Lidl sign-in]({url})** (new tab).\n2. In that tab press **⌥⌘I** (Mac) or **F12** (Windows) and choose **Console**. Safari: Develop → Show Web Inspector.\n3. Sign in with Lidl. If the browser offers to open the Monsieur Cuisine app, choose **Cancel**.\n4. Copy the red line starting with `Failed to launch 'lidl-com.monsieur-cuisine.Companion://` and paste it below.\n\nNo red line? Tick **Preserve log** in the **Network** tab, start again at step 1 and copy the **location** value of the last `accounts.lidl.com` entry.\n\nThe code works once and only for a few minutes.",
         "data": {
           "redirect": "Sign-in address"
         },

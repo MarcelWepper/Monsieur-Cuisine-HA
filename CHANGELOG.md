@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.6.1] – 2026-12-10
+### Changed
+- The sign-in choice lists the browser helper first; copying the line from the developer tools
+  is the alternative for everyone who doesn't want an extension. Shorter step texts.
+
 ## [0.6.0] – 2026-12-10
 ### Added
 - **Sign in without the browser helper.** After choosing the region, the setup dialog asks how

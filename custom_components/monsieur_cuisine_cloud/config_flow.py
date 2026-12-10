@@ -184,7 +184,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     # --- How to sign in: paste the address, or the browser helper ------------
     async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose between pasting the sign-in address by hand and the browser helper."""
-        return self.async_show_menu(step_id="method", menu_options=["login_manual", "login"],
+        return self.async_show_menu(step_id="method", menu_options=["login", "login_manual"],
                                     description_placeholders=self._helper_instructions())
 
     async def async_step_login_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
