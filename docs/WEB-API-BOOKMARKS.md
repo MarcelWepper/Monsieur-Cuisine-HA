@@ -65,3 +65,32 @@ format.
      `GET`. The query string is part of the endpoint.
 
 `translationId` is the website's recipe ID.
+
+
+## Companion app routes (Android APK, read 2026-12-10)
+
+The app (`com.monsieurcuisine.companion`, interface `CompanionAppUserApiService`) uses **encrypted**
+routes for lists and bookmarks. That's why the plain requests above were refused.
+
+**Encryption** (`CompanionAppEncrypt*Converter`, the same scheme as the sign-in):
+- Headers: `x-app-aes` (a fresh AES-256 key, RSA-PKCS1v15-wrapped with
+  `api/v1/authkey/server/request-public-key`), `x-key-id: 351756051523999` and
+  `x-encrypt-method: AES`.
+- Request body: `{"payload": b64(AES-CBC-PKCS7(json)), "iv": b64(iv)}`.
+- Response: `{"code", "payload", "iv"}`. When `code` is 0, `payload` is decrypted with the same key.
+
+| App method | Route | Body (Gson; field names as written) |
+|---|---|---|
+| getCustomBookmarkGroups | `GET api/encrypt/v1/bookmarks/customList` | – |
+| addCustomBookmarkGroup | `POST api/encrypt/v1/bookmarks/customList` | `[{"name"}]` |
+| updateCustomBookmarkGroupName | `PUT api/encrypt/v1/bookmarks/customList` | `[{"listId","name"}]` |
+| deleteCustomBookmarkGroup | `PUT api/encrypt/v1/bookmarks/customList` | `[{"listId","name","isActive":false}]` |
+| getCustomBookmarks | `GET api/encrypt/v3/bookmarks/recipe` | – (answer `bookmarks[{translationId, listInfo[{listId,name,lastUpdated}]}]`) |
+| updateCustomBookmark | `PUT api/encrypt/v3/bookmarks/recipe` | `{"bookmarkItem":[{"translationId","listId","isActive"}]}` |
+| deleteCustomBookmark | `PUT api/encrypt/v3/bookmarks/recipe` | `{"bookmarkItem":[{"translationId","listId","isActive","forceDelete"}]}` |
+| getCustomBookmarkRecipeDetails | `GET api/encrypt/v3/bookmarks/recipe/details/page/{page}/size/{size}` | query `filters[listId]`, `sortBy[0][field]`, `sortBy[0][direction]` |
+| getAllCustomBookmarkRecipeDetails | same path | query `sortBy[0][field]`, `sortBy[0][direction]` |
+| addDefaultBookmark (favourites) | `POST api/v2/bookmarks/` (encrypted) | `{"translationId"}` |
+| deleteBookmark | `DELETE api/v2/bookmarks/{translationId}` (encrypted headers) | – |
+
+v0.9.3 uses these routes for rename, list contents, add and remove. Live verification is still to do.

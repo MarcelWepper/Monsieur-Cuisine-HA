@@ -12,6 +12,7 @@ Stand der Verifikation (11.10.2026):
 from __future__ import annotations
 
 import asyncio
+import json as jsonlib
 import logging
 import time
 import uuid
@@ -19,6 +20,7 @@ from typing import Any, Awaitable, Callable
 
 import aiohttp
 
+from .crypto import decrypt_login_response, encrypt_login_payload
 from .payload import STATUS_PRIVATE
 from .smart import connect_request, open_recipe_request, pairing_request
 
@@ -146,6 +148,8 @@ class McClient:
         self._auth = auth
         self.language = language
         self._last_call = 0.0
+        # Server RSA key for the encrypted companion routes; fetched once per client.
+        self._public_key: str | None = None
 
     async def _request(self, method: str, path: str, *, params: dict | None = None,
                        json: Any = None, retry_auth: bool = True,
@@ -362,6 +366,30 @@ class McClient:
         return data
 
     # --- Custom recipe lists & favourites ----------------------------------
+    async def _request_encrypted(self, method: str, path: str, *, params: dict | None = None,
+                                 body: Any = None) -> Any:
+        """Call one of the companion app's ``api/encrypt/...`` routes.
+
+        Same scheme as the app (CompanionAppEncrypt*Converter, APK 2026-12): a fresh AES key,
+        wrapped with the server's RSA key in ``x-app-aes``; a body is sent as
+        ``{"payload", "iv"}`` (AES-CBC of its JSON) and an answer with code 0 carries its
+        JSON the same way.
+        """
+        from .auth import KEY_ID, server_public_key
+        if self._public_key is None:
+            self._public_key = await server_public_key(self._session)
+        plaintext = jsonlib.dumps(body, separators=(",", ":")).encode() if body is not None else b""
+        payload_b64, iv_b64, x_app_aes, key = encrypt_login_payload(plaintext, self._public_key)
+        headers = {"x-app-aes": x_app_aes, "x-key-id": KEY_ID, "x-encrypt-method": "AES"}
+        wrapper = {"payload": payload_b64, "iv": iv_b64} if body is not None else None
+        data = await self._request(method, path, params=params, json=wrapper, extra_headers=headers)
+        if isinstance(data, dict) and isinstance(data.get("payload"), str) and isinstance(data.get("iv"), str):
+            clear = jsonlib.loads(decrypt_login_response(data["payload"], data["iv"], key))
+            if isinstance(clear, dict) and clear.get("code") not in (0, None):
+                raise McApiError(200, clear.get("code"), str(clear.get("message", "")), clear.get("data"))
+            return clear.get("data", clear) if isinstance(clear, dict) else clear
+        return data
+
     async def _request_bookmarks(self, method: str, path: str, *,
                                  params: dict | None = None, json: Any = None) -> Any:
         try:
@@ -426,19 +454,12 @@ class McClient:
         clean = (name or "").strip()
         if not clean or len(clean) > MAX_LIST_NAME_LENGTH:
             raise ValueError(f"List name must be 1-{MAX_LIST_NAME_LENGTH} characters")
-        item = await self._require_custom_list(list_id)
-        body = [{
-            "listId": int(list_id),
-            "name": clean,
-            "isActive": ("isActive" not in item) or bool(item.get("isActive")),
-        }]
-        try:
-            data = await self._request_bookmarks("PUT", "api/v1/bookmarks/customList", json=body)
-        except McApiError as err:
-            if err.status != 404:
-                raise
-            data = await self._request_bookmarks("PATCH", "api/v1/bookmarks/customList", json=body)
-        return self._extract_custom_lists(data)
+        await self._require_custom_list(list_id)
+        # App: updateCustomBookmarkGroupName, PUT api/encrypt/v1/bookmarks/customList, a list of
+        # BookmarkCustomListModel$UpdateCustomBookmarkName {listId, name}.
+        await self._request_encrypted("PUT", "api/encrypt/v1/bookmarks/customList",
+                                      body=[{"listId": int(list_id), "name": clean}])
+        return await self.list_custom_lists()
 
     async def delete_custom_list(self, list_id: int) -> list[dict[str, Any]]:
         if list_id == DEFAULT_LIST_ID:
@@ -453,15 +474,13 @@ class McClient:
                                    sort_direction: str = "DESC") -> dict[str, Any]:
         if list_id != DEFAULT_LIST_ID:
             await self._require_custom_list(list_id)
-        path_web = f"api/v2/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
-        path_app = f"api/v2/bookmarks/details/page/{int(page)}/size/{int(page_size)}"
-        params = {"filters[listId]": int(list_id)} if list_id != DEFAULT_LIST_ID else None
-        try:
-            data = await self._request_bookmarks("GET", path_web, params=params)
-        except McApiError:
-            data = await self._request("GET", path_app, params=params,
-                                       extra_headers=COMPANION_APP_HEADERS)
-        return data if isinstance(data, dict) else {}
+        # App: getCustomBookmarkRecipeDetails / getAllCustomBookmarkRecipeDetails.
+        path = f"api/encrypt/v3/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
+        params = {"sortBy[0][field]": sort_field, "sortBy[0][direction]": sort_direction}
+        if list_id != DEFAULT_LIST_ID:
+            params = {"filters[listId]": int(list_id), **params}
+        data = await self._request_encrypted("GET", path, params=params)
+        return data if isinstance(data, dict) else {"items": data}
 
     async def add_recipes_to_list(self, translation_ids: list[int],
                                   list_id: int = DEFAULT_LIST_ID) -> dict[str, Any]:
@@ -470,13 +489,17 @@ class McClient:
             raise ValueError("At least one translationId is required")
         if list_id != DEFAULT_LIST_ID:
             await self._require_custom_list(list_id)
-            items = [{"translationId": tid} for tid in ids] + [
-                {"translationId": tid, "listId": int(list_id)} for tid in ids
-            ]
+            # App: updateCustomBookmark, PUT api/encrypt/v3/bookmarks/recipe,
+            # {"bookmarkItem": [CustomBookmarkUpdateItem {translationId, listId, isActive}]}.
+            data = await self._request_encrypted("PUT", "api/encrypt/v3/bookmarks/recipe", body={
+                "bookmarkItem": [{"translationId": tid, "listId": int(list_id), "isActive": True}
+                                 for tid in ids]})
         else:
-            items = [{"translationId": tid} for tid in ids]
-        data = await self._request_bookmarks("POST", "api/v2/bookmarks/recipe",
-                                             json={"bookmarkItem": items})
+            # App: addDefaultBookmark, POST api/v2/bookmarks/ (encrypted), BookmarkModel$Request.
+            data = None
+            for tid in ids:
+                data = await self._request_encrypted("POST", "api/v2/bookmarks/",
+                                                     body={"translationId": tid})
         self._favorites = None
         return data if isinstance(data, dict) else {}
 
@@ -486,11 +509,14 @@ class McClient:
         if not ids:
             raise ValueError("At least one translationId is required")
         if list_id == DEFAULT_LIST_ID:
-            items = [{"translationId": tid, "isActive": False, "forceDelete": True} for tid in ids]
+            # App: deleteCustomBookmark, PUT api/encrypt/v3/bookmarks/recipe with
+            # CustomBookmarkDeleteItem {translationId, listId, isActive, forceDelete}: out of all lists.
+            body = {"bookmarkItem": [{"translationId": tid, "listId": 0, "isActive": False,
+                                      "forceDelete": True} for tid in ids]}
         else:
             await self._require_custom_list(list_id)
-            items = [{"translationId": tid, "listId": int(list_id), "isActive": False} for tid in ids]
-        data = await self._request_bookmarks("PUT", "api/v2/bookmarks/recipe",
-                                             json={"bookmarkItem": items})
+            body = {"bookmarkItem": [{"translationId": tid, "listId": int(list_id), "isActive": False}
+                                     for tid in ids]}
+        data = await self._request_encrypted("PUT", "api/encrypt/v3/bookmarks/recipe", body=body)
         self._favorites = None
         return data if isinstance(data, dict) else {}

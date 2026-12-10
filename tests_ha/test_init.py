@@ -300,7 +300,22 @@ async def test_recipe_list_services(hass: HomeAssistant, config_entry, mock_clou
             return {"bookmarkItem": json["bookmarkItem"]}
         raise AssertionError(f"Unexpected bookmark call: {method} {path}")
 
-    with patch.object(client, "_request_bookmarks", side_effect=fake_request):
+    async def fake_encrypted(method: str, path: str, *, params=None, body=None):
+        # The companion app's encrypted routes (APK: CompanionAppUserApiService).
+        if path == "api/encrypt/v1/bookmarks/customList" and method == "PUT":
+            for item in lists_state:
+                if item["id"] == body[0]["listId"]:
+                    item["name"] = body[0]["name"]
+            return None
+        if path.startswith("api/encrypt/v3/bookmarks/recipe/details"):
+            assert params["filters[listId]"] == 1
+            return {"currentPage": 1, "totalPage": 1, "total": 1, "bookmarks": [{"translationId": 9001}]}
+        if path == "api/encrypt/v3/bookmarks/recipe" and method == "PUT":
+            return {"bookmarkItem": body["bookmarkItem"]}
+        raise AssertionError(f"Unexpected encrypted call: {method} {path}")
+
+    with patch.object(client, "_request_bookmarks", side_effect=fake_request), \
+            patch.object(client, "_request_encrypted", side_effect=fake_encrypted):
         created = await hass.services.async_call(
             DOMAIN, "create_recipe_list", {"name": "Mittagessen"},
             blocking=True, return_response=True,

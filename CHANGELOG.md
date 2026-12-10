@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.9.3] – 2026-12-10
+### Fixed
+- Recipe lists: `rename_recipe_list`, `list_recipes_in_list`, `add_recipes_to_list` and
+  `remove_recipes_from_list` now use the companion app's encrypted routes
+  (`api/encrypt/v1/bookmarks/customList`, `api/encrypt/v3/bookmarks/recipe[/details/...]`), with the
+  app's AES/RSA wrapping, read from the Android APK. The plain website routes are refused by
+  `mc-api.tecpal.com`. Favourites (list 0) use the app's `POST api/v2/bookmarks/` and a
+  force-delete.
+
 ## [0.9.2] – 2026-12-10
 ### Fixed
 - `list_recipes_in_list`: removed unsupported `sortBy` query parameters (fixed HTTP 422 code 10005)
