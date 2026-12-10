@@ -22,7 +22,7 @@ const words = {
   deleteList: ["Delete list", "Liste löschen"], listName: ["List name", "Listenname"], saveList: ["Save", "Speichern"],
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
-  removedFromList: ["Removed from", "Entfernt aus"], changePhoto: ["Change photo", "Foto ändern"],
+  removedFromList: ["Removed from", "Entfernt aus"], all: ["All", "Alle"], listFilter: ["Show list", "Liste anzeigen"], changePhoto: ["Change photo", "Foto ändern"],
   photoChanged: ["New photo saved", "Neues Foto gespeichert"], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
   recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
   favEmpty: ["No favourites yet. Find a recipe under Recipes and tap ♥ Favourites.", "Noch keine Favoriten. Such ein Rezept unter Rezepte und tippe auf ♥ Favoriten."],
@@ -129,7 +129,13 @@ class McRecipePanel extends HTMLElement {
   }
   t(key) { return words[key][this.ha.language?.startsWith("de") ? 1 : 0]; }
   el(id) { return this.shadowRoot.getElementById(id); }
-  message(text) { this.el("message").textContent = text; }
+  // Confirmations pass brief and close by themselves; every message also closes on a tap.
+  message(text, brief = false) {
+    const el = this.el("message");
+    clearTimeout(this.messageTimer);
+    el.textContent = text;
+    if (text && brief) this.messageTimer = setTimeout(() => { el.textContent = ""; }, 4000);
+  }
   ws(action, data = {}) {
     return this.call({type: "monsieur_cuisine_cloud/recipes", action, ...data});
   }
@@ -367,6 +373,8 @@ class McRecipePanel extends HTMLElement {
         .chip[aria-checked=true]{font-weight:600;border-color:var(--mc-accent);
           background:color-mix(in srgb,var(--mc-accent) 20%,var(--mc-surface))}
         .chip[data-list="0"][aria-checked=true] ha-icon{color:#e5484d}
+        #filter{flex-wrap:nowrap;overflow-x:auto;margin:12px 0 0;padding:2px;scrollbar-width:none}
+        #filter .chip{flex:none;white-space:nowrap}
         #saveBox{flex:1 1 100%}
         .save-label{margin:4px 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mc-muted)}
 
@@ -465,7 +473,7 @@ class McRecipePanel extends HTMLElement {
         #coverPreview{border-radius:14px;box-shadow:0 4px 14px rgb(0 0 0/.12);margin:8px 0}
 
         /* Floating snackbar message at bottom. */
-        #message:not(:empty){position:sticky;bottom:14px;z-index:4;margin:14px 0 0;padding:12px 16px;border-radius:14px;font-weight:500;
+        #message:not(:empty){cursor:pointer;position:sticky;bottom:14px;z-index:4;margin:14px 0 0;padding:12px 16px;border-radius:14px;font-weight:500;
           border:1px solid color-mix(in srgb,var(--mc-accent) 45%,transparent);
           background:color-mix(in srgb,var(--mc-surface) 92%,var(--mc-accent));
           box-shadow:0 8px 26px rgb(0 0 0/.18);backdrop-filter:blur(8px)}
@@ -486,6 +494,7 @@ class McRecipePanel extends HTMLElement {
       <nav id="views" hidden>${["title","lists","shopping","planner"].map(key => `<button type="button" data-page="${key}"><ha-icon icon="mdi:${tabIcons[key]}"></ha-icon><span>${this.t({shopping:"tabShopping", planner:"tabPlanner"}[key] || key)}</span></button>`).join("")}</nav>
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
       <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button><ha-icon icon="mdi:magnify"></ha-icon>${this.t("search")}</button></form>
+      <div id="filter" class="chips" role="radiogroup" aria-label="${this.t("listFilter")}" hidden></div>
       <output id="count" aria-live="polite"></output><div id="items"></div><div class="pager"><button id="back" class="ghost">${this.t("back")}</button><button id="more" class="ghost">${this.t("more")}</button></div>
       <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
@@ -532,6 +541,7 @@ class McRecipePanel extends HTMLElement {
     this.el("clearList").onclick = () => this.confirmTwice(this.el("clearList"), "clearList", () => this.listAction({action:"clear", version:this.listVersion}));
     this.el("copyTarget").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("copyTarget").value); } catch {} };
     this.el("find").onsubmit = e => { e.preventDefault(); this.run(() => this.search(1)); };
+    this.el("message").onclick = () => this.message("");
     this.el("back").onclick = () => this.run(() => this.search(this.page - 1));
     this.el("more").onclick = () => this.run(() => this.search(this.page + 1));
     this.el("open").onclick = () => this.run(() => this.open());
@@ -565,6 +575,8 @@ class McRecipePanel extends HTMLElement {
     this.el("save").onclick = () => this.run(() => this.save());
     this.el("compare").onclick = () => this.run(async () => {
       this.el("query").value = this.pending.title;
+      this.filterList = null;
+      this.renderFilter();
       await this.search(1, false);
     });
     this.el("reviewed").onclick = () => this.run(async () => {
@@ -762,6 +774,8 @@ class McRecipePanel extends HTMLElement {
   // From the plan to the recipe tab, with the dish selected and ready for the Smart.
   async pick(recipe) {
     this.go("title");
+    this.filterList = null;
+    this.renderFilter();
     this.el("query").value = recipe.title;
     await this.search(1);
   }
@@ -805,7 +819,8 @@ class McRecipePanel extends HTMLElement {
     this.el("days").replaceChildren();
     this.shoppingSnapshot = null;
     this.el("groups").replaceChildren();
-    this.lists = []; this.memberships = new Map(); this.listId = 0;
+    this.lists = []; this.memberships = new Map(); this.listId = 0; this.filterList = null;
+    this.renderFilter();
     this.el("listForm").hidden = true;
     this.el("saveBox").hidden = true;
     this.el("listItems").replaceChildren();
@@ -833,6 +848,7 @@ class McRecipePanel extends HTMLElement {
   }
   async search(page, catalog = page === 1 || this.catalog) {
     this.catalog = catalog;
+    const filtered = this.filterList != null;
     const items = this.el("items");
     const actions = this.el("actions");
     items.after(actions);
@@ -840,7 +856,8 @@ class McRecipePanel extends HTMLElement {
     items.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
     let result;
     try {
-      result = await this.ws("search", {account:this.account.id, query:this.el("query").value.trim(), include_catalog:catalog, page});
+      result = filtered ? await this.listResults(this.filterList)
+        : await this.ws("search", {account:this.account.id, query:this.el("query").value.trim(), include_catalog:catalog, page});
     } catch (err) {
       items.replaceChildren();
       throw err;
@@ -855,7 +872,7 @@ class McRecipePanel extends HTMLElement {
     const unique = [], copies = new Map();
     for (const recipe of result.items) {
       const key = simplify(recipe.title) + "|" + (recipe.duration ?? "");
-      const prior = recipe.source === "own" || recipe.status === "draft" ? null : copies.get(key);
+      const prior = filtered || recipe.source === "own" || recipe.status === "draft" ? null : copies.get(key);
       if (!prior) { const entry = {...recipe, versions:1}; copies.set(key, entry); unique.push(entry); continue; }
       prior.versions += 1;
       if (household(recipe.source) && !household(prior.source)) Object.assign(prior, recipe, {versions:prior.versions});
@@ -867,7 +884,7 @@ class McRecipePanel extends HTMLElement {
     let ordered = terms.length ? [...matches, ...similar] : unique;
     // Without a search word the start view shows this week's plan above the own recipes.
     let planned = [];
-    if (!terms.length && page === 1) {
+    if (!filtered && !terms.length && page === 1) {
       try {
         const now = new Date(), end = new Date(now); end.setDate(end.getDate() + 6);
         const iso = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -1079,9 +1096,43 @@ class McRecipePanel extends HTMLElement {
     this.lists = lists;
     if (memberships) this.memberships = new Map(Object.entries(memberships).map(([tid, ids]) => [String(tid), new Set(ids)]));
     if (!lists.some(list => list.id === this.listId)) this.listId = 0;
+    if (this.filterList != null && !lists.some(list => list.id === this.filterList)) this.filterList = null;
+    this.renderFilter();
     this.renderTiles();
     this.renderSaveChips();
     return true;
+  }
+  // "All" searches as before; a list shows only its recipes, narrowed by the search words.
+  renderFilter() {
+    const box = this.el("filter"), lists = this.lists || [];
+    box.hidden = !lists.length;
+    box.replaceChildren(...(lists.length ? [null, ...lists] : []).map(list => {
+      const id = list ? list.id : null, chip = this.node("button", "chip");
+      chip.type = "button"; chip.dataset.list = id ?? ""; chip.setAttribute("role", "radio");
+      chip.setAttribute("aria-checked", String((this.filterList ?? null) === id));
+      if (id === 0) chip.append(this.icon("heart"));
+      chip.append(list ? this.listTitle(list) : this.t("all"));
+      chip.onclick = () => this.run(async () => {
+        this.filterList = id;
+        this.renderFilter();
+        await this.search(1);
+      });
+      return chip;
+    }));
+  }
+  // Every recipe of one list, shaped like a search result (up to ten pages).
+  async listResults(listId) {
+    const account = this.account.id, items = [];
+    for (let page = 1; page <= 10; page++) {
+      const result = await this.ws("list_recipes", {account, list_id:listId, page});
+      for (const recipe of result.items) items.push({...recipe,
+        source:/^(private|draft)/.test(String(recipe.status || "")) ? "own" : "catalog",
+        favorite:listId === 0 || !!recipe.lists?.includes(0)});
+      if (!result.has_more) break;
+    }
+    const words = simplify(this.el("query").value).split(" ").filter(Boolean);
+    const found = items.filter(recipe => words.every(word => simplify(recipe.title).includes(word)));
+    return {items:found, total:found.length, has_more:false, pending:this.pending};
   }
   renderTiles() {
     const write = !!this.account?.write;
@@ -1232,7 +1283,7 @@ class McRecipePanel extends HTMLElement {
         if (add) set.add(list.id); else set.delete(list.id);
         this.memberships.set(key, set);
         if (list.id === 0) recipe.favorite = add;
-        this.message(this.t(add ? "addedToList" : "removedFromList") + " " + this.listTitle(list) + ": " + (recipe.title || ""));
+        this.message(this.t(add ? "addedToList" : "removedFromList") + " " + this.listTitle(list) + ": " + (recipe.title || ""), true);
         await this.refreshLists();
         if (changed) await changed();
       });
@@ -1255,7 +1306,7 @@ class McRecipePanel extends HTMLElement {
       const result = await this.ws("cover", {account:this.account.id, recipe_id:Number(recipe.id),
         private_cover:{...cover, ai_generated:false}});
       if (result?.image) recipe.image = result.image;
-      this.message(this.t("photoChanged") + ": " + (recipe.title || ""));
+      this.message(this.t("photoChanged") + ": " + (recipe.title || ""), true);
       await this.refreshLists();
       if (done) await done();
     });

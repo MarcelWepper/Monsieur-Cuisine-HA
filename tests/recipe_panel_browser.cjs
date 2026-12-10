@@ -345,6 +345,22 @@ for (const language of ["en", "de"]) {
     assert.equal(await el("renameList").isHidden(), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.locator("[data-page=title]").click();
+    // The list filter in the Recipes tab shows one list; "All" searches everything again.
+    await page.waitForFunction(() => !panel.busy);
+    await el("query").fill("");
+    await el("filter").locator('[data-list="0"]').click();
+    await page.waitForFunction(() => !panel.busy);
+    assert.deepEqual(await el("items").locator("button[aria-pressed] strong").allTextContents(), ["Weekly soup"]);
+    assert.equal(await el("filter").locator('[data-list="0"]').getAttribute("aria-checked"), "true");
+    await el("filter").locator('[data-list=""]').click();
+    await page.waitForFunction(() => !panel.busy);
+    assert.ok(await el("items").locator("button[aria-pressed]").count() > 1);
+    // A confirmation closes by itself, and a tap closes any message.
+    await page.evaluate(() => panel.message("saved", true));
+    await page.waitForFunction(() => !panel.el("message").textContent, null, {timeout:8000});
+    await page.evaluate(() => panel.message("stays"));
+    await el("message").click();
+    assert.equal(await el("message").textContent(), "");
     const sends = await page.evaluate(() => calls.filter(req => req.type === "call_service" && req.service === "open_recipe_on_smart"));
     assert.deepEqual(sends.map(s => s.service_data), [
       {config_entry_id:"A",device_id:"one",recipe_id:3,connect_if_needed:false}]);

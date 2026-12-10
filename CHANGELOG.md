@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.5.0] – 2026-12-10
+
+### Added
+- **List filter** in the Recipes tab: show only your favourites or one of your lists, and search
+  within it.
+
+### Fixed
+- The confirmation banner ("New photo saved", "Saved to …") now closes by itself after a few
+  seconds; any message closes with a tap.
+
 ## [1.4.0] – 2026-12-10
 
 ### Changed
