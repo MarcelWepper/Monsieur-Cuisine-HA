@@ -25,6 +25,7 @@ from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_CONNECT_IF_NEEDED,
     ATTR_DRY_RUN,
+    ATTR_PRIVATE,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_URL,
@@ -51,7 +52,7 @@ from .pairing_issue import remove_pairing_issues, sync_pairing_issues
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_schema_org
-from .mcbridge.cover import jpeg_bytes, saved_as_reviewed
+from .mcbridge.cover import default_cover, jpeg_bytes, saved_as_reviewed
 from .mcbridge.sources import find_schema_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
 
@@ -78,6 +79,7 @@ SEND_SCHEMA = vol.Schema(
     {
         vol.Exclusive(ATTR_URL, "quelle"): cv.url,
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
+        vol.Optional(ATTR_PRIVATE, default=False): cv.boolean,
         vol.Optional("private_cover"): {vol.Required("details"): str, vol.Required("thumbnail"): str,
                                         vol.Required("ai_generated"): bool},
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
@@ -426,19 +428,25 @@ def _register_services(hass: HomeAssistant) -> None:
             return response
 
         try:
-            if cover := call.data.get("private_cover"):
+            cover = call.data.get("private_cover")
+            if cover or call.data[ATTR_PRIVATE]:
                 if call.data.get(ATTR_RECIPE_ID) or not recipe.steps or not any(g.ingredients for g in recipe.groups):
                     raise ServiceValidationError(translation_domain=DOMAIN, translation_key="private_needs_new_recipe")
                 if recipe.preparation_min < 1 or recipe.ready_in_min < 1:
                     # The manufacturer refuses a private recipe without both times. Stop before uploading images.
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_times_required")
                 payload = build_payload(recipe, status=STATUS_PRIVATE)
-                images = {key: jpeg_bytes(cover[key]) for key in ("details", "thumbnail")}
+                if cover:
+                    images = {key: jpeg_bytes(cover[key]) for key in ("details", "thumbnail")}
+                    ai_generated = cover["ai_generated"]
+                else:
+                    images = default_cover()
+                    ai_generated = False
                 for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
                     media_id = await client.upload_cover(images[role], role)
                     payload[field] = {"landscapeMediaId": media_id, "portraitMediaId": None,
-                                      "portraitIsAiGenerated": cover["ai_generated"],
-                                      "landscapeIsAiGenerated": cover["ai_generated"]}
+                                      "portraitIsAiGenerated": ai_generated,
+                                      "landscapeIsAiGenerated": ai_generated}
                 result = await client.create_recipe(payload)
                 stored = await client.get_own_recipe(result["id"])
                 if stored.get("status") != STATUS_PRIVATE:
@@ -455,7 +463,6 @@ def _register_services(hass: HomeAssistant) -> None:
                 existing = await client.get_own_recipe(rid)
                 result = await client.update_recipe(rid, build_payload(recipe, existing=existing))
             else:
-                # Neue Rezepte als Entwurf: "Privat" verlangt ein Rezeptbild.
                 result = await client.create_recipe(build_payload(recipe, status=STATUS_DRAFT))
         except McApiError as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cloud_refused",

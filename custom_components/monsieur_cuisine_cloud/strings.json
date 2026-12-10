@@ -206,8 +206,13 @@
           "name": "Existing recipe",
           "description": "ID of one of your recipes to overwrite."
         },
+        "private": {
+          "name": "Save privately",
+          "description": "Save a new recipe privately so it can be opened on the Smart. Generates a plain default cover if no cover photo is provided."
+        },
         "private_cover": {
-          "name": "Private cover photo"
+          "name": "Private cover photo",
+          "description": "Optional base64 JPEG pair (details at least 1560×945, thumbnail 780×473, ai_generated). Implies saving privately."
         },
         "dry_run": {
           "name": "Preview only",

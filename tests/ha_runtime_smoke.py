@@ -117,6 +117,8 @@ class CyprusAccount(IsolatedAsyncioTestCase):
             elif request.path == "/api/v2/recipes/18":
                 status, code = self.catalogue_error
                 return web.json_response({"code": code}, status=status)
+            elif request.path == "/api/v2/recipes/123":
+                return web.json_response({"code": 40002}, status=409)
             elif request.path == "/api/v3/auth/user/recipes/18":
                 if self.private_recipe is None:
                     return web.json_response({"code": 403}, status=403)
@@ -479,6 +481,87 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual(self.writes[1]["status"], "private-publish")
         for field in ("thumbnail", "detailsImage"):
             self.assertEqual(self.writes[1][field], self.writes[0][field])
+
+    async def test_private_without_photo_uses_default_cover_and_opens_on_smart(self):
+        import struct
+        from inspect import unwrap
+        from homeassistant.core import Context
+        from custom_components.monsieur_cuisine_cloud.recipe_panel import panel_command
+
+        def jpeg_size(data: bytes) -> tuple[int, int]:
+            self.assertTrue(data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9"))
+            pos = 2
+            while pos < len(data) - 2:
+                marker = data[pos + 1]
+                length = struct.unpack(">H", data[pos + 2:pos + 4])[0]
+                if marker == 0xC0:
+                    height, width = struct.unpack(">HH", data[pos + 5:pos + 9])
+                    return width, height
+                pos += 2 + length
+            self.fail("Missing SOF0 marker")
+
+        self.devices = [{"id": "test-smart", "modelName": "MC3.0"}]
+        await self.runtime["coordinator"].async_refresh()
+        data = {**self.entry.data, CONF_SMART_PAIRINGS: {
+            "test-smart": {"companion_id": "fixture", "token": "fixture-device-token"}}}
+        object.__setattr__(self.entry, "data", MappingProxyType(data))
+        live = self.runtime[DATA_LIVE]
+        self.addCleanup(live.recipe_requests.close)
+        live._verarbeiten(DeviceStatus(device_id="test-smart", app_connecting_id="fixture",
+                                       iot_connection_status="CONNECT",
+                                       event_timestamp=int(datetime.now(UTC).timestamp())))
+
+        recipe = {"name": "Quick peas", "prepTime": "PT5M", "totalTime": "PT15M",
+                  "recipeIngredient": ["200 g peas"], "recipeInstructions": "Cook 5 min / 100 °C / speed 1."}
+        uploaded = []
+
+        async def record_upload(image: bytes, role: str) -> int:
+            uploaded.append((role, image))
+            return 30 if role == "details" else 31
+
+        service = self.hass.services.async_call
+        with patch.object(self.runtime["client"], "upload_cover", side_effect=record_upload):
+            saved = await service(DOMAIN, SERVICE_SEND_RECIPE, {"recipe": recipe, "private": True},
+                                  blocking=True, return_response=True)
+        self.assertEqual(saved["recipe_id"], 123)
+        self.assertEqual(saved["status"], "private-publish")
+        self.assertEqual([role for role, _ in uploaded], ["details", "thumbnail"])
+        self.assertEqual(jpeg_size(uploaded[0][1]), (1560, 945))
+        self.assertEqual(jpeg_size(uploaded[1][1]), (780, 473))
+        self.assertFalse(self.writes[0]["detailsImage"]["landscapeIsAiGenerated"])
+        self.assertFalse(self.writes[0]["thumbnail"]["landscapeIsAiGenerated"])
+
+        # Second call: open the newly created private recipe straight on the Smart.
+        opened = await service(DOMAIN, SERVICE_OPEN_RECIPE, {"recipe_id": saved["recipe_id"]},
+                               blocking=True, return_response=True)
+        self.assertEqual(opened["recipe_id"], 123)
+        self.assertEqual(opened["title"], "Quick peas")
+        self.assertEqual(opened["status"], "awaiting_confirmation")
+        self.assertEqual(len(self.device_calls), 1)
+        execution = json.loads(self.device_calls[0][0]["ExecuteInfo"])
+        self.assertEqual(json.loads(execution["data"]),
+                         {"RecipeId": 123, "RecipeName": "Quick peas", "language": "en-US"})
+
+        # Panel save with private=True and no photo uses the same default-cover path.
+        connection = Mock()
+        connection.user = Mock(is_admin=True, id="panel-user")
+        connection.context.return_value = Context(user_id=connection.user.id)
+        self.hass.auth = Mock()
+        self.hass.auth.async_get_user = AsyncMock(return_value=connection.user)
+        self.runtime["coordinator"].async_request_refresh = AsyncMock()
+
+        async def command(action, **values):
+            await unwrap(panel_command)(self.hass, connection, {
+                "id": 1, "account": self.entry.entry_id, "query": "", "page": 1,
+                "action": action, **values})
+            return connection.send_result.call_args.args[1]
+
+        preview = await command("preview", recipe=recipe)
+        uploaded.clear()
+        with patch.object(self.runtime["client"], "upload_cover", side_effect=record_upload):
+            panel_saved = await command("save", token=preview["token"], private=True)
+        self.assertEqual(panel_saved["status"], "private-publish")
+        self.assertEqual([role for role, _ in uploaded], ["details", "thumbnail"])
 
     async def test_panel_frozen_preview_and_recovery_after_lost_reply(self):
         from inspect import unwrap

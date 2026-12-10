@@ -43,6 +43,10 @@ send_recipe:
           min: 1
           max: 999999999
           mode: box
+    private:
+      default: false
+      selector:
+        boolean:
     private_cover:
       selector:
         object:

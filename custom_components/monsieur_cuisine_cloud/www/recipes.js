@@ -7,9 +7,10 @@ const words = {
   planner: ["Weekly planner", "Wochenplan"], own: ["Own recipe", "Eigenes Rezept"],
   found: ["Results", "Treffer"], planEmpty: ["No planned recipes in the next 30 days.", "Keine geplanten Rezepte in den nächsten 30 Tagen."],
   planner_unavailable: ["Weekly planner unavailable", "Wochenplan nicht verfügbar"],
-  photo: ["Cover image (at least 1560 × 945)", "Titelbild (mindestens 1560 × 945)"],
+  photo: ["Cover image (optional, at least 1560 × 945)", "Titelbild (optional, mindestens 1560 × 945)"],
   crop: ["Crop position", "Bildausschnitt"], ai: ["AI-generated image", "KI-generiertes Bild"],
-  privateSave: ["Save privately with image", "Privat mit Bild speichern"],
+  privateSave: ["Save privately", "Privat speichern"],
+  privateSaveImage: ["Save privately with image", "Privat mit Bild speichern"],
   privateDone: ["Private recipe verified", "Privates Rezept geprüft"],
   editRecipe: ["Recipe data (JSON)", "Rezeptdaten (JSON)"], recheck: ["Review changes", "Änderungen prüfen"],
   invalid_cover: ["Choose a photo of at least 1560 × 945 pixels, up to 16 MB.", "Wähle ein Foto mit mindestens 1560 × 945 Pixeln und höchstens 16 MB."],
@@ -313,12 +314,25 @@ class McRecipePanel extends HTMLElement {
     this.el("recheck").onclick = () => this.run(() => this.preview(JSON.parse(this.el("json").value)));
     this.el("photo").onchange = this.el("crop").onchange = () => this.run(async () => {
       this.cover = null;
-      this.el("privateSave").disabled = true;
       this.el("coverPreview").hidden = true;
-      this.cover = await prepareCover(this.el("photo").files[0], Number(this.el("crop").value) / 100);
-      this.el("coverPreview").src = "data:image/jpeg;base64," + this.cover.thumbnail;
-      this.el("coverPreview").hidden = false;
-      this.el("privateSave").disabled = false;
+      this.el("privateSave").textContent = this.t("privateSave");
+      const file = this.el("photo").files[0];
+      if (!file) {
+        this.el("privateSave").disabled = !this.previewToken || !!this.pending || !this.account?.write;
+        return;
+      }
+      this.el("privateSave").disabled = true;
+      try {
+        this.cover = await prepareCover(file, Number(this.el("crop").value) / 100);
+        this.el("coverPreview").src = "data:image/jpeg;base64," + this.cover.thumbnail;
+        this.el("coverPreview").hidden = false;
+        this.el("privateSave").textContent = this.t("privateSaveImage");
+        this.el("privateSave").disabled = false;
+      } catch (err) {
+        this.el("photo").value = "";
+        this.el("privateSave").disabled = !this.previewToken || !!this.pending || !this.account?.write;
+        throw err;
+      }
     });
     this.el("privateSave").onclick = () => this.run(() => this.save(true));
     this.el("url").oninput = () => this.clearPreview();
@@ -542,6 +556,7 @@ class McRecipePanel extends HTMLElement {
     this.el("photo").value = "";
     this.el("coverPreview").removeAttribute("src");
     this.el("coverPreview").hidden = true;
+    this.el("privateSave").textContent = this.t("privateSave");
     this.el("privateSave").disabled = this.el("photoTools").hidden = true;
     this.el("ai").checked = false;
     this.previewToken = null; this.el("preview").textContent = ""; this.el("save").hidden = true;
@@ -677,7 +692,10 @@ class McRecipePanel extends HTMLElement {
     this.el("compare").hidden = !this.pending;
     this.el("pending").textContent = this.pending ? this.t("check") + ". " + this.pending.title : "";
     this.el("reviewed").hidden = !this.pending?.token || !this.account.write;
-    this.el("save").hidden = !this.previewToken || !!this.pending || !this.account.write;
+    const canSave = !!this.previewToken && !this.pending && !!this.account.write;
+    this.el("photoTools").hidden = !canSave;
+    this.el("privateSave").disabled = !canSave;
+    this.el("save").hidden = !canSave;
     this.status();
   }
   connectedCallback() {
@@ -853,13 +871,17 @@ class McRecipePanel extends HTMLElement {
     this.clearPreview();
     const result = await this.ws("preview", {account:this.account.id, ...(recipe ? {recipe} : {url:this.el("url").value})});
     this.el("json").value = JSON.stringify(result.recipe, null, 2) || "";
-    this.el("photoTools").hidden = !this.account.write || !!this.pending;
+    const canSave = this.account.write && !this.pending;
+    this.el("photoTools").hidden = !canSave;
+    this.el("privateSave").disabled = !canSave;
     this.previewToken = result.token;
     this.el("preview").textContent = result.preview;
-    this.el("save").hidden = !this.account.write || !!this.pending;
+    this.el("save").hidden = !canSave;
   }
   async save(privately = false) {
-    const extra = privately ? {private_cover:{...this.cover,ai_generated:this.el("ai").checked}} : {};
+    const extra = privately
+      ? (this.cover ? {private:true, private_cover:{...this.cover, ai_generated:this.el("ai").checked}} : {private:true})
+      : {};
     const generation = this.generation;
     const token = this.previewToken;
     this.clearPreview();

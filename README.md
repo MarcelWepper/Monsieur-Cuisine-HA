@@ -34,7 +34,7 @@
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
-To import a web recipe, paste its link, review the preview and choose **Save as draft**. For a new private recipe, review its ingredients and instructions, choose a cover photo and select **Save privately with image**. The manufacturer editor can finish existing drafts.
+To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 
 ## Screenshots
 
@@ -121,7 +121,8 @@ warnings: []
 ```
 
 Without `dry_run` the recipe is created as a **draft** in your account (`recipe_id` in the response).
-Pass that ID to update the same draft. Updating a previously private recipe through this action saves it as a draft again.
+Set `private: true` (with `prepTime`, `totalTime`, ingredients and steps) to save it privately with a plain default cover (or pass `private_cover` to use your own photo), so you can open it on the Smart with `monsieur_cuisine_cloud.open_recipe_on_smart` right away.
+Pass `recipe_id` to update an existing draft. Updating a previously private recipe through this action saves it as a draft again.
 
 ## Translator limitations
 

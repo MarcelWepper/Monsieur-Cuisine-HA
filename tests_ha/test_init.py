@@ -175,3 +175,94 @@ async def test_unpaired_smart_gets_a_repair_notice(hass: HomeAssistant, config_e
     await config_entry.runtime_data["coordinator"].async_refresh()
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_send_recipe_private_generates_default_cover(hass: HomeAssistant, config_entry, mock_cloud) -> None:
+    import struct
+    from unittest.mock import AsyncMock, patch
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+    assert await async_setup_component(hass, "http", {})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    def jpeg_size(data: bytes) -> tuple[int, int]:
+        pos = 2
+        while pos < len(data) - 2:
+            marker = data[pos + 1]
+            length = struct.unpack(">H", data[pos + 2:pos + 4])[0]
+            if marker == 0xC0:
+                height, width = struct.unpack(">HH", data[pos + 5:pos + 9])
+                return width, height
+            pos += 2 + length
+        raise AssertionError("No SOF0 marker found")
+
+    recipe = {
+        "name": "Tomato soup",
+        "prepTime": "PT10M",
+        "totalTime": "PT25M",
+        "recipeIngredient": ["500 g tomatoes"],
+        "recipeInstructions": ["Cook 10 min / 100 °C / speed 2."],
+    }
+    uploads: list[tuple[str, bytes]] = []
+    saved: dict = {}
+
+    async def fake_upload(image: bytes, role: str) -> int:
+        uploads.append((role, image))
+        return 501 if role == "details" else 502
+
+    async def fake_create(payload: dict) -> dict:
+        saved.clear()
+        saved.update(payload, id=77, status="draft")
+        return {"id": 77, "status": "draft"}
+
+    async def fake_update(rid: int, payload: dict) -> dict:
+        saved.update(payload, id=rid)
+        return dict(saved)
+
+    async def fake_get(rid: int) -> dict:
+        return dict(saved)
+
+    client = config_entry.runtime_data["client"]
+    with (
+        patch.object(client, "upload_cover", side_effect=fake_upload),
+        patch.object(client, "create_recipe", side_effect=fake_create),
+        patch.object(client, "update_recipe", side_effect=fake_update),
+        patch.object(client, "get_own_recipe", side_effect=fake_get),
+    ):
+        with pytest.raises(ServiceValidationError) as needs_new:
+            await hass.services.async_call(
+                DOMAIN, "send_recipe", {"recipe": recipe, "recipe_id": 10, "private": True},
+                blocking=True, return_response=True,
+            )
+        assert needs_new.value.translation_key == "private_needs_new_recipe"
+
+        with pytest.raises(HomeAssistantError) as needs_times:
+            await hass.services.async_call(
+                DOMAIN, "send_recipe",
+                {"recipe": {k: v for k, v in recipe.items() if k != "prepTime"}, "private": True},
+                blocking=True, return_response=True,
+            )
+        assert needs_times.value.translation_key == "recipe_times_required"
+        assert uploads == []
+
+        result = await hass.services.async_call(
+            DOMAIN, "send_recipe", {"recipe": recipe, "private": True},
+            blocking=True, return_response=True,
+        )
+
+    assert result["recipe_id"] == 77
+    assert result["status"] == "private-publish"
+    assert [role for role, _ in uploads] == ["details", "thumbnail"]
+    assert jpeg_size(uploads[0][1]) == (1560, 945)
+    assert jpeg_size(uploads[1][1]) == (780, 473)
+    assert saved["detailsImage"] == {
+        "landscapeMediaId": 501, "portraitMediaId": None,
+        "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False,
+    }
+    assert saved["thumbnail"] == {
+        "landscapeMediaId": 502, "portraitMediaId": None,
+        "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False,
+    }

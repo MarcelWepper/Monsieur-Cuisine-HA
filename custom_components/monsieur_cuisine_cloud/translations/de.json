@@ -206,8 +206,13 @@
           "name": "Bestehendes Rezept",
           "description": "ID eines eigenen Rezepts, das überschrieben werden soll."
         },
+        "private": {
+          "name": "Privat speichern",
+          "description": "Speichert ein neues Rezept privat, sodass es sich auf dem Smart öffnen lässt. Ohne eigenes Titelbild wird ein einfaches Standardbild erzeugt."
+        },
         "private_cover": {
-          "name": "Privates Titelbild"
+          "name": "Privates Titelbild",
+          "description": "Optionales Base64-JPEG-Paar (details mindestens 1560×945, thumbnail 780×473, ai_generated). Speichert das Rezept privat."
         },
         "dry_run": {
           "name": "Nur Vorschau",

@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.8.0] – 2026-12-10
+### Added
+- **Private recipes without a photo (`private: true`).** `monsieur_cuisine_cloud.send_recipe` now
+  accepts `private: true` without `private_cover`, generating a plain default JPEG cover at the
+  sizes required by Lidl (1560×945 details and 780×473 thumbnail) so the recipe can be opened on
+  the Smart via `open_recipe_on_smart` right away.
+- Recipe panel: **Save privately** works with an optional cover photo (falls back to the generated
+  default cover when none is selected).
+
 ## [0.7.2] – 2026-12-10
 ### Fixed
 - Pairing page crashed the Home Assistant iPhone app when opening the camera. The photo button now

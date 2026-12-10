@@ -55,6 +55,7 @@ ATTR_RECIPE = "recipe"
 ATTR_RECIPE_ID = "recipe_id"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DRY_RUN = "dry_run"
+ATTR_PRIVATE = "private"
 ATTR_CONNECT_IF_NEEDED = "connect_if_needed"
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"

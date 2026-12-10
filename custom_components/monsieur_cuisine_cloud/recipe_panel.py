@@ -126,6 +126,7 @@ def _journal(hass, entry_id):
     vol.Optional("account"): str, vol.Optional("query", default=""): vol.All(str, vol.Length(max=200)),
     vol.Optional("include_catalog", default=False): bool,
     vol.Optional("page", default=1): vol.All(int, vol.Range(min=1)),
+    vol.Optional("private", default=False): bool,
     vol.Optional("private_cover"): dict, vol.Optional("recipe"): dict,
     vol.Optional("url"): str, vol.Optional("token"): str,
 })
@@ -339,8 +340,12 @@ async def panel_command(hass, connection, msg):
                 if loaded_runtimes(hass).get(account) is not runtime:
                     await journal.async_remove()
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="preview_expired")
-                cover = {"private_cover": msg["private_cover"]} if "private_cover" in msg else {}
-                result = await send({"recipe": preview[3], "dry_run": False, **cover})
+                extra = {}
+                if msg.get("private"):
+                    extra["private"] = True
+                if "private_cover" in msg:
+                    extra["private_cover"] = msg["private_cover"]
+                result = await send({"recipe": preview[3], "dry_run": False, **extra})
                 if not result.get("recipe_id"):
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="draft_unknown")
                 await journal.async_remove()
