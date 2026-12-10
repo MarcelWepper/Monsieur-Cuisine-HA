@@ -23,7 +23,8 @@ const words = {
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
   removedFromList: ["Removed from", "Entfernt aus"], all: ["All", "Alle"], listFilter: ["Show list", "Liste anzeigen"], changePhoto: ["Change photo", "Foto ändern"],
-  photoChanged: ["New photo saved", "Neues Foto gespeichert"],
+  photoChanged: ["New photo saved", "Neues Foto gespeichert"], toSmart: ["Put on the Smart", "Auf den Smart bringen"],
+  onSmart: ["Now in My Recipes on the Smart", "Jetzt unter Meine Rezepte auf dem Smart"],
   photo_would_lose_data: ["This recipe has extra portion sizes or step details that would be lost. Change its photo in the Monsieur Cuisine app.", "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Ändere das Foto in der Monsieur-Cuisine-App."], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
   recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
   favEmpty: ["No favourites yet. Find a recipe under Recipes and tap ♥ Favourites.", "Noch keine Favoriten. Such ein Rezept unter Rezepte und tippe auf ♥ Favoriten."],
@@ -952,8 +953,9 @@ class McRecipePanel extends HTMLElement {
         actions.hidden = false;
         this.renderSaveChips();
         const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
-        photo.replaceChildren(...(change ? [change] : []));
-        photo.hidden = !change;
+        const publish = this.publishButton(recipe, () => this.search(this.page, false));
+        photo.replaceChildren(...[publish, change].filter(Boolean));
+        photo.hidden = !change && !publish;
         this.status();
       };
       items.append(button);
@@ -1246,6 +1248,8 @@ class McRecipePanel extends HTMLElement {
       actions.append(link);
     }
     const photo = this.photoButton(recipe, () => this.loadListRecipes(this.listPage));
+    const publish = this.publishButton(recipe, () => this.loadListRecipes(this.listPage));
+    if (publish) actions.append(publish);
     if (photo) actions.append(photo);
     if (this.account.write && recipe.translation_id != null) {
       const remove = this.node("button", "ghost danger remove", this.t("remove"));
@@ -1312,6 +1316,19 @@ class McRecipePanel extends HTMLElement {
       if (done) await done();
     });
     return label;
+  }
+  // Drafts do not appear on the Smart; this saves one as private, keeping its picture.
+  publishButton(recipe, done) {
+    if (recipe.status !== "draft" || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
+    const button = this.node("button", "pick", this.t("toSmart"));
+    button.type = "button";
+    button.onclick = () => this.run(async () => {
+      const result = await this.ws("cover", {account:this.account.id, recipe_id:Number(recipe.id), private:true});
+      if (result?.status) recipe.status = result.status;
+      this.message(this.t("onSmart") + ": " + (recipe.title || ""), true);
+      if (done) await done();
+    });
+    return button;
   }
   renderSaveChips() {
     const recipe = this.selected, box = this.el("saveBox");

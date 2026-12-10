@@ -380,6 +380,11 @@ def _rewrite_would_lose(stored) -> bool:
                for size in sizes for step in size.get("steps") or [])
 
 
+def _media_id(image):
+    image = image or {}
+    return (image.get("landscapeMedia") or {}).get("id") or image.get("landscapeMediaId")
+
+
 async def _replace_cover(hass, client, msg):
     """Give an own recipe a new photo: upload both sizes and save the recipe with them."""
     cover = msg.get("private_cover")
@@ -397,11 +402,25 @@ async def _replace_cover(hass, client, msg):
         stored = await client.get_own_recipe(recipe_id)
         if _rewrite_would_lose(stored):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="photo_would_lose_data")
+        # The Smart shows only private recipes, never drafts. A new photo, or "publish", makes it private.
+        size = (stored.get("servingSizes") or [{}])[0]
+        if (size.get("preparationTime") or 0) < 1 or (size.get("readyInTime") or 0) < 1:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_times_required")
+        kept = {field: _media_id(stored.get(field)) for field in ("detailsImage", "thumbnail")}
+        publish_only = images is None and msg.get("private") and all(kept.values())
+        if publish_only:
+            payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
+            for field, media_id in kept.items():
+                payload[field] = {"landscapeMediaId": media_id, "portraitMediaId": None,
+                                  "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False}
+            await client.update_recipe(recipe_id, payload)
+            stored = await client.get_own_recipe(recipe_id)
+            return {"image": _summary(stored)["image"], "status": stored.get("status")}
         if images is None:
             # No picture sent: draw the title cover again (repairs covers without umlauts).
             images = await hass.async_add_executor_job(default_cover, stored.get("title") or "")
         # The same round trip the private save uses: read, rebuild, write with the new images.
-        payload = build_payload(recipe_from_api(stored), status=stored.get("status") or STATUS_PRIVATE, existing=stored)
+        payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
         for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
             media_id = await client.upload_cover(images[role], role)
             payload[field] = {"landscapeMediaId": media_id, "portraitMediaId": None,

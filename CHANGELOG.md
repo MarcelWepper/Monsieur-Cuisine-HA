@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.5.3] – 2026-12-10
+
+### Added
+- **Put on the Smart** for drafts: the Smart shows only private recipes, so a draft can now be
+  saved as private from the panel, keeping its picture.
+
+### Changed
+- Changing the photo of a draft also saves it as private. Both need a preparation and a total time.
+
 ## [1.5.2] – 2026-12-10
 
 ### Fixed

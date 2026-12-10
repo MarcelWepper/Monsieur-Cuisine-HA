@@ -645,6 +645,17 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                 patch.object(client, "update_recipe", AsyncMock()):
             await command("cover", recipe_id=3)
         self.assertTrue(upload.await_args_list[0].args[0].startswith(b"\xff\xd8\xff"))
+        # A draft is published privately with the picture it already has.
+        draft = {**stored, "status": "draft", "thumbnail": {"landscapeMedia": {"id": 7, "url": "https://fixture.invalid/new.jpg"}},
+                 "detailsImage": {"landscapeMedia": {"id": 8}}}
+        with patch.object(client, "get_own_recipe", AsyncMock(return_value=draft)), \
+                patch.object(client, "upload_cover", AsyncMock()) as upload, \
+                patch.object(client, "update_recipe", AsyncMock()) as update:
+            await command("cover", recipe_id=3, private=True)
+        upload.assert_not_awaited()
+        sent = update.await_args.args[1]
+        self.assertEqual((sent["status"], sent["detailsImage"]["landscapeMediaId"], sent["thumbnail"]["landscapeMediaId"]),
+                         ("private-publish", 8, 7))
         two_sizes = {**stored, "servingSizes": stored["servingSizes"] * 2}
         with patch.object(client, "get_own_recipe", AsyncMock(return_value=two_sizes)), \
                 patch.object(client, "update_recipe", AsyncMock()) as update, self.assertRaises(HomeAssistantError):
