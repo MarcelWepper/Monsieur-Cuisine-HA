@@ -392,5 +392,11 @@
     "cloud_refused": {
       "message": "The Monsieur Cuisine cloud refused the request ({reason})."
     }
+  },
+  "issues": {
+    "smart_not_paired": {
+      "title": "Pair your Monsieur Cuisine Smart",
+      "description": "The Smart **{device}** of account {account} is not paired with Home Assistant yet. Without pairing it may stay off the Monsieur Cuisine cloud even while its Wi-Fi is connected, so no live cooking status arrives, and recipes cannot be opened on it.\n\n1. On the Smart, open **Settings → Connections**. A QR code appears.\n2. In Home Assistant, open **Settings → Devices & services → Monsieur Cuisine Cloud → Configure**.\n3. Open the scan link and take a photo of the QR code (or scan it live), or paste the QR text. The code expires after a short time.\n\nThis notice disappears once the Smart is paired."
+    }
   }
 }

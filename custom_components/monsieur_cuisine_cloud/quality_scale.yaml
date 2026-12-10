@@ -76,8 +76,8 @@ rules:
     comment: No icons.json yet.
   reconfiguration-flow: done
   repair-issues:
-    status: exempt
-    comment: Sign-in problems go through the reauthentication flow; no other user-fixable issues.
+    status: done
+    comment: A notice asks to pair an unpaired Smart and disappears once it is paired; sign-in problems use reauthentication.
   stale-devices:
     status: todo
     comment: Appliances removed from the account are not removed from Home Assistant yet.

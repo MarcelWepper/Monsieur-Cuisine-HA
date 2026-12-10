@@ -47,6 +47,7 @@ from .const import (
 )
 from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, loaded_runtimes
+from .pairing_issue import remove_pairing_issues, sync_pairing_issues
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_schema_org
@@ -215,6 +216,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     coordinator = McCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
 
+    # Repair notice while a Smart is unpaired; checked again on every account poll.
+    def _check_pairing() -> None:
+        sync_pairing_issues(hass, entry, (coordinator.data or {}).get("devices"))
+
+    _check_pairing()
+    entry.async_on_unload(coordinator.async_add_listener(_check_pairing))
+
     # Konto-Daten (Einkaufsliste, Wochenplaner). Dürfen die Einrichtung nicht
     # aufhalten: ein Fehler lässt nur todo/calendar vorerst leer, der Rest läuft.
     account = McAccountCoordinator(hass, entry, client)
@@ -240,6 +248,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
             _LOGGER.exception("Stopping the live connection after a failed setup failed")
         raise
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: McConfigEntry) -> None:
+    """Removing the account also removes its pairing notices."""
+    remove_pairing_issues(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:

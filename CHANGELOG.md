@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.7.0] – 2026-12-10
+### Added
+- **Repair notice for an unpaired Smart.** Until a Monsieur Cuisine Smart of the account is
+  paired, Home Assistant shows "Pair your Monsieur Cuisine Smart" with the steps; it disappears
+  once the Smart is paired. Seen on a real device: Wi-Fi connected but cloud "DISCONNECT" until
+  it was paired, then the live status arrived at once.
+- README: pairing section (photo, live scan or pasted text), troubleshooting for
+  "disconnected" and standby, and pairing through a coding agent from a photo of the QR code.
+
 ## [0.6.1] – 2026-12-10
 ### Changed
 - The sign-in choice lists the browser helper first; copying the line from the developer tools

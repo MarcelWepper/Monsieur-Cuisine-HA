@@ -392,5 +392,11 @@
     "cloud_refused": {
       "message": "Die Monsieur-Cuisine-Cloud hat die Anfrage abgelehnt ({reason})."
     }
+  },
+  "issues": {
+    "smart_not_paired": {
+      "title": "Monsieur Cuisine Smart koppeln",
+      "description": "Der Smart **{device}** im Konto {account} ist noch nicht mit Home Assistant gekoppelt. Ohne Kopplung bleibt er unter Umständen offline in der Monsieur-Cuisine-Cloud, obwohl sein WLAN verbunden ist. Dann kommt kein Live-Kochstatus an, und Rezepte lassen sich nicht auf ihm öffnen.\n\n1. Öffne am Smart **Einstellungen → Verbindungen**. Ein QR-Code erscheint.\n2. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Monsieur Cuisine Cloud → Konfigurieren**.\n3. Öffne den Scan-Link und fotografiere den QR-Code (oder scanne ihn live), oder füge den QR-Text ein. Der Code läuft nach kurzer Zeit ab.\n\nDieser Hinweis verschwindet, sobald der Smart gekoppelt ist."
+    }
   }
 }

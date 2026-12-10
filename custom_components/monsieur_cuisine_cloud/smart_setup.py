@@ -70,6 +70,8 @@ class SmartOptionsFlow(OptionsFlow):
                     self.hass.config_entries.async_update_entry(
                         entry, data={**entry.data, CONF_SMART_PAIRINGS: paired}
                     )
+                    from .pairing_issue import sync_pairing_issues
+                    sync_pairing_issues(self.hass, entry, (runtime["coordinator"].data or {}).get("devices"))
                     return self.async_create_entry(title="", data=dict(entry.options))
         return self.async_show_form(
             step_id="init",

@@ -160,6 +160,21 @@ captcha is never bypassed.
 
 Step-by-step: [`docs/SETUP.md`](docs/SETUP.md) (Deutsch: [`docs/EINRICHTUNG.md`](docs/EINRICHTUNG.md)).
 
+## Pair the Smart (recommended)
+
+After signing in, pair your Monsieur Cuisine Smart once. Home Assistant shows a
+repair notice until you do. Without pairing, the Smart may stay off the
+Monsieur Cuisine cloud even while its Wi-Fi is connected, so no live cooking
+status arrives; pairing is also needed to open recipes on the Smart.
+
+1. On the Smart: **Settings → Connections**. A QR code appears (it expires
+   after a short time).
+2. In Home Assistant: **Settings → Devices & services → Monsieur Cuisine Cloud →
+   Configure**.
+3. Open the scan link and **take a photo** of the QR code (works on a phone),
+   **scan it live** (needs HTTPS), or paste the QR text. The Smart confirms the
+   pairing through the cloud.
+
 ## Sign in with a coding agent
 
 An AI coding agent that controls Home Assistant through an MCP server (for
@@ -193,6 +208,14 @@ Notes for agents:
   send a fresh link.
 - Re-login works the same way through the entry's reauthentication flow.
 
+**Pairing through an agent:** the user photographs the QR code on the Smart
+(**Settings → Connections**) and sends the photo. The agent decodes it (for
+example with OpenCV's `QRCodeDetector`), gets JSON with `deviceID`, `aesKey`, `iv`
+and `cipherText`, and submits it unchanged to the entry's options flow:
+`ha_set_integration(entry_id=…, config={"smart_pairing_qr": "<decoded text>"})`.
+Do this right away (the code expires) and delete the decoded text afterwards;
+it is a pairing secret.
+
 ## Removal
 
 1. Settings → Devices & Services → *Monsieur Cuisine Cloud* → ⋮ → **Delete**.
@@ -203,6 +226,14 @@ Notes for agents:
 
 A Smart you paired from Home Assistant may still list it as a connected
 companion afterwards; remove it there or in the Monsieur Cuisine app if needed.
+
+## Troubleshooting
+
+- **Cloud connection "disconnected" although the Smart's Wi-Fi is connected:**
+  pair the Smart (see above). Also, the Smart goes to standby after 5–20 minutes
+  without use (its **Settings → Standby time**) and then reports nothing; turn or
+  press the knob to wake it. Live values only appear while it is awake.
+- **Everything "unavailable":** normal while the Smart is off or in standby.
 
 ## Diagnostics
 

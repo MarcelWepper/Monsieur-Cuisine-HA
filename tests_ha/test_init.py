@@ -156,3 +156,22 @@ async def test_sign_in_by_pasting_the_address(hass: HomeAssistant, hass_client_n
     assert result["title"] == "Marcel"
     assert login.await_args.args[1] == CODE
     assert result["result"].data["region"] == "DE"
+
+
+async def test_unpaired_smart_gets_a_repair_notice(hass: HomeAssistant, config_entry, mock_cloud) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    assert await async_setup_component(hass, "http", {})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    issue_id = f"smart_not_paired_{config_entry.entry_id}_smart-1"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None and issue.translation_key == "smart_not_paired"
+
+    # Paired: the next poll removes the notice.
+    hass.config_entries.async_update_entry(config_entry, data={
+        **config_entry.data, "smart_pairings": {"smart-1": {"companion_id": "companion-1", "token": "t"}}})
+    await config_entry.runtime_data["coordinator"].async_refresh()
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
