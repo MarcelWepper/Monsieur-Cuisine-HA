@@ -268,7 +268,10 @@ async def test_send_recipe_private_generates_default_cover(hass: HomeAssistant, 
     }
 
 
-async def test_recipe_list_services(hass, config_entry, mock_cloud):
+async def test_recipe_list_services(hass: HomeAssistant, config_entry, mock_cloud) -> None:
+    from unittest.mock import patch
+
+    assert await async_setup_component(hass, "http", {})
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
