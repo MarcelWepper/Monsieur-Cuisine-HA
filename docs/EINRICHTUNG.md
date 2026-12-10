@@ -27,24 +27,33 @@
 2. Nach **„Monsieur Cuisine"** suchen und auswählen.
 
 ## 3. Bei Lidl anmelden
-Es gibt genau **einen** Weg, und er läuft nach der einmaligen Installation des
-Helfers ohne Klick durch.
+Lidl schickt den Anmelde-Code nur an eine Adresse, die in der Hersteller-App
+steckt (`lidl-com.monsieur-cuisine.Companion://login/prod?code=…`). Ein Browser
+kann sie nicht öffnen, also muss der Code anders zu Home Assistant. Wähle die
+Region deines Kontos, klicke auf **Absenden** und dann einen von zwei Wegen.
+Beide brauchen einen Computer: Auf iPhone, iPad oder Android schnappt sich die
+Monsieur-Cuisine-App den Code.
 
-> **Warum ein Zusatzprogramm nötig ist:** Lidl schickt den Anmelde-Code nur an
-> eine fest in der Hersteller-App einkompilierte Adresse
-> (`lidl-com…://login/prod`). Diese Adresse kann ein Browser nicht an Home
-> Assistant weiterreichen – in Chrome nachgemessen: die Weiterleitung wird
-> **stillschweigend verworfen**, die Adresse erscheint nirgends, auch nicht in
-> der Adressleiste. Abfangen kann sie daher nur etwas, das *neben* der Seite
-> mitlesen darf – deshalb der kleine Browser-Helfer.
+### Ohne Erweiterung (Adresse einfügen)
+1. **Ohne Erweiterung** wählen und den Link **Lidl-Anmeldung** im Dialog öffnen.
+2. Im neuen Tab die Entwicklertools öffnen (Chrome **⌥⌘I** / **F12**; Safari:
+   Entwickler → Webinformationen einblenden) und **Konsole** wählen.
+3. Mit **E-Mail, Passwort und Captcha** anmelden. Bietet der Browser an, die
+   Monsieur-Cuisine-App zu öffnen: **Abbrechen**.
+4. Die rote Zeile `Failed to launch 'lidl-com.monsieur-cuisine.Companion://…'`
+   (oder nur die Adresse darin) kopieren und in den Dialog einfügen. Keine rote
+   Zeile? Im Reiter **Netzwerk** **Protokoll beibehalten** setzen, neu anmelden
+   und beim letzten Eintrag von `accounts.lidl.com` den Antwort-Header
+   **location** kopieren.
+5. Der Code gilt nur einmal und nur wenige Minuten, also gleich einfügen.
 
+### Mit dem Browser-Helfer (läuft von allein durch)
 1. Einmalig den **Browser-Helfer** installieren – Anleitung in
    [`../browser-helper/README.md`](../browser-helper/README.md), etwa eine Minute.
-2. Wähle in Home Assistant **Cyprus (English)**. Speichere die im Einrichtungsdialog angezeigte Home-Assistant-Adresse in den Optionen des Browser-Helfers. Klicke anschließend in Home Assistant auf **Absenden**.
-3. Ein Fenster mit der Lidl-Anmeldung öffnet sich von selbst (blockiert der Browser das Pop-up, den Link im Dialog anklicken). Bei Lidl anmelden: **E-Mail, Passwort
-   und Captcha** gibst du selbst ein.
-4. Der Helfer übergibt den Anmelde-Code automatisch an Home Assistant. Der
-   Dialog **schließt sich von allein**, das Gerät ist eingerichtet.
+2. Die im Dialog angezeigte Home-Assistant-Adresse in den Optionen des Helfers speichern.
+3. **Mit dem Browser-Helfer** wählen. Ein Fenster mit der Lidl-Anmeldung öffnet
+   sich (blockiert der Browser das Pop-up, den Link im Dialog anklicken). Anmelden.
+4. Der Helfer übergibt den Code an Home Assistant, der Dialog **schließt sich von allein**.
 
 Der Helfer darf ausschließlich Weiterleitungen von `accounts.lidl.com` mitlesen
 und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl.

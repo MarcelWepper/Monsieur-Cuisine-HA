@@ -83,6 +83,8 @@ async def test_open_website_stops_phones_and_forwards_desktop(hass: HomeAssistan
     await hass.config.async_update(internal_url="http://ha.example:8123")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"region": "DE"})
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "login"})
     assert result["type"] is FlowResultType.EXTERNAL_STEP
     # The frontend drops anything but absolute http(s) URLs in an external step.
     assert result["url"].startswith("http://ha.example:8123/api/monsieur_cuisine_cloud/start?flow=")
@@ -106,3 +108,51 @@ async def test_open_website_stops_phones_and_forwards_desktop(hass: HomeAssistan
     assert "accounts.lidl.com" not in await wrong.text()
 
     hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+SAFARI_MAC = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+              "(KHTML, like Gecko) Version/18.1 Safari/605.1.15")
+CODE = "8F2A9C41D7E3B6A0C5F1E9D2B7A4C3E0F6D1A8B9C2E7F4A3D0B5C6E1F9A2D7C4"
+
+
+async def test_sign_in_by_pasting_the_address(hass: HomeAssistant, hass_client_no_auth, mock_cloud) -> None:
+    from unittest.mock import AsyncMock, patch
+    from urllib.parse import parse_qs, urlparse
+
+    assert await async_setup_component(hass, "http", {})
+    await hass.config.async_update(internal_url="http://ha.example:8123")
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await flow.async_configure(result["flow_id"], {"region": "DE"})
+    assert result["type"] is FlowResultType.MENU
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "login_manual"})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "login_manual"
+    link = result["description_placeholders"]["url"]
+    assert link.startswith("http://ha.example:8123/api/monsieur_cuisine_cloud/start?") and "m=1" in link
+
+    # Pasting by hand works in any desktop browser, so Safari is forwarded too.
+    client = await hass_client_no_auth()
+    page = await (await client.get(link.removeprefix("http://ha.example:8123"),
+                                   headers={"User-Agent": SAFARI_MAC})).text()
+    assert "const chromium = true ||" in page and "accounts.lidl.com" in page
+
+    lidl = hass.data[DOMAIN]["flow_starts"][result["flow_id"]]
+    state = parse_qs(urlparse(lidl).query)["state"][0]
+
+    result = await flow.async_configure(result["flow_id"], {"redirect": "hello"})
+    assert result["errors"] == {"redirect": "paste_invalid"}
+    other = "eyJmaWQiOiJvdGhlciIsInMiOiJ4In0"
+    result = await flow.async_configure(result["flow_id"], {"redirect": f"?code={CODE}&state={other}"})
+    assert result["errors"] == {"redirect": "paste_other_attempt"}
+
+    login = AsyncMock(return_value={"jwt": "jwt-1", "user": {"id": 42, "displayName": "Marcel"},
+                                    "companion_app_id": "companion-1", "lidl_refresh_token": "r"})
+    console = (f"Failed to launch 'lidl-com.monsieur-cuisine.Companion://login/prod?code={CODE}"
+               f"&scope=openid&state={state}' because the scheme does not have a registered handler.")
+    with patch("custom_components.monsieur_cuisine_cloud.config_flow.login_with_code", login):
+        result = await flow.async_configure(result["flow_id"], {"redirect": console})
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Marcel"
+    assert login.await_args.args[1] == CODE
+    assert result["result"].data["region"] == "DE"

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Kontoregion wählen",
-        "description": "Installiere den [Browser-Helfer]({helper_link}). Speichere in seinen Optionen diese vertrauenswürdige Home-Assistant-Adresse: **{ha_origin}**. Wähle die Region deines Lidl-Kontos und klicke auf Absenden, um dich bei Lidl anzumelden.",
+        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Danach wählst du, wie du dich anmeldest. Die Anmeldung braucht einen Computer; auf iPhone, iPad oder Android klappt sie nicht.",
         "data": {
           "region": "Lidl-Kontoregion"
         }
@@ -14,13 +14,31 @@
       },
       "reauth_confirm": {
         "title": "Erneut bei Lidl anmelden",
-        "description": "Deine Sitzung ist abgelaufen. Prüfe die Adresse **{ha_origin}** in den [Helferoptionen]({helper_link}) und melde dich mit demselben Lidl-Konto erneut an."
+        "description": "Deine Sitzung ist abgelaufen. Klicke auf Absenden und melde dich mit demselben Lidl-Konto erneut an."
       },
       "reconfigure": {
         "title": "Kontoregion wählen",
-        "description": "Installiere den [Browser-Helfer]({helper_link}). Speichere in seinen Optionen diese vertrauenswürdige Home-Assistant-Adresse: **{ha_origin}**. Wähle die Region deines Lidl-Kontos und klicke auf Absenden, um dich bei Lidl anzumelden.",
+        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Melde dich danach mit demselben Lidl-Konto erneut an.",
         "data": {
           "region": "Lidl-Kontoregion"
+        }
+      },
+      "method": {
+        "title": "Wie möchtest du dich anmelden?",
+        "description": "Beide Wege brauchen einen Computer. Für den Browser-Helfer: erst den [Helfer]({helper_link}) installieren und in seinen Optionen **{ha_origin}** speichern.",
+        "menu_options": {
+          "login_manual": "Ohne Erweiterung: Anmelde-Adresse aus den Entwicklertools kopieren",
+          "login": "Mit der Browser-Helfer-Erweiterung (Chrome, Edge, Brave), läuft von allein durch"
+        }
+      },
+      "login_manual": {
+        "title": "Bei Lidl anmelden (ohne Erweiterung)",
+        "description": "1. Öffne **[die Lidl-Anmeldung]({url})**. Sie öffnet sich in einem neuen Tab.\n2. Öffne in diesem Tab die Entwicklertools (Chrome: **⌥⌘I** auf dem Mac, **F12** unter Windows; Safari: Entwickler → Webinformationen einblenden) und wähle den Reiter **Konsole**.\n3. Melde dich mit deiner Lidl-E-Mail, deinem Passwort und dem Captcha an. Fragt der Browser, ob er die Monsieur-Cuisine-App öffnen soll, wähle **Abbrechen**.\n4. In der Konsole steht jetzt eine rote Zeile wie `Failed to launch 'lidl-com.monsieur-cuisine.Companion://login/prod?code=…'`. Kopiere die ganze Zeile (oder nur die Adresse darin) und füge sie unten ein.\n\nKeine rote Zeile? Im Reiter **Netzwerk** das Häkchen **Protokoll beibehalten** setzen, ab Schritt 1 neu anmelden, dann den letzten Eintrag von `accounts.lidl.com` anklicken und unter Antwort-Header den Wert von **location** kopieren.\n\nDer Code gilt nur einmal und nur wenige Minuten, also gleich einfügen.",
+        "data": {
+          "redirect": "Anmelde-Adresse"
+        },
+        "data_description": {
+          "redirect": "Die Adresse, die mit lidl-com.monsieur-cuisine.Companion:// beginnt, die ganze Konsolen-Zeile oder nur der Code."
         }
       }
     },
@@ -32,6 +50,10 @@
       "reauth_successful": "Erneute Anmeldung erfolgreich – die Verbindung steht wieder.",
       "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde.",
       "reconfigure_successful": "Kontoregion aktualisiert."
+    },
+    "error": {
+      "paste_invalid": "Kein Anmelde-Code gefunden. Füge die Adresse ein, die mit lidl-com.monsieur-cuisine.Companion:// beginnt und code= enthält.",
+      "paste_other_attempt": "Diese Adresse gehört zu einem früheren Anmeldeversuch. Öffne die Lidl-Anmeldung aus diesem Dialog erneut."
     }
   },
   "entity": {

@@ -31,6 +31,9 @@ class FakeConfigFlow:
     def async_show_form(self, **kw):
         return {"type": "form", **kw}
 
+    def async_show_menu(self, **kw):
+        return {"type": "menu", **kw}
+
     def async_external_step(self, **kw):
         return {"type": "external", **kw}
 
@@ -93,6 +96,9 @@ def _load_config_flow():
     sys.modules["mcpkg3"] = pkg
     _stub("mcpkg3.const", **{k: v for k, v in const_ns.items() if not k.startswith("__")})
     _stub("mcpkg3.http", ensure_views=lambda hass: None)
+    paste_ns = {"__name__": "mcpkg3.paste"}
+    exec(compile((COMPONENT / "paste.py").read_text(), "paste.py", "exec"), paste_ns)
+    _stub("mcpkg3.paste", **{k: v for k, v in paste_ns.items() if not k.startswith("__")})
     _stub("mcpkg3.auth",
           McAuthError=McAuthError,
           PkcePair=types.SimpleNamespace,
@@ -103,6 +109,7 @@ def _load_config_flow():
     source = (COMPONENT / "config_flow.py").read_text()
     source = (source.replace("from .const import", "from mcpkg3.const import")
                     .replace("from .http import", "from mcpkg3.http import")
+                    .replace("from .paste import", "from mcpkg3.paste import")
                     .replace("from .mcbridge.auth import", "from mcpkg3.auth import"))
     ns = {}
     exec(compile(source, "config_flow.py", "exec"), ns)
@@ -182,7 +189,9 @@ def test_reauth_nach_absenden_kommt_der_external_step():
     async def ablauf():
         flow, entry = _reauth_flow()
         await flow.async_step_reauth(entry.data)
-        return flow, await flow.async_step_reauth_confirm({})
+        menu = await flow.async_step_reauth_confirm({})
+        assert menu["type"] == "menu" and menu["menu_options"] == ["login_manual", "login"]
+        return flow, await flow.async_step_login()
 
     flow, ergebnis = asyncio.run(ablauf())
     assert ergebnis["type"] == "external"
@@ -198,6 +207,7 @@ def test_reauth_frischt_bestehenden_eintrag_auf_statt_neu_anzulegen():
         flow, entry = _reauth_flow(unique_id="42")
         await flow.async_step_reauth(entry.data)
         await flow.async_step_reauth_confirm({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         ergebnis = await flow.async_step_finish()
         return flow, entry, ergebnis
@@ -221,6 +231,7 @@ def test_reauth_mit_fremdem_konto_bricht_ab():
         ZAEHLER.user_id = 42                         # Anmeldung liefert Konto 42
         await flow.async_step_reauth(entry.data)
         await flow.async_step_reauth_confirm({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         ergebnis = await flow.async_step_finish()
         return flow, entry, ergebnis
@@ -246,6 +257,7 @@ def test_region_applies_to_sign_in_cloud_login_and_same_account_reconfiguration(
         assert form["step_id"] == "reconfigure"
         assert flow._region == "DE"
         await flow.async_step_reconfigure({"region": "CY"})
+        await flow.async_step_login()  # browser-helper route
         assert (sign_in["country"], sign_in["language"]) == ("CY", "en-CY")
         pending = flow.hass.data[CONST["DOMAIN"]][CONST["DATA_FLOW_TOKENS"]][flow.flow_id]
         assert pending[1] == "en-CY"
@@ -260,6 +272,7 @@ def test_region_applies_to_sign_in_cloud_login_and_same_account_reconfiguration(
         new_flow.flow_id = "repeat"
         await new_flow.async_step_reauth(entry.data)
         await new_flow.async_step_reauth_confirm({})
+        await new_flow.async_step_login()  # browser-helper route
         assert (sign_in["country"], sign_in["language"]) == ("CY", "en-CY")
 
     asyncio.run(run())

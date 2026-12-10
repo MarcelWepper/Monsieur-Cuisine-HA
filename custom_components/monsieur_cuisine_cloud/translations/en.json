@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Select account region",
-        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "description": "Select the region of your Lidl account and press Submit. Next you choose how to sign in. Sign-in needs a computer; it does not work on iPhone, iPad or Android.",
         "data": {
           "region": "Lidl account region"
         }
@@ -14,13 +14,31 @@
       },
       "reauth_confirm": {
         "title": "Sign in with Lidl again",
-        "description": "Your session has expired. Check **{ha_origin}** in the [helper options]({helper_link}) and sign in to the same Lidl account again."
+        "description": "Your session has expired. Press Submit and sign in to the same Lidl account again."
       },
       "reconfigure": {
         "title": "Select account region",
-        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "description": "Select the region of your Lidl account and press Submit. Then sign in to the same Lidl account again.",
         "data": {
           "region": "Lidl account region"
+        }
+      },
+      "method": {
+        "title": "How do you want to sign in?",
+        "description": "Both ways need a computer. For the browser helper: install the [helper]({helper_link}) first and save **{ha_origin}** in its options.",
+        "menu_options": {
+          "login_manual": "Without an extension: copy the sign-in address from the developer tools",
+          "login": "With the browser helper extension (Chrome, Edge, Brave), finishes by itself"
+        }
+      },
+      "login_manual": {
+        "title": "Sign in with Lidl (without an extension)",
+        "description": "1. Open **[the Lidl sign-in]({url})**. It opens in a new tab.\n2. In that tab, open the developer tools (Chrome: **⌥⌘I** on a Mac, **F12** on Windows; Safari: Develop → Show Web Inspector) and choose the **Console** tab.\n3. Sign in with your Lidl e-mail, password and captcha. If the browser asks to open the Monsieur Cuisine app, choose **Cancel**.\n4. The Console now shows a red line like `Failed to launch 'lidl-com.monsieur-cuisine.Companion://login/prod?code=…'`. Copy that whole line (or just the address in it) and paste it below.\n\nNo red line? In the **Network** tab, tick **Preserve log**, sign in again from step 1, then click the last `accounts.lidl.com` entry and copy the **location** value under Response Headers.\n\nThe code works only once and only for a few minutes, so paste it straight away.",
+        "data": {
+          "redirect": "Sign-in address"
+        },
+        "data_description": {
+          "redirect": "The address starting with lidl-com.monsieur-cuisine.Companion://, the whole Console line, or just the code."
         }
       }
     },
@@ -32,6 +50,10 @@
       "reauth_successful": "Re-authentication successful – the connection is back.",
       "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally.",
       "reconfigure_successful": "Account region updated."
+    },
+    "error": {
+      "paste_invalid": "No sign-in code found. Paste the address that starts with lidl-com.monsieur-cuisine.Companion:// and contains code=.",
+      "paste_other_attempt": "This address belongs to an earlier sign-in attempt. Open the Lidl sign-in link in this dialog again."
     }
   },
   "entity": {

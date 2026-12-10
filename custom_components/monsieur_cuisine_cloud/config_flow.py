@@ -27,6 +27,7 @@ import asyncio
 import base64
 import json
 import logging
+import hmac
 import secrets
 import urllib.parse
 from typing import Any
@@ -55,6 +56,7 @@ from .const import (
     DOMAIN,
 )
 from .http import ensure_views
+from .paste import CONF_PASTE, code_from_paste, decode_state
 from .mcbridge.auth import (
     McAuthError,
     PkcePair,
@@ -99,6 +101,8 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # Gesetzt, wenn gerade eine **erneute** Anmeldung läuft (Reauth): dann
         # wird am Ende dieser Eintrag aufgefrischt statt ein neuer angelegt.
         self._reauth_entry: ConfigEntry | None = None
+        # Link to the Lidl sign-in for the paste route, built once per dialog.
+        self._manual_url: str | None = None
 
     def _helper_instructions(self) -> dict[str, str]:
         try:
@@ -135,7 +139,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
                 description_placeholders=self._helper_instructions(),
             )
         self._region = user_input.get(CONF_REGION, self._region)
-        return await self.async_step_login()
+        return await self.async_step_method()
 
     async def async_step_reconfigure(self, user_input: dict | None = None) -> ConfigFlowResult:
         """Change the account region after signing in to the same account."""
@@ -175,7 +179,59 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
                 step_id="reauth_confirm", data_schema=vol.Schema({}),
                 description_placeholders=self._helper_instructions(),
             )
-        return await self.async_step_login()
+        return await self.async_step_method()
+
+    # --- How to sign in: paste the address, or the browser helper ------------
+    async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose between pasting the sign-in address by hand and the browser helper."""
+        return self.async_show_menu(step_id="method", menu_options=["login_manual", "login"],
+                                    description_placeholders=self._helper_instructions())
+
+    async def async_step_login_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Sign in without the helper: the user copies Lidl's final address from the developer tools."""
+        if self._pkce is None:
+            self._pkce = new_pkce()
+        if self._manual_url is None:
+            state = self._new_state()
+            if state is None:
+                return self.async_abort(reason="no_url")
+            lidl_url = authorize_url(
+                self._pkce, state=state, country=self._region, language=LOGIN_LANGUAGES[self._region]
+            )
+            token = self.hass.data[DOMAIN][DATA_FLOW_TOKENS][self.flow_id][0]
+            self.hass.data[DOMAIN].setdefault(DATA_FLOW_STARTS, {})[self.flow_id] = lidl_url
+            base = get_url(self.hass, allow_external=True, allow_internal=True)
+            query = urllib.parse.urlencode({"flow": self.flow_id, "s": token, "m": "1"})
+            self._manual_url = f"{base}{START_PATH}?{query}"
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            code, state = code_from_paste(user_input.get(CONF_PASTE, ""))
+            if not code:
+                errors[CONF_PASTE] = "paste_invalid"
+            elif state is not None and not self._state_is_ours(state):
+                errors[CONF_PASTE] = "paste_other_attempt"
+            else:
+                await self._redeem_once(code)
+                return await self.async_step_finish()
+
+        return self.async_show_form(
+            step_id="login_manual",
+            data_schema=vol.Schema({vol.Required(CONF_PASTE): str}),
+            errors=errors,
+            description_placeholders={"url": self._manual_url},
+        )
+
+    def _state_is_ours(self, state: str) -> bool:
+        """Does a pasted ``state`` belong to this dialog (and not an older attempt)?"""
+        try:
+            data = decode_state(state)
+        except (ValueError, UnicodeError):
+            return False
+        pending = self.hass.data.get(DOMAIN, {}).get(DATA_FLOW_TOKENS, {}).get(self.flow_id)
+        expected = pending[0] if isinstance(pending, tuple) else pending
+        return (isinstance(data, dict) and data.get("fid") == self.flow_id and isinstance(expected, str)
+                and hmac.compare_digest(expected.encode(), str(data.get("s", "")).encode()))
 
     # --- Anmeldung über den Browser-Helfer (external step) --------------------
     async def async_step_login(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

@@ -4,6 +4,19 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.6.0] – 2026-12-10
+### Added
+- **Sign in without the browser helper.** After choosing the region, the setup dialog asks how
+  to sign in. "Without an extension" shows a link to the Lidl sign-in and a field for the
+  address Lidl sends you to (`lidl-com.monsieur-cuisine.Companion://login/prod?code=…`), copied
+  from the browser's developer tools: the whole Chrome Console line, the Network tab's
+  `location` header, the address or just the code. A pasted address from an earlier attempt
+  is refused. Works in any desktop browser; phones are still stopped.
+
+### Changed
+- The region and re-login steps no longer assume the browser helper; its address hint moved
+  to the sign-in choice.
+
 ## [0.5.3] – 2026-12-10
 ### Changed
 - The sign-in step's text now holds a clickable link to the Lidl sign-in. Current Home Assistant

@@ -27,23 +27,31 @@
 2. Search for **"Monsieur Cuisine"** and select it.
 
 ## 3. Sign in with Lidl
-There is exactly **one** way, and after the one-time helper install it runs
-through without a click.
+Lidl sends the sign-in code only to an address built into the vendor app
+(`lidl-com.monsieur-cuisine.Companion://login/prod?code=…`). A browser cannot
+open it, so the code has to reach Home Assistant another way. Choose your
+account region, press **Submit**, then pick one of two routes. Both need a
+computer: on iPhone, iPad or Android the Monsieur Cuisine app takes the code.
 
-> **Why a helper program is needed:** Lidl sends the login code only to an
-> address hard-compiled into the vendor app (`lidl-com…://login/prod`). A browser
-> cannot hand this address on to Home Assistant – measured in Chrome: the
-> redirect is **silently discarded**, the address appears nowhere, not even in the
-> address bar. So only something that can read *alongside* the page can capture it
-> – hence the small browser helper.
+### Without an extension (paste the address)
+1. Choose **Without an extension** and open the **Lidl sign-in** link from the dialog.
+2. In the new tab, open the developer tools (Chrome **⌥⌘I** / **F12**; Safari:
+   Develop → Show Web Inspector) and choose **Console**.
+3. Sign in with your **e-mail, password and captcha**. If the browser offers to
+   open the Monsieur Cuisine app, choose **Cancel**.
+4. Copy the red line `Failed to launch 'lidl-com.monsieur-cuisine.Companion://…'`
+   (or just the address in it) and paste it into the dialog. No red line? Tick
+   **Preserve log** in the **Network** tab, sign in again and copy the
+   **location** response header of the last `accounts.lidl.com` request.
+5. The code is valid once and for a few minutes only; paste it right away.
 
+### With the browser helper (finishes by itself)
 1. Install the **browser helper** once – guide in
    [`../browser-helper/README.md`](../browser-helper/README.md), about a minute.
-2. In Home Assistant, choose **Cyprus (English)**. In the browser helper options, save the trusted Home Assistant address shown in the setup form. Return to Home Assistant and click **Submit**.
-3. A window with the Lidl sign-in opens by itself (if the browser blocks the pop-up, click the link in the dialog). Sign in with Lidl: you enter
-   **email, password and captcha** yourself.
-4. The helper passes the login code to Home Assistant automatically. The dialog
-   **closes on its own** and the device is set up.
+2. Save the Home Assistant address shown in the dialog in the helper's options.
+3. Choose **With the browser helper**. A window with the Lidl sign-in opens (if
+   the browser blocks the pop-up, click the link in the dialog). Sign in.
+4. The helper hands the code to Home Assistant; the dialog **closes on its own**.
 
 The helper may only read redirects from `accounts.lidl.com` and nothing else.
 Your password and captcha stay entirely between you and Lidl.

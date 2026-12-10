@@ -53,6 +53,9 @@ class FakeConfigFlow:
     def async_show_form(self, **kw):
         return {"type": "form", **kw}
 
+    def async_show_menu(self, **kw):
+        return {"type": "menu", **kw}
+
     def async_external_step(self, **kw):
         return {"type": "external", **kw}
 
@@ -123,6 +126,9 @@ def _load_config_flow():
     sys.modules["mcpkg"] = pkg
     _stub("mcpkg.const", **{k: v for k, v in const_ns.items() if not k.startswith("__")})
     _stub("mcpkg.http", ensure_views=lambda hass: None)
+    paste_ns = {"__name__": "mcpkg.paste"}
+    exec(compile((COMPONENT / "paste.py").read_text(), "paste.py", "exec"), paste_ns)
+    _stub("mcpkg.paste", **{k: v for k, v in paste_ns.items() if not k.startswith("__")})
     _stub("mcpkg.auth",
           McAuthError=McAuthError,
           PkcePair=types.SimpleNamespace,
@@ -134,6 +140,7 @@ def _load_config_flow():
     source = (COMPONENT / "config_flow.py").read_text()
     source = (source.replace("from .const import", "from mcpkg.const import")
                     .replace("from .http import", "from mcpkg.http import")
+                    .replace("from .paste import", "from mcpkg.paste import")
                     .replace("from .mcbridge.auth import", "from mcpkg.auth import"))
     ns = {}
     exec(compile(source, "config_flow.py", "exec"), ns)
@@ -174,6 +181,7 @@ def test_zweiter_aufruf_loest_nicht_erneut_ein():
         methode = flow.async_step_login
         await flow.async_step_user(None)         # Hinweis-Schritt
         await flow.async_step_user({})           # Absenden -> External Step
+        await flow.async_step_login()  # browser-helper route
         erst = await methode({"code": "CODE123"})
         zweit = await methode({"code": "CODE123"})
         return flow, erst, zweit
@@ -191,6 +199,7 @@ def test_gleichzeitige_treiber_loesen_nur_einmal_ein():
         flow = _neuer_flow()
         ZAEHLER.verzoegerung = 0.05           # Netz-Latenz nachbilden
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await asyncio.gather(
             flow.async_step_login({"code": "CODE123"}),
             flow.async_step_login({"code": "CODE123"}),
@@ -206,6 +215,7 @@ def test_finish_macht_keinen_netzverkehr_und_legt_eintrag_an():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         vorher = len(ZAEHLER.aufrufe)
         ergebnis = await flow.async_step_finish()
@@ -227,6 +237,7 @@ def test_finish_zweimal_ergibt_genau_einen_eintrag():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         erst = await flow.async_step_finish()
         try:
@@ -247,6 +258,7 @@ def test_finish_beansprucht_den_abschluss():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         vorher = CONST["DATA_FLOW_FINISHING"] in flow.hass.data.get(CONST["DOMAIN"], {})
         await flow.async_step_finish()
@@ -262,6 +274,7 @@ def test_async_remove_raeumt_auf():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         await flow.async_step_finish()
         flow.async_remove()
@@ -279,6 +292,7 @@ def test_fehlgeschlagene_einloesung_wird_gemerkt_und_nicht_wiederholt():
         flow = _neuer_flow()
         ZAEHLER.fehler = McAuthError("Code-Einlösung fehlgeschlagen: 400 invalid_grant")
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         return await flow.async_step_finish()
 
@@ -292,6 +306,7 @@ def test_netzfehler_meldet_cannot_connect():
         flow = _neuer_flow()
         ZAEHLER.fehler = OSError("Netz weg")
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         return await flow.async_step_finish()
 
@@ -331,7 +346,9 @@ def test_nach_absenden_kommt_der_external_step():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user(None)
-        return flow, await flow.async_step_user({})
+        menu = await flow.async_step_user({})
+        assert menu["type"] == "menu" and menu["menu_options"] == ["login_manual", "login"]
+        return flow, await flow.async_step_login()
 
     flow, ergebnis = asyncio.run(ablauf())
     assert ergebnis["type"] == "external"
@@ -349,6 +366,7 @@ def test_code_geht_an_den_login_schritt():
         flow = _neuer_flow()
         await flow.async_step_user(None)
         await flow.async_step_user({})
+        await flow.async_step_login()  # browser-helper route
         return flow, await flow.async_step_login({"code": "CODE123"})
 
     flow, ergebnis = asyncio.run(ablauf())

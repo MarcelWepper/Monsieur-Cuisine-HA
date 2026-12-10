@@ -144,14 +144,16 @@ Pass that ID to update the same draft. Updating a previously private recipe thro
 
 Lidl only ever hands the one-time code to an address compiled into the vendor
 app (`lidl-com…://login/prod`), and a browser cannot pass that on to Home
-Assistant – measured in Chrome, the redirect is **discarded silently** and the
-address appears nowhere, not even in the address bar. Only something that may
-read alongside the page can catch it, so there is **one** sign-in path:
+Assistant by itself. The setup dialog offers **two** ways, both on a computer
+(on iPhone, iPad or Android the Monsieur Cuisine app takes the code):
 
-- **The browser helper:** a tiny add-on from
+- **Without an extension:** after signing in, copy that address from the
+  browser's developer tools (Console or Network tab) and paste it into the
+  dialog. Works in Chrome, Edge, Brave and Safari.
+- **With the browser helper:** a tiny add-on from
   [`browser-helper/`](browser-helper/) catches the redirect and hands the code to
-  the Home Assistant origin you saved in the extension options.
-  The add-on may only read redirects from `accounts.lidl.com` and nothing else.
+  the Home Assistant origin you saved in the extension options; the dialog then
+  finishes by itself. The add-on may only read redirects from `accounts.lidl.com`.
 
 Your e-mail, password and the captcha always stay between you and Lidl; the
 captcha is never bypassed.

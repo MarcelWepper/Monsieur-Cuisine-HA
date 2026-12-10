@@ -269,7 +269,7 @@ _START_TEXT = {
 }
 
 
-def _start_page(language: str, lidl_url: str | None, mobile: bool) -> web.Response:
+def _start_page(language: str, lidl_url: str | None, mobile: bool, manual: bool = False) -> web.Response:
     lang = "de" if language.lower().startswith("de") else "en"
     t = _START_TEXT[lang]
     # The Lidl link goes into a script as JSON; "</" is escaped so it cannot end the script.
@@ -297,7 +297,8 @@ const ua = navigator.userAgent;
 const mobile = {str(mobile).lower()} || /iPhone|iPad|iPod|Android|Mobile/i.test(ua)
   || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 // userAgentData only exists on HTTPS; on plain HTTP fall back to the user agent string.
-const chromium = !!(navigator.userAgentData && navigator.userAgentData.brands
+// The paste route works in any desktop browser with developer tools.
+const chromium = {str(manual).lower()} || !!(navigator.userAgentData && navigator.userAgentData.brands
   && navigator.userAgentData.brands.some(b => /Chromium|Google Chrome|Microsoft Edge|Brave/.test(b.brand)))
   || (/\\b(Chrome|Chromium|Edg)\\//.test(ua) && !/Firefox|FxiOS|OPR\\//.test(ua));
 if (target && !mobile && chromium) {{
@@ -339,4 +340,5 @@ class McStartView(HomeAssistantView):
         mobile = bool(_MOBILE_UA.search(request.headers.get("User-Agent", "")))
         _LOGGER.debug("MC-Start: mobile=%s", mobile)
         # A phone never gets the Lidl link: opening it there would burn the sign-in.
-        return _start_page(language, None if mobile else lidl_url, mobile)
+        manual = request.query.get("m") == "1"
+        return _start_page(language, None if mobile else lidl_url, mobile, manual)
