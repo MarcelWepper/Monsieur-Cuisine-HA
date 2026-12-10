@@ -93,4 +93,4 @@ routes for lists and bookmarks. That's why the plain requests above were refused
 | addDefaultBookmark (favourites) | `POST api/v2/bookmarks/` (encrypted) | `{"translationId"}` |
 | deleteBookmark | `DELETE api/v2/bookmarks/{translationId}` (encrypted headers) | – |
 
-v0.9.3 uses these routes for rename, list contents, add and remove. Live verification is still to do.
+v0.9.3 uses these routes for rename, list contents, add and remove. **Verified live on 2026-12-10** (German account, Smart MC3.0): rename and rename back, add to a list, list contents, remove, add to and remove from favourites.
