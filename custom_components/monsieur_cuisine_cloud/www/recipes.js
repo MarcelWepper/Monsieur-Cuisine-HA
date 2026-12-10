@@ -278,7 +278,9 @@ class McRecipePanel extends HTMLElement {
         #items .similar::after{content:"";flex:1;height:1px;background:var(--mc-border)}
         #items>button[aria-pressed]{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
           padding:0;margin:0;text-align:start;border-radius:18px;overflow:hidden;
-          background:var(--mc-surface);border:1px solid var(--mc-border);box-shadow:var(--mc-shadow)}
+          background:var(--mc-surface);border:1px solid var(--mc-border);box-shadow:var(--mc-shadow);
+          /* No background fade: selecting a card shows its accent fill at once. */
+          transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
         #items>button[aria-pressed] .media{position:relative;width:100%;aspect-ratio:1560/945;display:grid;place-items:center;
           overflow:hidden;color:var(--mc-accent);--mdc-icon-size:48px;
           background:linear-gradient(135deg,color-mix(in srgb,var(--mc-accent) 26%,transparent),color-mix(in srgb,var(--mc-accent) 5%,transparent))}
