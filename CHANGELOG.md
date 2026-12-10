@@ -4,6 +4,22 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.4.0] – 2026-12-10
+
+### Changed
+- Redesigned the **Monsieur Cuisine** sidebar panel and live **Kitchen status** card with a unified
+  card-based layout matching the Home Assistant light and dark themes:
+  - Sticky header with icon badge and a segmented pill tab bar with Material Design icons across
+    **Recipes**, **Favourites**, **Shopping**, and **Planner**.
+  - **Recipes** search results are now photo-first cards in a responsive grid with an inline action
+    drawer, loading skeletons, and a touch-friendly overlaid photo picker for imports on iOS.
+  - **Kitchen status** card shows a state-aware icon, live pulsing indicator, step pill, and
+    tabular timer while cooking, collapsing to a compact single-row banner when idle.
+  - **Shopping** tab has aisle icons, card-styled category/recipe sections, polished checklist rows,
+    and a cleaner toolbar for copying or clearing the list.
+  - **Planner** tab elevates Today's hero card, week day cards, and start-time badges, with unified
+    loading and empty states across all four tabs.
+
 ## [1.3.1] – 2026-12-10
 
 ### Fixed

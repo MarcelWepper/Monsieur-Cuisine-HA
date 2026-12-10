@@ -88,6 +88,14 @@ const words = {
 
 // The server assigns each shopping line its aisle (mcbridge/account.py, aisle()).
 const aisleOrder = ["produce", "meat", "dairy", "bakery", "pantry", "other", "staples"];
+const aisleIcons = {
+  produce: "carrot", meat: "food-steak", dairy: "cheese", bakery: "baguette",
+  pantry: "jar-outline", other: "basket-outline", staples: "shaker-outline", done: "check-circle-outline",
+};
+const tabIcons = {
+  title: "silverware-fork-knife", lists: "heart-outline",
+  shopping: "cart-outline", planner: "calendar-week-outline",
+};
 const simplify = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 class McRecipePanel extends HTMLElement {
@@ -164,212 +172,335 @@ class McRecipePanel extends HTMLElement {
   build() {
     this.shadowRoot.innerHTML = `
       <style>
-        :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-size:16px;line-height:1.4}
-        header{display:flex;align-items:center;gap:12px;padding:8px;background:var(--app-header-background-color);color:var(--app-header-text-color)}
-        main{max-width:46rem;margin:auto;padding:16px} h1{font-size:1.4rem} h2{font-size:1.15rem}
-        fieldset{margin:0;padding:0;border:0;min-width:0} section{padding:16px;margin:12px 0;background:var(--card-background-color);border-radius:12px}
-        label,pre,output{display:block;margin:8px 0} select,input:not([type=checkbox]),button{box-sizing:border-box;max-width:100%;min-height:44px;font:inherit;padding:6px 10px}
-        select,input:not([type=checkbox]),button{border-radius:8px;border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 55%,transparent);background:var(--card-background-color,Canvas);color:var(--primary-text-color,CanvasText)}
-        button{background:color-mix(in srgb,var(--primary-text-color,CanvasText) 20%,var(--card-background-color,Canvas))}
-        input:not([type=checkbox]){width:100%} button{cursor:pointer;margin:3px} button:disabled{cursor:default;opacity:.5}
-        label:has(>select){display:grid;gap:4px;justify-items:start;margin-block:12px}
+        :host{
+          --mc-surface:var(--card-background-color,Canvas);
+          --mc-bg:var(--primary-background-color,Canvas);
+          --mc-text:var(--primary-text-color,CanvasText);
+          --mc-muted:var(--secondary-text-color,color-mix(in srgb,var(--mc-text) 68%,transparent));
+          --mc-accent:var(--primary-color,Highlight);
+          --mc-border:color-mix(in srgb,var(--mc-text) 12%,transparent);
+          --mc-border-strong:color-mix(in srgb,var(--mc-text) 26%,transparent);
+          --mc-soft:color-mix(in srgb,var(--mc-text) 6%,var(--mc-surface));
+          --mc-shadow:0 1px 2px rgb(0 0 0/.05),0 6px 20px rgb(0 0 0/.06);
+          --mc-shadow-hover:0 12px 28px rgb(0 0 0/.15);
+          display:block;color:var(--mc-text);background:var(--mc-bg);min-height:100%;font-size:16px;line-height:1.45;
+          overflow-x:clip;
+        }
+        *,*::before,*::after{box-sizing:border-box}
+        ha-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
+        header{display:flex;align-items:center;gap:12px;padding:10px 16px;
+          background:linear-gradient(135deg,var(--app-header-background-color,var(--mc-accent)),color-mix(in srgb,var(--app-header-background-color,var(--mc-accent)) 82%,black));
+          color:var(--app-header-text-color,#fff);box-shadow:0 2px 10px rgb(0 0 0/.14);position:sticky;top:0;z-index:3}
+        .brand-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:11px;flex:none;
+          background:rgb(255 255 255/.18);--mdc-icon-size:22px}
+        h1{font-size:1.25rem;font-weight:700;letter-spacing:-.01em;margin:0}
+        h2{font-size:1.2rem;font-weight:700;margin:0 0 10px}
+        main{max-width:68rem;margin:auto;padding:16px}
+        fieldset{margin:0;padding:0;border:0;min-width:0;max-width:100%}
+        section{padding:18px 20px;margin:14px 0;background:var(--mc-surface);border-radius:20px;
+          border:1px solid var(--mc-border);box-shadow:var(--mc-shadow)}
+        label,pre,output{display:block;margin:8px 0}
+        select,input:not([type=checkbox]):not([type=range]),button,a.button,label.button{
+          max-width:100%;min-height:44px;font:inherit;padding:8px 14px;border-radius:12px}
+        select,input:not([type=checkbox]):not([type=range]),textarea{
+          border:1px solid var(--mc-border-strong);background:var(--mc-soft);color:var(--mc-text);
+          transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+        select:focus,input:not([type=checkbox]):focus,textarea:focus{
+          border-color:var(--mc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--mc-accent) 22%,transparent);outline:none}
+        input:not([type=checkbox]):not([type=range]){width:100%}
+        input[type=range]{width:100%;accent-color:var(--mc-accent);min-height:44px}
+        button,a.button,label.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;margin:3px;
+          text-decoration:none;font-weight:500;--mdc-icon-size:18px;color:var(--mc-text);
+          border:1px solid var(--mc-border-strong);
+          background:color-mix(in srgb,var(--mc-text) 10%,var(--mc-surface));
+          transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+        button:disabled{cursor:default;opacity:.5}
+        a.button:hover,button:enabled:hover,label.button:hover{background:color-mix(in srgb,var(--mc-text) 18%,var(--mc-surface))}
+        #open:enabled,#save:enabled,#privateSave:enabled,.pick:enabled,#find button:enabled,#import button:enabled{
+          border:1.5px solid color-mix(in srgb,var(--mc-accent) 65%,var(--mc-text));font-weight:600;
+          background:color-mix(in srgb,var(--mc-accent) 34%,var(--mc-surface))}
+        #open:enabled:hover,#save:enabled:hover,#privateSave:enabled:hover,.pick:enabled:hover,#find button:enabled:hover,#import button:enabled:hover{
+          background:color-mix(in srgb,var(--mc-accent) 48%,var(--mc-surface))}
+        #photoTools:has(#privateSave:enabled)~#save:enabled{font-weight:500;
+          border:1px solid var(--mc-border-strong);background:color-mix(in srgb,var(--mc-text) 10%,var(--mc-surface))}
+        #photoTools:has(#privateSave:enabled)~#save:enabled:hover{
+          background:color-mix(in srgb,var(--mc-text) 18%,var(--mc-surface))}
+        button.ghost,a.ghost,label.ghost{background:transparent;border-color:var(--mc-border-strong)}
+        button.ghost:enabled:hover,a.ghost:hover,label.ghost:hover{background:color-mix(in srgb,var(--mc-text) 9%,var(--mc-surface))}
+        button.danger{color:var(--error-color,#c62828);border-color:color-mix(in srgb,var(--error-color,#c62828) 45%,transparent)}
+        button.danger:enabled:hover{background:color-mix(in srgb,var(--error-color,#c62828) 12%,var(--mc-surface))}
+        label:has(>select){display:grid;gap:4px;justify-items:start;margin-block:8px;font-size:14px;font-weight:600;color:var(--mc-muted)}
+        label:has(>select) select{font-size:16px;font-weight:500;color:var(--mc-text)}
         select{appearance:none;padding-inline-end:2.4rem;min-height:44px;
           background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
           background-position:calc(100% - 17px) center,calc(100% - 12px) center;background-size:5px 5px;background-repeat:no-repeat}
-        #actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 3px 8px}
-        #actions output:empty{display:none}
         #controls:disabled{cursor:progress}
-        button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-text-color,CanvasText);outline-offset:2px}
-        #open:enabled,#save:enabled,#privateSave:enabled,#views [aria-current=page]{border:2px solid color-mix(in srgb,var(--primary-color,Highlight) 60%,var(--primary-text-color,CanvasText));
-          background:color-mix(in srgb,var(--primary-color,Highlight) 40%,var(--card-background-color,Canvas))}
-        #photoTools:has(#privateSave:enabled)~#save:enabled{border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 55%,transparent);
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 20%,var(--card-background-color,Canvas))}
-        #items{display:grid;gap:6px;margin:12px 0} #items button{display:flex;align-items:center;gap:12px;text-align:start}
-        #items [aria-pressed=true]{outline:2px solid var(--primary-color);background:color-mix(in srgb,var(--primary-color,Highlight) 28%,var(--card-background-color,Canvas))} img{width:68px;height:52px;object-fit:cover;border-radius:6px;flex:none}
-        pre{white-space:pre-wrap;font:inherit} [hidden]{display:none!important} output{overflow-wrap:anywhere}
-        main{max-width:64rem} fieldset{max-width:100%}
-        #find,#import{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
-        #find label,#import label{flex:1 1 14rem;margin:0}
-        #find button,#import button{margin:0}
-        #query,#url{display:block;margin-top:4px}
-        label:has(#switch),label:has(#ai){display:flex;align-items:center;gap:8px;min-height:44px}
-        textarea{font:inherit;padding:8px 10px;border-radius:8px}
-        summary{cursor:pointer;padding-block:12px;min-height:44px;box-sizing:border-box;
-          line-height:1.4;overflow-wrap:anywhere}
-        summary:focus-visible,textarea:focus-visible{outline:2px solid var(--primary-text-color,CanvasText);outline-offset:2px}
-        #shopping>summary{font-size:1.15rem;font-weight:600}
-        #group{margin:4px 0 12px}
-        #groups summary{font-weight:600}
-        #groups ul{list-style:none;margin:0 0 8px;padding:0}
-        #groups li{display:flex;align-items:baseline;gap:10px;padding:6px 0;overflow-wrap:anywhere}
-        #groups li::before{content:"";border:1px solid currentColor;inline-size:0.65rem;
-          block-size:0.65rem;border-radius:50%;flex:none}
-        #groups li.done::before{background:currentColor}
-        #groups li.done span{text-decoration:line-through}
+        button:focus-visible,input:focus-visible,select:focus-visible,a.button:focus-visible,summary:focus-visible,textarea:focus-visible{
+          outline:2px solid var(--mc-accent);outline-offset:2px}
+        pre{white-space:pre-wrap;font:inherit}
+        #preview:not(:empty){padding:14px 16px;border-radius:14px;background:var(--mc-soft);border:1px solid var(--mc-border)}
+        [hidden]{display:none!important}
+        output{overflow-wrap:anywhere}
         .sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
-        #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-        #views [aria-current=page]{font-weight:600}
-        #views button{margin:0;padding-inline:4px;overflow-wrap:anywhere;hyphens:auto}
-        #items small{display:block;color:color-mix(in srgb,var(--primary-text-color,CanvasText) 80%,transparent);margin-top:4px;font-size:15px}
-        #message:not(:empty){position:sticky;bottom:12px;z-index:1;margin:12px 0 0;padding:12px 14px;border-radius:8px;
-          border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 55%,transparent);
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 20%,var(--card-background-color,Canvas))}
+
+        /* Segmented pill navigation bar: single row even at 360px phone width. */
+        #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:stretch;
+          padding:4px;margin:10px 0 14px;border-radius:16px;
+          background:color-mix(in srgb,var(--mc-text) 7%,var(--mc-surface));border:1px solid var(--mc-border)}
+        #views button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+          min-width:0;min-height:44px;margin:0;padding:6px 3px;border-radius:12px;border:1px solid transparent;
+          background:transparent;color:var(--mc-muted);font-size:12px;font-weight:500;line-height:1.15;--mdc-icon-size:20px}
+        #views button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #views button:not([aria-current=page]):enabled:hover{color:var(--mc-text);background:color-mix(in srgb,var(--mc-text) 7%,transparent)}
+        #views button[aria-current=page]{background:var(--mc-surface);color:var(--mc-text);font-weight:700;
+          border-color:color-mix(in srgb,var(--mc-accent) 40%,transparent);box-shadow:0 2px 8px rgb(0 0 0/.10)}
+        #views button[aria-current=page] ha-icon{color:var(--mc-accent)}
+        #views button[aria-current=page][data-page=lists] ha-icon{color:#e5484d}
+        @media(min-width:560px){
+          #views button{flex-direction:row;gap:7px;font-size:14px;padding:8px 10px;--mdc-icon-size:19px}
+        }
+
         #content[data-view]:not([data-view="title"]){display:block}
         #content[data-view="title"]>#shoppingPane,#content[data-view="title"]>#planPane,#content[data-view="title"]>#listsPane,
         #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane),
         #content[data-view="lists"]>:not(#listsPane){display:none}
-        /* Favourites: list tiles with a cover collage, recipe cards, list chips. */
-        #listsPane h2{margin:0 0 12px;font-size:1.35rem}
+
+        /* Recipes tab: search bar, photo-first recipe cards, inline action drawer. */
+        #find,#import{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+        #find label,#import label{flex:1 1 14rem;margin:0;font-size:14px;font-weight:600;color:var(--mc-muted)}
+        #find button,#import button{margin:0}
+        #query,#url{display:block;margin-top:6px;font-size:16px;font-weight:400;color:var(--mc-text)}
+        #count{margin:10px 0 0;font-size:14px;color:var(--mc-muted)}
+        #count:empty{display:none}
+        img{width:88px;height:auto;aspect-ratio:1560/945}
+        #items{display:grid;gap:14px;margin:14px 0;grid-template-columns:repeat(auto-fill,minmax(min(15.5rem,100%),1fr))}
+        #items .similar{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:6px 0 0;font-size:1.05rem;font-weight:700}
+        #items .similar::after{content:"";flex:1;height:1px;background:var(--mc-border)}
+        #items>button[aria-pressed]{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;
+          padding:0;margin:0;text-align:start;border-radius:18px;overflow:hidden;
+          background:var(--mc-surface);border:1px solid var(--mc-border);box-shadow:var(--mc-shadow)}
+        #items>button[aria-pressed] .media{position:relative;width:100%;aspect-ratio:1560/945;display:grid;place-items:center;
+          overflow:hidden;color:var(--mc-accent);--mdc-icon-size:48px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--mc-accent) 26%,transparent),color-mix(in srgb,var(--mc-accent) 5%,transparent))}
+        #items>button[aria-pressed] .media img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0;
+          transition:transform .25s ease}
+        #items>button[aria-pressed]:enabled:hover .media img{transform:scale(1.03)}
+        #items>button[aria-pressed] .card-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px;flex:1}
+        #items>button[aria-pressed] strong{display:block;font-size:1rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+        #items>button[aria-pressed] small{display:block;color:var(--mc-muted);font-size:14px;line-height:1.35;margin:0}
+        #items>button[aria-pressed="false"]:enabled:hover{transform:translateY(-2px);box-shadow:var(--mc-shadow-hover);
+          border-color:color-mix(in srgb,var(--mc-accent) 45%,transparent);
+          background:color-mix(in srgb,var(--mc-text) 4%,var(--mc-surface))}
+        /* Selected card keeps its exact fill under the pointer. */
+        #items>button[aria-pressed="true"],#items>button[aria-pressed="true"]:enabled:hover{
+          transform:none;border:2px solid var(--mc-accent);
+          background:color-mix(in srgb,var(--mc-accent) 16%,var(--mc-surface));
+          box-shadow:0 4px 18px color-mix(in srgb,var(--mc-accent) 22%,transparent)}
+        #actions{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0;padding:14px 16px;
+          border-radius:16px;background:color-mix(in srgb,var(--mc-accent) 7%,var(--mc-surface));
+          border:1px solid color-mix(in srgb,var(--mc-accent) 32%,transparent);box-shadow:0 4px 16px rgb(0 0 0/.07)}
+        #actions>*{margin:0}
+        #actions output:empty{display:none}
+        #status{font-size:14px;font-weight:600;color:var(--mc-text)}
+        .pager{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+        label:has(#switch),label:has(#ai),label:has(#copyStaples){display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+        label:has(#switch) input,label:has(#ai) input,label:has(#copyStaples) input{inline-size:20px;block-size:20px;accent-color:var(--mc-accent);margin:0;flex:none}
+        textarea{font:inherit;padding:10px 12px;border-radius:12px}
+        summary{cursor:pointer;padding:12px 16px;min-height:44px;line-height:1.4;overflow-wrap:anywhere;font-weight:600}
+
+        /* Favourites tab: list tiles with cover collage, recipe cards, list chips. */
+        #listsPane h2{margin:0 0 12px;font-size:1.3rem}
         .tiles{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;scrollbar-width:thin}
-        .tile{flex:0 0 9.5rem;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px;border-radius:18px;text-align:start;
-          scroll-snap-align:start;border:2px solid transparent;
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 6%,var(--card-background-color,Canvas));
-          transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
-        .tile:enabled:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgb(0 0 0/.14);
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 9%,var(--card-background-color,Canvas))}
-        .tile[aria-pressed=true]{border-color:var(--primary-color,Highlight);
-          background:color-mix(in srgb,var(--primary-color,Highlight) 14%,var(--card-background-color,Canvas))}
+        .tile{flex:0 0 9.5rem;display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0;padding:8px;border-radius:18px;text-align:start;
+          scroll-snap-align:start;border:2px solid transparent;background:var(--mc-soft);
+          transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+        .tile:not([aria-pressed=true]):enabled:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgb(0 0 0/.14);
+          background:color-mix(in srgb,var(--mc-text) 9%,var(--mc-surface))}
+        .tile[aria-pressed=true]{border-color:var(--mc-accent);
+          background:color-mix(in srgb,var(--mc-accent) 14%,var(--mc-surface))}
         .tile .art{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;aspect-ratio:1;border-radius:13px;
-          overflow:hidden;place-items:center;color:var(--primary-color,Highlight);--mdc-icon-size:42px;
-          background:linear-gradient(135deg,color-mix(in srgb,var(--primary-color,Highlight) 32%,transparent),color-mix(in srgb,var(--primary-color,Highlight) 8%,transparent))}
+          overflow:hidden;place-items:center;color:var(--mc-accent);--mdc-icon-size:42px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--mc-accent) 30%,transparent),color-mix(in srgb,var(--mc-accent) 7%,transparent))}
         .tile .art img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
         .tile .art:not([data-count])>*,.tile .art[data-count="1"]>img{grid-area:1/1/3/3}
         .tile .art[data-count="2"]>img{grid-row:1/3}
         .tile .art[data-count="3"]>img:first-child{grid-row:1/3}
-        .tile .art .fav{position:absolute}
         .tile strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .tile small{display:block;font-size:14px;opacity:.75}
-        .tile.add .art{background:none;border:2px dashed color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,transparent);color:inherit;--mdc-icon-size:34px}
-        #listForm{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:4px 0 8px} #listForm label{flex:1 1 14rem;margin:0}
-        .list-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px}
-        .list-bar h3{margin:0;font-size:1.2rem} .list-bar output{margin:0;opacity:.75} .grow{flex:1}
+        .tile small{display:block;font-size:13px;color:var(--mc-muted)}
+        .tile.add .art{background:none;border:2px dashed color-mix(in srgb,var(--mc-text) 30%,transparent);color:inherit;--mdc-icon-size:34px}
+        #listForm{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:6px 0 10px;padding:12px 14px;border-radius:14px;
+          background:var(--mc-soft);border:1px solid var(--mc-border)}
+        #listForm label{flex:1 1 14rem;margin:0}
+        .list-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 0 6px}
+        .list-bar h3{margin:0;font-size:1.2rem}
+        .list-bar output{margin:0;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mc-muted);background:var(--mc-soft)}
+        .list-bar output:empty{display:none}
+        .grow{flex:1}
         .rgrid{display:grid;gap:16px;margin:12px 0;grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr))}
-        .rcard{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--card-background-color,Canvas);
-          border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 12%,transparent);
-          box-shadow:0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(0 0 0/.06);transition:transform .15s ease,box-shadow .15s ease}
-        .rcard:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgb(0 0 0/.16)}
-        .rcard .media{position:relative;aspect-ratio:1560/945;display:grid;place-items:center;color:var(--primary-color,Highlight);--mdc-icon-size:52px;
-          background:linear-gradient(135deg,color-mix(in srgb,var(--primary-color,Highlight) 30%,transparent),color-mix(in srgb,var(--primary-color,Highlight) 6%,transparent))}
-        .rcard .media img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
+        .rcard{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--mc-surface);
+          border:1px solid var(--mc-border);box-shadow:var(--mc-shadow);transition:transform .15s ease,box-shadow .15s ease}
+        .rcard:hover{transform:translateY(-2px);box-shadow:var(--mc-shadow-hover)}
+        .rcard .media{position:relative;aspect-ratio:1560/945;display:grid;place-items:center;overflow:hidden;color:var(--mc-accent);--mdc-icon-size:52px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--mc-accent) 28%,transparent),color-mix(in srgb,var(--mc-accent) 6%,transparent))}
+        .rcard .media img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0;transition:transform .25s ease}
+        .rcard:hover .media img{transform:scale(1.03)}
         .badge{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
-          font-size:14px;font-weight:600;color:#fff;background:rgb(0 0 0/.58);backdrop-filter:blur(6px);--mdc-icon-size:16px}
-        .rcard .body{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;flex:1}
+          font-size:13px;font-weight:600;color:#fff;background:rgb(0 0 0/.60);backdrop-filter:blur(6px);--mdc-icon-size:16px}
+        .rcard .body{display:flex;flex-direction:column;gap:10px;padding:14px;flex:1}
         .rcard h3{margin:0;font-size:1.05rem;line-height:1.3;overflow-wrap:anywhere}
-        .rcard .meta{margin:0;font-size:14px;opacity:.78}
+        .rcard .meta{margin:0;font-size:14px;color:var(--mc-muted)}
         .rcard .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;align-items:center}
         .rcard .actions>*{margin:0}
-        .rcard details{border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,CanvasText) 5%,var(--card-background-color,Canvas))}
-        .rcard details>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;--mdc-icon-size:18px}
+        .rcard details{border-radius:12px;background:var(--mc-soft);border:1px solid var(--mc-border)}
+        .rcard details>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:44px;font-size:14px;font-weight:600;--mdc-icon-size:18px}
         .rcard details>.chips{padding:2px 10px 12px}
         .icon-link{display:inline-flex;align-items:center;gap:6px;--mdc-icon-size:18px}
         /* The native file input lies over the button: on iPhone a hidden input clicked by script is unreliable. */
         .file-btn{position:relative;overflow:hidden;cursor:pointer;margin:0}
         .file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0;width:100%;height:100%}
         #photoBox{flex:1 1 100%;display:flex}
-        button.ghost,a.ghost{background:transparent;border-color:color-mix(in srgb,var(--primary-text-color,CanvasText) 28%,transparent)}
-        button.danger{color:var(--error-color,#c62828);border-color:color-mix(in srgb,var(--error-color,#c62828) 45%,transparent)}
         .chips{display:flex;flex-wrap:wrap;gap:8px}
         .chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:4px 14px;border-radius:999px;font-size:14px;
-          --mdc-icon-size:18px;background:transparent;border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,transparent)}
-        .chip[aria-checked=true]{font-weight:600;border-color:var(--primary-color,Highlight);
-          background:color-mix(in srgb,var(--primary-color,Highlight) 22%,var(--card-background-color,Canvas))}
+          --mdc-icon-size:18px;background:transparent;border:1px solid var(--mc-border-strong)}
+        .chip[aria-checked=true]{font-weight:600;border-color:var(--mc-accent);
+          background:color-mix(in srgb,var(--mc-accent) 20%,var(--mc-surface))}
         .chip[data-list="0"][aria-checked=true] ha-icon{color:#e5484d}
-        #saveBox{flex:1 1 100%} .save-label{margin:6px 0;font-size:14px;opacity:.8}
-        .empty{grid-column:1/-1;display:grid;justify-items:center;gap:8px;padding:36px 16px;text-align:center;opacity:.85;
-          color:var(--primary-text-color,CanvasText);--mdc-icon-size:48px}
-        .empty ha-icon{color:var(--primary-color,Highlight)}
+        #saveBox{flex:1 1 100%}
+        .save-label{margin:4px 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mc-muted)}
+
+        /* Empty and skeleton loading states shared across all tabs. */
+        .empty{grid-column:1/-1;display:grid;justify-items:center;gap:10px;padding:36px 20px;text-align:center;
+          border-radius:18px;background:var(--mc-soft);border:1px dashed var(--mc-border-strong);color:var(--mc-muted);--mdc-icon-size:48px}
+        .empty ha-icon{color:var(--mc-accent)}
+        .empty p{margin:0;max-width:28rem}
+        .skeleton{pointer-events:none}
         .skeleton .media,.skeleton .line{animation:pulse 1.2s ease-in-out infinite}
-        .skeleton .line{height:14px;border-radius:7px;background:color-mix(in srgb,var(--primary-text-color,CanvasText) 12%,transparent)}
+        .skeleton .line{height:14px;border-radius:7px;background:color-mix(in srgb,var(--mc-text) 12%,transparent)}
         .skeleton .line.short{width:55%}
         @keyframes pulse{50%{opacity:.45}}
-        @media(prefers-reduced-motion:reduce){.tile,.rcard{transition:none}.tile:hover,.rcard:hover{transform:none}.skeleton *{animation:none}}
-        /* Manufacturer pictures are 1560 x 945; every picture keeps that ratio instead of a fixed height. */
-        img{width:88px;height:auto;aspect-ratio:1560/945}
-        #items .similar{margin:10px 0 2px;font-weight:600}
-        /* Result rows: lighter fill than action buttons so a list does not read as a stack of grey blocks in the light theme. */
-        #items button{background:color-mix(in srgb,var(--primary-text-color,CanvasText) 9%,var(--card-background-color,Canvas))}
-        #items button:not([aria-pressed=true]):enabled:hover{background:color-mix(in srgb,var(--primary-text-color,CanvasText) 18%,var(--card-background-color,Canvas))}
-        #ownRecipe>summary{font-size:1.15rem;font-weight:600}
-        #groups li::before{content:"•";border:0;inline-size:auto;block-size:auto;border-radius:0}
-        #groups li.done::before{content:"✓";background:none}
+
+        /* Shopping tab: polished toolbar and aisle cards. */
+        .shop-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+        #copyBox{padding:12px 14px;border-radius:16px;background:var(--mc-soft);border:1px solid var(--mc-border);
+          display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px}
+        #copyBox label:has(>select){margin:0}
+        #copyNone{font-size:14px;color:var(--mc-muted);margin:0 0 12px}
+        #group{margin:0}
+        #groups ul{list-style:none;margin:0;padding:4px 14px 12px}
+        #groups li{display:flex;align-items:center;gap:10px;padding:6px 0;overflow-wrap:anywhere;
+          border-bottom:1px solid color-mix(in srgb,var(--mc-text) 7%,transparent)}
+        #groups li:last-child{border-bottom:0}
+        #groups li::before{content:"•";color:var(--mc-accent);font-weight:700;flex:none}
+        #groups li.done::before{content:"✓";color:var(--mc-muted)}
+        #groups li.done span{text-decoration:line-through;color:var(--mc-muted)}
         #groups li.tickable::before{content:none}
-        #groups li.tickable label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;cursor:pointer}
-        #groups li.tickable input{inline-size:22px;block-size:22px;margin:0;flex:none;accent-color:var(--primary-color)}
-        #groups li.tickable input:checked+span{text-decoration:line-through}
+        #groups li.tickable label{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;margin:0;padding:2px 6px;border-radius:10px;cursor:pointer;
+          transition:background .15s ease}
+        #groups li.tickable label:hover{background:var(--mc-soft)}
+        #groups li.tickable input{inline-size:22px;block-size:22px;margin:0;flex:none;accent-color:var(--mc-accent)}
+        #groups li.tickable input:checked+span{text-decoration:line-through;color:var(--mc-muted)}
+        #groups details{margin:0 0 14px;border-radius:16px;overflow:hidden;background:var(--mc-surface);
+          border:1px solid var(--mc-border);box-shadow:0 1px 4px rgb(0 0 0/.04)}
+        #groups details>summary{display:flex;align-items:center;gap:9px;padding:12px 14px;font-weight:700;--mdc-icon-size:20px;
+          background:var(--mc-soft);transition:background .15s ease}
+        #groups details>summary:hover{background:color-mix(in srgb,var(--mc-text) 11%,var(--mc-surface))}
+        #groups details>summary ha-icon{color:var(--mc-accent)}
+        #groups details>summary .sum-count{margin-inline-start:auto;font-weight:600;font-size:14px;color:var(--mc-muted)}
         #groups details>.remove{margin:0 14px 12px}
-        @media(min-width:900px){#groups{columns:2 22rem;column-gap:32px}#groups details{break-inside:avoid}}
-        #planHead{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 12px;color:color-mix(in srgb,var(--primary-text-color,CanvasText) 85%,transparent)}
+        @media(min-width:900px){#groups{columns:2 22rem;column-gap:18px}#groups details{break-inside:avoid}}
+
+        /* Planner tab: summary banner, elevated Today hero card, week grid. */
+        #planHead{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 16px;padding:10px 14px;border-radius:14px;
+          background:var(--mc-soft);border:1px solid var(--mc-border);font-weight:500;color:var(--mc-text)}
+        #planHead:empty{display:none}
         #today:empty{display:none}
-        #today{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 16px;padding:12px;border-radius:12px;
-          border:2px solid color-mix(in srgb,var(--primary-color,Highlight) 60%,var(--primary-text-color,CanvasText))}
-        #today img{width:100%;height:auto;aspect-ratio:1560/945}
-        #today h3{font-size:1.3rem;margin:4px 0}
-        #today .ready{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:10px 0}
-        #today .ready label{display:flex;align-items:center;gap:8px;margin:0}
+        #today{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:0 0 18px;padding:16px;border-radius:20px;
+          background:linear-gradient(135deg,color-mix(in srgb,var(--mc-accent) 11%,var(--mc-surface)),var(--mc-surface) 60%);
+          border:2px solid color-mix(in srgb,var(--mc-accent) 55%,transparent);
+          box-shadow:0 4px 20px rgb(0 0 0/.09)}
+        #today img{width:100%;height:auto;aspect-ratio:1560/945;border-radius:14px;object-fit:cover}
+        #today h3{font-size:1.35rem;font-weight:700;margin:4px 0 6px;line-height:1.25}
+        #today .ready{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0}
+        #today .ready label{display:flex;align-items:center;gap:8px;margin:0;font-weight:600;color:var(--mc-muted)}
         #today select{width:auto;min-height:44px}
-        .day .start-time{margin-top:auto;padding:10px 12px;border-radius:8px;text-align:center;
-          background:color-mix(in srgb,var(--primary-color,Highlight) 18%,var(--card-background-color,Canvas))}
-        @media(min-width:700px){#today{grid-template-columns:minmax(0,26rem) minmax(0,1fr);align-items:start}}
+        .start-time{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:12px;
+          font-weight:700;background:color-mix(in srgb,var(--mc-accent) 18%,var(--mc-surface));
+          border:1px solid color-mix(in srgb,var(--mc-accent) 30%,transparent)}
+        .day .start-time{margin-top:auto;text-align:center}
+        @media(min-width:700px){#today{grid-template-columns:minmax(0,25rem) minmax(0,1fr);align-items:start}}
         main:has(#content[data-view="planner"]){max-width:min(100%,112rem)}
-        #days{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
-        .day .links>*{flex:1 1 100%;justify-content:center;text-align:center}
-        .day>div{display:flex;flex-direction:column;flex:1;gap:4px}
+        #days{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(15.5rem,100%),1fr))}
+        .day{padding:14px;border-radius:18px;background:var(--mc-surface);border:1px solid var(--mc-border);
+          box-shadow:var(--mc-shadow);display:flex;flex-direction:column;gap:8px;transition:transform .15s ease,box-shadow .15s ease}
+        .day:not(.empty):hover{transform:translateY(-2px);box-shadow:var(--mc-shadow-hover)}
+        .day>div{display:flex;flex-direction:column;flex:1;gap:6px}
         .day .links{margin-top:auto}
-        .day{padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 35%,transparent);display:flex;flex-direction:column;gap:6px}
-        .day.today{border:2px solid color-mix(in srgb,var(--primary-color,Highlight) 60%,var(--primary-text-color,CanvasText))}
-        .day.past{opacity:.6} .day.empty{border-style:dashed}
-        .day img{width:100%;height:auto;aspect-ratio:1560/945}
+        .day .links>*{flex:1 1 100%;justify-content:center;text-align:center}
+        .day.today{border:2px solid color-mix(in srgb,var(--mc-accent) 55%,transparent);
+          background:color-mix(in srgb,var(--mc-accent) 6%,var(--mc-surface))}
+        .day.past{opacity:.65}
+        .day.empty{border-style:dashed;box-shadow:none;background:var(--mc-soft)}
+        .day img{width:100%;height:auto;aspect-ratio:1560/945;border-radius:12px;object-fit:cover}
         .day span,.day small,#today small{display:block}
-        #today small{font-size:15px}
-        .day small{color:color-mix(in srgb,var(--primary-text-color,CanvasText) 80%,transparent);font-size:15px}
-        .links{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+        #today small{font-size:15px;color:var(--mc-muted)}
+        .day small{color:var(--mc-muted);font-size:14px}
+        .links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
         .links>*{margin:0}
-        a.button{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 12px;border-radius:8px;text-decoration:none;
-          color:var(--primary-text-color,CanvasText);border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 55%,transparent);
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 20%,var(--card-background-color,Canvas))}
-        a.button:hover,button:enabled:hover{background:color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,var(--card-background-color,Canvas))}
-        #open:enabled:hover,#save:enabled:hover,#privateSave:enabled:hover,.pick:enabled:hover{
-          background:color-mix(in srgb,var(--primary-color,Highlight) 50%,var(--card-background-color,Canvas))}
-        #photoTools:has(#privateSave:enabled)~#save:enabled:hover{
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 30%,var(--card-background-color,Canvas))}
-        a.button:focus-visible{outline:2px solid var(--primary-text-color,CanvasText);outline-offset:2px}
-        .pick{border:2px solid color-mix(in srgb,var(--primary-color,Highlight) 60%,var(--primary-text-color,CanvasText));
-          background:color-mix(in srgb,var(--primary-color,Highlight) 40%,var(--card-background-color,Canvas))}
-        /* Disclosures: filled header at rest, stronger on hover, content padded inside the same rounded box. */
-        .day details,#today details,#groups details,#ownRecipe,#edit{border:0;border-radius:10px;margin:8px 0;overflow:hidden;
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 7%,var(--card-background-color,Canvas))}
-        .day details>summary,#today details>summary,#groups details>summary,#ownRecipe>summary,#edit>summary{padding:10px 14px;
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 16%,var(--card-background-color,Canvas))}
-        .day details>summary:hover,#today details>summary:hover,#groups details>summary:hover,#ownRecipe>summary:hover,#edit>summary:hover{
-          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 26%,var(--card-background-color,Canvas))}
-        .day details>ul,#today details>ul,#groups details>ul{margin:0;padding:8px 14px 10px}
-        .day details>ul,#today details>ul{padding-inline-start:30px}
+
+        /* Disclosures inside planner and import section. */
+        .day details,#today details,#ownRecipe,#edit{border:1px solid var(--mc-border);border-radius:14px;margin:10px 0;overflow:hidden;
+          background:var(--mc-soft)}
+        .day details>summary,#today details>summary,#ownRecipe>summary,#edit>summary{
+          display:flex;align-items:center;gap:8px;padding:12px 14px;--mdc-icon-size:20px;
+          background:color-mix(in srgb,var(--mc-text) 7%,var(--mc-surface));transition:background .15s ease}
+        .day details>summary:hover,#today details>summary:hover,#ownRecipe>summary:hover,#edit>summary:hover{
+          background:color-mix(in srgb,var(--mc-text) 13%,var(--mc-surface))}
+        #ownRecipe>summary{font-size:1.1rem;font-weight:700}
+        #ownRecipe>summary ha-icon{color:var(--mc-accent)}
+        .day details>ul,#today details>ul{margin:0;padding:8px 14px 12px;padding-inline-start:30px}
         #ownRecipe>:not(summary),#edit>:not(summary){margin-inline:14px}
         #ownRecipe>:last-child,#edit>:last-child{margin-bottom:14px}
-        @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+        #coverPreview{border-radius:14px;box-shadow:0 4px 14px rgb(0 0 0/.12);margin:8px 0}
+
+        /* Floating snackbar message at bottom. */
+        #message:not(:empty){position:sticky;bottom:14px;z-index:4;margin:14px 0 0;padding:12px 16px;border-radius:14px;font-weight:500;
+          border:1px solid color-mix(in srgb,var(--mc-accent) 45%,transparent);
+          background:color-mix(in srgb,var(--mc-surface) 92%,var(--mc-accent));
+          box-shadow:0 8px 26px rgb(0 0 0/.18);backdrop-filter:blur(8px)}
+
+        @media(max-width:480px){
+          main{padding:12px}
+          section{padding:14px;border-radius:16px}
+          #today{padding:12px;border-radius:16px}
+        }
+        @media(prefers-reduced-motion:reduce){
+          *{scroll-behavior:auto!important;transition:none!important}
+          .tile:hover,.rcard:hover,.day:hover,#items>button:hover,#items>button:hover .media img,.rcard:hover .media img{transform:none!important}
+          .skeleton *{animation:none!important}
+        }
       </style>
-      <header><ha-menu-button id="menu"></ha-menu-button><h1>Monsieur Cuisine</h1></header>
+      <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
-      <nav id="views" hidden>${["title","lists","shopping","planner"].map(key => `<button type="button" data-page="${key}">${this.t({shopping:"tabShopping", planner:"tabPlanner"}[key] || key)}</button>`).join("")}</nav>
+      <nav id="views" hidden>${["title","lists","shopping","planner"].map(key => `<button type="button" data-page="${key}"><ha-icon icon="mdi:${tabIcons[key]}"></ha-icon><span>${this.t({shopping:"tabShopping", planner:"tabPlanner"}[key] || key)}</span></button>`).join("")}</nav>
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
-      <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button>${this.t("search")}</button></form>
-      <output id="count" aria-live="polite"></output><div id="items"></div><button id="back">${this.t("back")}</button><button id="more">${this.t("more")}</button>
-      <div id="actions" hidden><button id="open">${this.t("open")}</button><a id="web" class="button" target="_blank" rel="noopener noreferrer">${this.t("web")} ↗</a><output id="status" aria-live="polite"></output>
+      <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button><ha-icon icon="mdi:magnify"></ha-icon>${this.t("search")}</button></form>
+      <output id="count" aria-live="polite"></output><div id="items"></div><div class="pager"><button id="back" class="ghost">${this.t("back")}</button><button id="more" class="ghost">${this.t("more")}</button></div>
+      <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
-      <section id="ownSection"><details id="ownRecipe"><summary>${this.t("own")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
+      <section id="ownSection"><details id="ownRecipe"><summary><ha-icon icon="mdi:book-plus-outline"></ha-icon>${this.t("own")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
       <details id="edit"><summary>${this.t("editRecipe")}</summary><textarea id="json" aria-label="${this.t("editRecipe")}" rows="8" style="box-sizing:border-box;width:100%"></textarea><button id="recheck">${this.t("recheck")}</button></details>
-      <pre id="preview"></pre><div id="photoTools" hidden><label>${this.t("photo")}<input id="photo" type="file" accept="image/*"></label>
+      <pre id="preview"></pre><div id="photoTools" hidden><label class="button ghost icon-link file-btn"><ha-icon icon="mdi:image-plus-outline"></ha-icon>${this.t("photo")}<input id="photo" type="file" accept="image/*"></label>
       <label>${this.t("crop")}<input id="crop" type="range" min="0" max="100" value="50"></label>
       <img id="coverPreview" alt="" hidden style="width:min(100%,280px);height:auto">
       <label><input id="ai" type="checkbox"> ${this.t("ai")}</label>
       <button id="privateSave" disabled>${this.t("privateSave")}</button></div><button id="save" hidden>${this.t("save")}</button><p id="pending"></p>
       <button id="compare" hidden>${this.t("compare")}</button><button id="reviewed" hidden>${this.t("reviewed")}</button></details></section><section id="shoppingPane"><div id="shopping"><h2 class="sr">${this.t("shopping")}</h2>
-      <div id="copyBox" class="links"><label>${this.t("copyList")} <select id="copyTarget"></select></label>
-      <label><input id="copyStaples" type="checkbox"> ${this.t("copyStaples")}</label><button id="copy" type="button">${this.t("copyTo")}</button></div>
+      <div id="copyBox"><label>${this.t("copyList")} <select id="copyTarget"></select></label>
+      <label><input id="copyStaples" type="checkbox"> ${this.t("copyStaples")}</label><button id="copy" type="button" class="pick">${this.t("copyTo")}</button></div>
       <p id="copyNone" hidden>${this.t("copyNone")}</p>
-      <div class="links"><button id="clearList" type="button" hidden>${this.t("clearList")}</button></div>
-      <select id="group" aria-label="${this.t("shopping")}"><option value="categories">${this.t("categories")}</option><option value="recipes">${this.t("recipes")}</option></select>
+      <div class="shop-top"><select id="group" aria-label="${this.t("shopping")}"><option value="categories">${this.t("categories")}</option><option value="recipes">${this.t("recipes")}</option></select>
+      <button id="clearList" type="button" class="ghost danger" hidden>${this.t("clearList")}</button></div>
       <div id="groups"></div></div></section><section id="listsPane"><h2>${this.t("lists")}</h2>
       <div id="listTiles" class="tiles"></div>
       <form id="listForm" hidden><label>${this.t("listName")}<input id="listName" maxlength="100" required></label>
@@ -377,7 +508,7 @@ class McRecipePanel extends HTMLElement {
       <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
-      <div class="pager"><button id="listBack" type="button" hidden>${this.t("back")}</button><button id="listMore" type="button" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
+      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
     this.el("device").onchange = () => { this.attempt = null;
@@ -480,12 +611,14 @@ class McRecipePanel extends HTMLElement {
   async loadPlanner() {
     const account = this.account.id, request = this.planRequest = Symbol();
     const days = this.el("days"), hero = this.el("today"), head = this.el("planHead");
-    days.replaceChildren(); hero.replaceChildren(); head.textContent = "";
+    hero.replaceChildren(); head.textContent = "";
+    days.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
     try {
       const [rows, shopping] = await Promise.all([this.ws("planner", {account}),
         this.ws("shopping", {account}).catch(() => null)]);
       if (this.planRequest !== request || this.account?.id !== account) return;
-      if (!rows.length) { days.textContent = this.t("planEmpty"); return; }
+      days.replaceChildren();
+      if (!rows.length) { days.append(this.emptyBox("calendar-blank-outline", this.t("planEmpty"))); return; }
       const ingredients = new Map((shopping?.recipes || []).map(group => [simplify(group.name), group.items]));
       const minutes = rows.reduce((sum, row) => sum + (Number(row.duration) || 0), 0);
       const open = (shopping?.categories || []).reduce((sum, group) => sum + group.items.filter(item => !item.done).length, 0);
@@ -516,7 +649,9 @@ class McRecipePanel extends HTMLElement {
       const tonight = planned.get(today)?.[0];
       if (tonight) hero.append(...this.dish(tonight, ingredients, true));
     } catch {
-      if (this.planRequest === request && this.account?.id === account) days.textContent = this.t("planner_unavailable");
+      if (this.planRequest === request && this.account?.id === account) {
+        days.replaceChildren(this.emptyBox("calendar-alert", this.t("planner_unavailable")));
+      }
     }
   }
   // Ready time from the list's choice (15-minute steps), 19:00 by default.
@@ -596,8 +731,8 @@ class McRecipePanel extends HTMLElement {
     const url = this.recipeUrl(recipe);
     if (url) {
       const link = document.createElement("a");
-      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "button";
-      link.textContent = this.t("web") + " ↗";
+      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "button icon-link";
+      link.append(this.icon("open-in-new"), this.t("web"));
       links.append(link);
     }
     if (recipe.id && this.account.devices.length) {
@@ -696,15 +831,22 @@ class McRecipePanel extends HTMLElement {
   }
   async search(page, catalog = page === 1 || this.catalog) {
     this.catalog = catalog;
-    const result = await this.ws("search", {account:this.account.id, query:this.el("query").value.trim(), include_catalog:catalog, page});
-    this.page = page;
-    this.selected = null;
-    this.el("back").hidden = page === 1;
-    this.el("more").hidden = !(result.has_more ?? (page * 30 < result.total));
     const items = this.el("items");
     const actions = this.el("actions");
     items.after(actions);
     actions.hidden = true;
+    items.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
+    let result;
+    try {
+      result = await this.ws("search", {account:this.account.id, query:this.el("query").value.trim(), include_catalog:catalog, page});
+    } catch (err) {
+      items.replaceChildren();
+      throw err;
+    }
+    this.page = page;
+    this.selected = null;
+    this.el("back").hidden = page === 1;
+    this.el("more").hidden = !(result.has_more ?? (page * 30 < result.total));
     items.replaceChildren();
     // Catalogue copies with the same title and duration are one dish; prefer the one on the list or plan.
     const household = source => ["shopping","planner","favorite"].includes(source);
@@ -739,7 +881,7 @@ class McRecipePanel extends HTMLElement {
       ? this.t("favoritesFailed") : this.t("missing") + ": " + this.t(source));
     if (result.incomplete?.includes("favorite")) this.favoritesNoted.add(this.account.id);
     this.el("count").textContent = [...(terms.length ? [this.t("found") + ": " + ordered.length] : []), ...notes].join(" · ");
-    if (!ordered.length) items.textContent = this.t("empty");
+    if (!ordered.length) items.append(this.emptyBox("magnify-close", this.t("empty")));
     this.pending = result.pending;
     for (const recipe of ordered) {
       const heading = terms.length ? (matches.length && recipe === similar[0] ? "similar" : "")
@@ -751,13 +893,18 @@ class McRecipePanel extends HTMLElement {
         items.append(label);
       }
       const button = document.createElement("button");
+      button.type = "button";
       button.dataset.id = recipe.id;
+      const media = this.node("span", "media");
       if (recipe.image?.startsWith("https://")) {
         const img = document.createElement("img");
         img.loading = "lazy"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = recipe.image;
-        button.append(img);
+        media.append(img);
+      } else {
+        media.append(this.icon("chef-hat"));
       }
-      const details = document.createElement("span"), title = document.createElement("strong"), meta = document.createElement("small");
+      button.append(media);
+      const details = this.node("span", "card-body"), title = document.createElement("strong"), meta = document.createElement("small");
       title.textContent = recipe.title;
       // Under "This week" the weekday replaces the source label.
       const fields = recipe.day && !terms.length ? [] : [this.t(recipe.source || "own")];
@@ -816,6 +963,13 @@ class McRecipePanel extends HTMLElement {
     const request = this.shoppingRequest = Symbol();
     const account = this.account?.id;
     if (!account || this.el("content").dataset.view !== "shopping" || !this.isConnected) return;
+    const groups = this.el("groups");
+    if (!groups.childElementCount) {
+      const box = this.node("div", "rcard skeleton"), body = this.node("div", "body");
+      body.append(this.node("div", "line"), this.node("div", "line short"), this.node("div", "line"));
+      box.append(body);
+      groups.replaceChildren(box);
+    }
     try {
       const data = await this.ws("shopping", {account});
       if (request !== this.shoppingRequest || account !== this.account?.id) return;
@@ -824,18 +978,17 @@ class McRecipePanel extends HTMLElement {
       const snapshot = JSON.stringify([mode, data[mode]]);
       if (snapshot === this.shoppingSnapshot) return;
       this.shoppingSnapshot = snapshot;
-      const groups = this.el("groups");
       const previous = new Map(Array.from(groups.children, el => [el.dataset.key, el.open]));
       const focused = this.shadowRoot.activeElement?.closest("#groups details")?.dataset.key;
       // By category: supermarket aisles, staples and bought items folded away at the end.
-      let source = data[mode].map(group => ({name:group.name || this.t("other"), id:group.id, items:group.items, open:true}));
+      let source = data[mode].map(group => ({name:group.name || this.t("other"), id:group.id, items:group.items, open:true, icon:"silverware-variant"}));
       if (mode === "categories") {
         const aisles = new Map(aisleOrder.map(key => [key, []])), done = [];
         for (const group of data[mode]) for (const item of group.items)
           (item.done ? done : aisles.get(aisleOrder.includes(item.aisle) ? item.aisle : "other")).push(item);
         source = [...aisleOrder.filter(key => aisles.get(key).length).map(key => (
-          {name:this.t(key), items:aisles.get(key), open:key !== "staples"})),
-          ...(done.length ? [{name:this.t("done"), items:done, open:false}] : [])];
+          {name:this.t(key), items:aisles.get(key), open:key !== "staples", icon:aisleIcons[key]})),
+          ...(done.length ? [{name:this.t("done"), items:done, open:false, icon:aisleIcons.done}] : [])];
       } else {
         source = source.map(group => ({...group, items:[...group.items].sort((a, b) => a.done - b.done)}));
       }
@@ -848,7 +1001,7 @@ class McRecipePanel extends HTMLElement {
         section.dataset.key = key;
         section.open = previous.get(key) ?? group.open;
         const title = document.createElement("summary");
-        title.textContent = group.name + " (" + group.items.length + ")";
+        title.append(this.icon(group.icon), this.node("span", "", group.name), this.node("span", "sum-count", " (" + group.items.length + ")"));
         section.append(title);
         const list = document.createElement("ul");
         section.append(list);
@@ -876,20 +1029,20 @@ class McRecipePanel extends HTMLElement {
         }
         if (writable && mode === "recipes" && group.id) {
           const remove = document.createElement("button");
-          remove.type = "button"; remove.className = "remove"; remove.textContent = this.t("removeRecipe");
+          remove.type = "button"; remove.className = "ghost danger remove"; remove.textContent = this.t("removeRecipe");
           remove.onclick = () => this.confirmTwice(remove, "removeRecipe", () => this.listAction({action:"remove_recipe", recipe_item:group.id}));
           section.append(remove);
         }
         return section;
       });
       groups.replaceChildren(...sections);
-      if (!sections.length) groups.textContent = this.t("listEmpty");
+      if (!sections.length) groups.append(this.emptyBox("cart-check", this.t("listEmpty")));
       if (focused) sections.find(s => s.dataset.key === focused)?.firstElementChild.focus({preventScroll:true});
     } catch {
       if (request === this.shoppingRequest && account === this.account?.id) {
         this.shoppingSnapshot = null;
         this.listVersion = undefined;
-        this.el("groups").textContent = this.t("shopping_unavailable");
+        this.el("groups").replaceChildren(this.emptyBox("cart-off", this.t("shopping_unavailable")));
       }
     } finally {
       if (request === this.shoppingRequest && this.isConnected && this.el("content").dataset.view === "shopping")
@@ -991,10 +1144,8 @@ class McRecipePanel extends HTMLElement {
     }
     box.replaceChildren(...result.items.map(recipe => this.listEntry(recipe, list_id)));
     if (!result.items.length) {
-      const empty = this.node("div", "empty");
-      empty.append(this.icon(list_id === 0 ? "heart-outline" : "bookmark-outline"),
-        this.node("p", "", this.t(list_id === 0 ? "favEmpty" : "listNoRecipes")));
-      box.append(empty);
+      box.append(this.emptyBox(list_id === 0 ? "heart-outline" : "bookmark-outline",
+        this.t(list_id === 0 ? "favEmpty" : "listNoRecipes")));
     }
     this.el("listBack").hidden = page === 1;
     this.el("listMore").hidden = !result.has_more;
@@ -1004,6 +1155,11 @@ class McRecipePanel extends HTMLElement {
     body.append(this.node("div", "line"), this.node("div", "line short"));
     card.append(this.node("div", "media"), body);
     return card;
+  }
+  emptyBox(iconName, text) {
+    const box = this.node("div", "empty");
+    box.append(this.icon(iconName), this.node("p", "", text));
+    return box;
   }
   listEntry(recipe, listId) {
     const card = this.node("article", "rcard"), media = this.node("div", "media"), body = this.node("div", "body");
