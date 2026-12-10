@@ -8,6 +8,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
 from unittest import IsolatedAsyncioTestCase, main
+import base64
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -27,6 +30,11 @@ from custom_components.monsieur_cuisine_cloud.const import (
 from custom_components.monsieur_cuisine_cloud.mcbridge.grpcstatus import DeviceStatus
 from custom_components.monsieur_cuisine_cloud.smart_setup import SmartOptionsFlow
 from custom_components.monsieur_cuisine_cloud.mcbridge import client as client_module
+from custom_components.monsieur_cuisine_cloud.mcbridge import auth as auth_module
+
+FIXTURE_PUBLIC_KEY = base64.b64encode(rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+                                      .public_bytes(serialization.Encoding.DER,
+                                                    serialization.PublicFormat.SubjectPublicKeyInfo)).decode()
 from custom_components.monsieur_cuisine_cloud.mcbridge.status import DeviceLiveStatus
 from custom_components.monsieur_cuisine_cloud.sensor import McLiveMode
 from custom_components.monsieur_cuisine_cloud.todo import McShoppingList
@@ -104,11 +112,11 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                     if execution.get("command") != 2 or not isinstance(execution.get("data"), str):
                         return web.json_response({"code": 422}, status=400)
                     data = "OK"
-            elif request.path == "/api/v2/bookmarks/recipe/details/page/1/size/12":
-                # As observed on 30 November 2026: the website route fails for this client.
-                return web.json_response({"message": "An unexpected error occurred"}, status=500)
-            elif request.path == "/api/v2/bookmarks/details/page/1/size/12":
-                data = {"recipes":[{"id":17,"name":"Green soup"}], "totalPage":1}
+            elif request.path == "/api/v1/authkey/server/request-public-key":
+                data = {"serverPublicKey": FIXTURE_PUBLIC_KEY}
+            elif request.path == "/api/encrypt/v3/bookmarks/recipe/details/page/1/size/30":
+                # The favourites list (list 0). The fixture answers in plain JSON.
+                data = {"bookmarks":[{"translationId":1017,"recipe":{"id":17,"name":"Green soup"}}], "totalPage":1}
             elif request.path == "/api/v1/recipes/search/page/1/size/30":
                 data = {"recipes":[{"id":17,"source":"member","name":"Green soup"},
                                    {"id":88,"source":"official","name":"Pea soup"}], "totalPage":1}
@@ -171,6 +179,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.server = await self.enterAsyncContext(TestServer(app))
         self.session = await self.enterAsyncContext(ClientSession())
         self.enterContext(patch.object(client_module, "API_BASE", str(self.server.make_url("")).rstrip("/")))
+        self.enterContext(patch.object(auth_module, "API_BASE", str(self.server.make_url("")).rstrip("/")))
         # The fixture web server runs on loopback: allow exactly that address, judge all others for real.
         from custom_components.monsieur_cuisine_cloud import recipe_fetch
         self.address_allowed = recipe_fetch.address_allowed
@@ -603,6 +612,18 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         green, pea = full["items"]
         self.assertEqual((green["favorite"], green["catalog_source"]), (True, "community"))
         self.assertEqual((pea["favorite"], pea["source"]), (False, "official"))
+        favourites = await command("list_recipes", list_id=0)
+        self.assertEqual([(r["id"], r["title"], r["translation_id"]) for r in favourites["items"]],
+                         [(17, "Green soup", 1017)])
+        self.assertFalse(favourites["has_more"])
+        client = self.runtime["client"]
+        with patch.object(client, "add_recipes_to_list", AsyncMock()) as add, \
+                patch.object(client, "remove_recipes_from_list", AsyncMock()) as remove, \
+                patch.object(client, "get_own_recipe", AsyncMock(return_value={"id": 3, "translationId": 1003})):
+            await command("list_add", list_id=0, recipe_id=3)
+            add.assert_awaited_once_with([1003], list_id=0)
+            await command("list_remove", list_id=0, translation_id=1017)
+            remove.assert_awaited_once_with([1017], list_id=0)
         groups = await command("shopping")
         self.assertEqual(groups["recipes"][0]["name"], "Classic lángos")
         url = str(self.server.make_url("/soup"))

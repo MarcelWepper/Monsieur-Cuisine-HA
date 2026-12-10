@@ -34,6 +34,8 @@
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
+The **Favourites** tab shows your favourites and your own recipe lists, as in the manufacturer's app. You can create, rename and delete lists, remove recipes, and pick a recipe for the Smart. To add a recipe, select it in the search under **Recipes** and choose **Add to list**.
+
 To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 
 ## Screenshots

@@ -86,7 +86,7 @@ def _summary(recipe, source='own'):
             "serving": size.get("amount") if isinstance(size, dict) else None,
             "unit": size.get("servingUnit") if isinstance(size, dict) else None,
             "id": recipe.get("id"), "title": recipe.get("title") or recipe.get("name"),
-            "image": image, "web_url": recipe.get("url"),
+            "image": image, "web_url": recipe.get("url"), "translation_id": recipe.get("translationId"),
             "status": recipe.get("status")}
 
 
@@ -121,7 +121,11 @@ def _journal(hass, entry_id):
 @websocket_api.websocket_command({
     vol.Required("type"): COMMAND,
     vol.Required("action"): vol.In(("accounts", "language_check", "shopping", "planner", "search", "preview", "save", "recover",
-                                     "remove_recipe", "clear")),
+                                     "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
+                                     "list_create", "list_rename", "list_delete")),
+    vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
+    vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
+    vol.Optional("name"): vol.All(str, vol.Length(min=1, max=100)),
     vol.Optional("recipe_item"): int, vol.Optional("version"): str,
     vol.Optional("account"): str, vol.Optional("query", default=""): vol.All(str, vol.Length(max=200)),
     vol.Optional("include_catalog", default=False): bool,
@@ -178,6 +182,9 @@ async def panel_command(hass, connection, msg):
         finally:
             await runtime["account"].async_refresh()
         connection.send_result(msg["id"], {"done": True})
+        return
+    if action.startswith("list"):
+        connection.send_result(msg["id"], await _list_command(hass, user, account, runtime["client"], msg))
         return
     lock, journal = _journal(hass, account)
 
@@ -350,6 +357,57 @@ async def panel_command(hass, connection, msg):
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="draft_unknown")
                 await journal.async_remove()
     connection.send_result(msg["id"], result)
+
+
+async def _list_command(hass, user, account, client, msg):
+    """Favourites and own recipe lists (the app's bookmarks)."""
+    action = msg["action"]
+    if action != "lists" and action != "list_recipes" and not account_allowed(hass, user, account, POLICY_CONTROL):
+        raise Unauthorized
+    try:
+        if action == "lists":
+            return [{"id": row.get("id"), "name": row.get("name"), "count": row.get("recipeCount") or 0}
+                    for row in await client.list_custom_lists() if row.get("id") is not None]
+        if action == "list_recipes":
+            page = msg["page"]
+            data = await client.list_recipes_in_list(list_id=msg.get("list_id", 0), page=page, page_size=30)
+            items = []
+            for row in data.get("bookmarks", data.get("recipes", [])):
+                if not isinstance(row, dict):
+                    continue
+                recipe = row.get("recipe") if isinstance(row.get("recipe"), dict) else row
+                item = _summary(recipe, "favorite")
+                item["translation_id"] = row.get("translationId", recipe.get("translationId"))
+                item["lists"] = [info.get("listId") for info in row.get("listInfo") or [] if isinstance(info, dict)]
+                items.append(item)
+            return {"items": items, "total": data.get("total", len(items)),
+                    "has_more": page < (data.get("totalPage") or 1)}
+        if action == "list_create":
+            return (await client.create_custom_list(msg.get("name", ""))).get("created_list") or {}
+        if action == "list_rename":
+            await client.rename_custom_list(msg["list_id"], msg.get("name", ""))
+            return {"done": True}
+        if action == "list_delete":
+            await client.delete_custom_list(msg["list_id"])
+            return {"done": True}
+        tid = msg.get("translation_id")
+        if tid is None and msg.get("recipe_id") is not None:
+            # Search results carry the recipe ID; lists need the recipe's translation ID.
+            try:
+                recipe = await client.get_own_recipe(msg["recipe_id"])
+            except McApiError:
+                recipe = await client.get_recipe(msg["recipe_id"])
+            tid = (recipe or {}).get("translationId")
+        if tid is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="list_write_failed")
+        if action == "list_add":
+            await client.add_recipes_to_list([int(tid)], list_id=msg.get("list_id", 0))
+        else:
+            await client.remove_recipes_from_list([int(tid)], list_id=msg.get("list_id", 0))
+        return {"done": True, "translation_id": tid}
+    except (ValueError, McApiError, aiohttp.ClientError, TimeoutError) as err:
+        key = "recipe_list_unavailable" if action in ("lists", "list_recipes") else "list_write_failed"
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
 
 
 def register_commands(hass):

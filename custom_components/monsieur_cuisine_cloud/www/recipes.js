@@ -17,7 +17,14 @@ const words = {
   web: ["View recipe online", "Rezept im Web ansehen"],
   favoritesFailed: ["Your favourites could not be loaded.", "Deine Favoriten konnten nicht geladen werden."],
   official: ["MC Official", "MC Original"], community: ["Community", "Community"], catalog: ["Catalogue", "Katalog"],
-  favorite: ["Favourite", "Favorit"], missing: ["Unavailable", "Nicht verfügbar"],
+  favorite: ["Favourite", "Favorit"], lists: ["Favourites", "Favoriten"], favorites: ["Favourites", "Favoriten"],
+  tabShopping: ["Shopping", "Einkauf"], tabPlanner: ["Planner", "Wochenplan"], list: ["List", "Liste"], newList: ["New list", "Neue Liste"], renameList: ["Rename", "Umbenennen"],
+  deleteList: ["Delete list", "Liste löschen"], listName: ["List name", "Listenname"], saveList: ["Save", "Speichern"],
+  cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
+  addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Added to", "Hinzugefügt zu"],
+  listNoRecipes: ["No recipes in this list yet. Add them from the search under Recipes.", "Noch keine Rezepte in dieser Liste. Füge sie über die Suche unter Rezepte hinzu."],
+  list_write_failed: ["Monsieur Cuisine did not accept the list change. The lists were reloaded.", "Monsieur Cuisine hat die Listenänderung nicht angenommen. Die Listen wurden neu geladen."],
+  missing: ["Unavailable", "Nicht verfügbar"],
   shopping: ["Shopping list", "Einkaufsliste"], categories: ["By category", "Nach Kategorie"],
   recipes: ["By recipe", "Nach Rezept"], other: ["Other", "Sonstiges"],
   bought: ["Bought", "Gekauft"], needed: ["Still needed", "Noch offen"],
@@ -196,16 +203,20 @@ class McRecipePanel extends HTMLElement {
         #groups li.done::before{background:currentColor}
         #groups li.done span{text-decoration:line-through}
         .sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
-        #views{display:flex;flex-wrap:wrap;gap:4px}
+        #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
         #views [aria-current=page]{font-weight:600}
-        #views button{margin:0;flex:1 1 auto;padding-inline:6px;white-space:nowrap}
+        #views button{margin:0;padding-inline:4px;overflow-wrap:anywhere;hyphens:auto}
         #items small{display:block;color:color-mix(in srgb,var(--primary-text-color,CanvasText) 80%,transparent);margin-top:4px;font-size:15px}
         #message:not(:empty){position:sticky;bottom:12px;z-index:1;margin:12px 0 0;padding:12px 14px;border-radius:8px;
           border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 55%,transparent);
           background:color-mix(in srgb,var(--primary-text-color,CanvasText) 20%,var(--card-background-color,Canvas))}
         #content[data-view]:not([data-view="title"]){display:block}
-        #content[data-view="title"]>#shoppingPane,#content[data-view="title"]>#planPane,
-        #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane){display:none}
+        #content[data-view="title"]>#shoppingPane,#content[data-view="title"]>#planPane,#content[data-view="title"]>#listsPane,
+        #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane),
+        #content[data-view="lists"]>:not(#listsPane){display:none}
+        #listItems{display:grid;gap:8px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
+        #listForm{display:flex;align-items:end;gap:8px;flex-wrap:wrap} #listForm label{flex:1 1 14rem;margin:0}
+        #addBox{align-items:center} #addBox select{width:auto}
         /* Manufacturer pictures are 1560 x 945; every picture keeps that ratio instead of a fixed height. */
         img{width:88px;height:auto;aspect-ratio:1560/945}
         #items .similar{margin:10px 0 2px;font-weight:600}
@@ -273,12 +284,13 @@ class McRecipePanel extends HTMLElement {
       </style>
       <header><ha-menu-button id="menu"></ha-menu-button><h1>Monsieur Cuisine</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
-      <nav id="views" hidden>${["title","shopping","planner"].map(key => `<button type="button" data-page="${key}">${this.t(key)}</button>`).join("")}</nav>
+      <nav id="views" hidden>${["title","lists","shopping","planner"].map(key => `<button type="button" data-page="${key}">${this.t({shopping:"tabShopping", planner:"tabPlanner"}[key] || key)}</button>`).join("")}</nav>
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
       <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button>${this.t("search")}</button></form>
       <output id="count" aria-live="polite"></output><div id="items"></div><button id="back">${this.t("back")}</button><button id="more">${this.t("more")}</button>
       <div id="actions" hidden><button id="open">${this.t("open")}</button><a id="web" class="button" target="_blank" rel="noopener noreferrer">${this.t("web")} ↗</a><output id="status" aria-live="polite"></output>
-      <label><input id="switch" type="checkbox"> ${this.t("switch")}</label></div></section>
+      <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
+      <span id="addBox" class="links" hidden><select id="addList" aria-label="${this.t("list")}"></select><button id="addToList" type="button">${this.t("addToList")}</button></span></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary>${this.t("own")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
       <details id="edit"><summary>${this.t("editRecipe")}</summary><textarea id="json" aria-label="${this.t("editRecipe")}" rows="8" style="box-sizing:border-box;width:100%"></textarea><button id="recheck">${this.t("recheck")}</button></details>
       <pre id="preview"></pre><div id="photoTools" hidden><label>${this.t("photo")}<input id="photo" type="file" accept="image/*"></label>
@@ -292,7 +304,14 @@ class McRecipePanel extends HTMLElement {
       <p id="copyNone" hidden>${this.t("copyNone")}</p>
       <div class="links"><button id="clearList" type="button" hidden>${this.t("clearList")}</button></div>
       <select id="group" aria-label="${this.t("shopping")}"><option value="categories">${this.t("categories")}</option><option value="recipes">${this.t("recipes")}</option></select>
-      <div id="groups"></div></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
+      <div id="groups"></div></div></section><section id="listsPane"><h2 class="sr">${this.t("lists")}</h2>
+      <div class="links"><label>${this.t("list")} <select id="listPick"></select></label></div>
+      <div class="links"><button id="newList" type="button">${this.t("newList")}</button><button id="renameList" type="button">${this.t("renameList")}</button>
+      <button id="deleteList" type="button">${this.t("deleteList")}</button></div>
+      <form id="listForm" hidden><label>${this.t("listName")}<input id="listName" maxlength="100" required></label>
+      <button>${this.t("saveList")}</button><button id="listCancel" type="button">${this.t("cancel")}</button></form>
+      <output id="listCount" aria-live="polite"></output><div id="listItems"></div>
+      <button id="listBack" type="button" hidden>${this.t("back")}</button><button id="listMore" type="button" hidden>${this.t("more")}</button></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
     this.el("device").onchange = () => { this.attempt = null;
@@ -303,6 +322,16 @@ class McRecipePanel extends HTMLElement {
       button.onclick = () => this.go(button.dataset.page);
     });
     this.el("group").onchange = () => this.updateShopping();
+    this.el("listPick").onchange = () => { this.listTools(); this.run(() => this.loadListRecipes(1)); };
+    this.el("listBack").onclick = () => this.run(() => this.loadListRecipes(this.listPage - 1));
+    this.el("listMore").onclick = () => this.run(() => this.loadListRecipes(this.listPage + 1));
+    this.el("newList").onclick = () => this.listForm("create");
+    this.el("renameList").onclick = () => this.listForm("rename");
+    this.el("listCancel").onclick = () => { this.el("listForm").hidden = true; };
+    this.el("listForm").onsubmit = e => { e.preventDefault(); this.run(() => this.saveList()); };
+    this.el("deleteList").onclick = () => this.confirmTwice(this.el("deleteList"), "deleteList",
+      () => this.listWrite({action:"list_delete", list_id:this.currentList()}, 0));
+    this.el("addToList").onclick = () => this.run(() => this.addSelected());
     this.el("copy").onclick = () => this.run(() => this.copyList());
     this.el("clearList").onclick = () => this.confirmTwice(this.el("clearList"), "clearList", () => this.listAction({action:"clear", version:this.listVersion}));
     this.el("copyTarget").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("copyTarget").value); } catch {} };
@@ -353,7 +382,7 @@ class McRecipePanel extends HTMLElement {
     const path = location.pathname;
     if (path !== base && !path.startsWith(base + "/")) return null;
     const page = path.slice(base.length + 1).replace(/\/+$/, "");
-    return ["shopping","planner"].includes(page) ? page : "title";
+    return ["shopping","planner","lists"].includes(page) ? page : "title";
   }
   go(page) {
     const path = page === "title" ? base : base + "/" + page;
@@ -376,6 +405,7 @@ class McRecipePanel extends HTMLElement {
     if (page === "shopping") { this.shoppingSnapshot = null; this.copyTargets(); this.updateShopping(); }
     else clearTimeout(this.shoppingTimer);
     if (page === "planner") this.loadPlanner();
+    if (page === "lists") this.loadLists().catch(err => this.message(this.t(err.translation_key === "list_write_failed" ? "list_write_failed" : "recipe_list_unavailable")));
     scroll.scrollTop = this.positions[page] || 0;
   }
   scrollContainer() {
@@ -575,6 +605,10 @@ class McRecipePanel extends HTMLElement {
     this.el("days").replaceChildren();
     this.shoppingSnapshot = null;
     this.el("groups").replaceChildren();
+    this.lists = [];
+    this.el("listForm").hidden = true;
+    this.el("addBox").hidden = true;
+    if (this.account) this.refreshLists().catch(() => {});
     if (this.account) this.show(this.view() || "title", true);
     this.clearPreview();
     this.el("items").after(this.el("actions"));
@@ -803,6 +837,114 @@ class McRecipePanel extends HTMLElement {
   async listAction(data) {
     try { await this.ws(data.action, {account:this.account.id, ...data}); }
     finally { this.shoppingSnapshot = null; await this.updateShopping(); }
+  }
+  // Favourites (list 0) and the account's own recipe lists, as in the manufacturer's app.
+  currentList() { return Number(this.el("listPick").value || 0); }
+  listTitle(list) { return list.id === 0 ? this.t("favorites") : list.name; }
+  async refreshLists(keep) {
+    const account = this.account.id, lists = await this.ws("lists", {account});
+    if (this.account?.id !== account) return false;
+    const pick = this.el("listPick"), add = this.el("addList"), current = String(keep ?? pick.value);
+    const addCurrent = add.value;
+    this.lists = lists;
+    pick.replaceChildren(...lists.map(list => new Option(this.listTitle(list) + " (" + list.count + ")", list.id)));
+    add.replaceChildren(...lists.map(list => new Option(this.listTitle(list), list.id)));
+    if (lists.some(list => String(list.id) === current)) pick.value = current;
+    if (lists.some(list => String(list.id) === addCurrent)) add.value = addCurrent;
+    this.listTools();
+    return true;
+  }
+  listTools() {
+    const write = !!this.account?.write, custom = this.currentList() !== 0;
+    this.el("newList").hidden = !write;
+    this.el("renameList").hidden = this.el("deleteList").hidden = !write || !custom;
+    this.el("addBox").hidden = !write || !this.lists?.length;
+  }
+  async loadLists(keep) {
+    if (await this.refreshLists(keep)) await this.loadListRecipes(1);
+  }
+  async loadListRecipes(page) {
+    const account = this.account.id, list_id = this.currentList(), request = this.listRequest = Symbol();
+    const result = await this.ws("list_recipes", {account, list_id, page});
+    if (this.listRequest !== request || this.account?.id !== account) return;
+    this.listPage = page;
+    const box = this.el("listItems");
+    box.replaceChildren(...result.items.map(recipe => this.listEntry(recipe, list_id)));
+    if (!result.items.length) box.textContent = this.t("listNoRecipes");
+    this.el("listCount").textContent = result.total ? result.total + " " + this.t(result.total === 1 ? "dish" : "dishes") : "";
+    this.el("listBack").hidden = page === 1;
+    this.el("listMore").hidden = !result.has_more;
+  }
+  listEntry(recipe, listId) {
+    const card = document.createElement("div"), body = document.createElement("div");
+    card.className = "day";
+    if (recipe.image?.startsWith("https://")) {
+      const img = document.createElement("img");
+      img.loading = "lazy"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = recipe.image;
+      card.append(img);
+    }
+    const title = document.createElement("strong"), meta = document.createElement("small");
+    title.textContent = recipe.title || "";
+    meta.textContent = [recipe.duration ? recipe.duration + " min" : "",
+      recipe.serving ? [recipe.serving, typeof recipe.unit === "string" ? recipe.unit : ""].join(" ").trim() : ""].filter(Boolean).join(" · ");
+    body.append(title, meta);
+    const links = document.createElement("div");
+    links.className = "links";
+    const url = this.recipeUrl(recipe);
+    if (url) {
+      const link = document.createElement("a");
+      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "button";
+      link.textContent = this.t("web") + " ↗";
+      links.append(link);
+    }
+    if (recipe.id && this.account.devices.length) {
+      const pick = document.createElement("button");
+      pick.type = "button"; pick.className = "pick"; pick.textContent = this.t("select");
+      pick.onclick = async () => { await this.run(() => this.pick(recipe)); this.choose(recipe); };
+      links.append(pick);
+    }
+    if (this.account.write && recipe.translation_id) {
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.textContent = this.t("removeFromList");
+      remove.onclick = () => this.confirmTwice(remove, "removeFromList",
+        () => this.listWrite({action:"list_remove", list_id:listId, translation_id:recipe.translation_id}));
+      links.append(remove);
+    }
+    body.append(links);
+    card.append(body);
+    return card;
+  }
+  async listWrite(data, keep) {
+    try { return await this.ws(data.action, {account:this.account.id, ...data}); }
+    finally { await this.loadLists(keep); }
+  }
+  listForm(mode) {
+    const form = this.el("listForm"), name = this.el("listName");
+    form.dataset.mode = mode;
+    name.value = mode === "rename" ? (this.lists.find(list => list.id === this.currentList())?.name || "") : "";
+    form.hidden = false;
+    name.focus();
+  }
+  async saveList() {
+    const name = this.el("listName").value.trim();
+    if (!name) return;
+    if (this.el("listForm").dataset.mode === "rename") {
+      await this.listWrite({action:"list_rename", list_id:this.currentList(), name});
+    } else {
+      const created = await this.ws("list_create", {account:this.account.id, name});
+      await this.loadLists(created?.id ?? undefined);
+    }
+    this.el("listForm").hidden = true;
+  }
+  async addSelected() {
+    const recipe = this.selected;
+    if (!recipe) return;
+    const list_id = Number(this.el("addList").value || 0);
+    await this.ws("list_add", {account:this.account.id, list_id, recipe_id:Number(recipe.id),
+      ...(recipe.translation_id ? {translation_id:recipe.translation_id} : {})});
+    await this.refreshLists();
+    const list = this.lists.find(item => item.id === list_id);
+    this.message(this.t("addedToList") + " " + (list ? this.listTitle(list) : "") + ": " + recipe.title);
   }
   // Destructive list actions need a second tap within five seconds; no browser dialog.
   confirmTwice(button, label, action) {

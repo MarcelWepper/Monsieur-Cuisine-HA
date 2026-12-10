@@ -53,6 +53,11 @@ for (const language of ["en", "de"]) {
             status:"private-publish",image:"https://fixture.invalid/photo"}],total:req.account === "A" ? 2 : 1};
           if (req.action === "preview") return {preview:"Soup: mix", token:"frozen"};
           if (req.action === "remove_recipe" || req.action === "clear") return {done:true};
+          if (req.action === "lists") return [{id:0,name:"Favoriten",count:1},{id:7,name:"Soups",count:0}];
+          if (req.action === "list_recipes") return req.list_id === 0
+            ? {items:[{id:5,title:"Weekly soup",duration:30,translation_id:50,source:"favorite"}],total:1,has_more:false}
+            : {items:[],total:0,has_more:false};
+          if (req.action?.startsWith("list_")) return {done:true};
           if (req.type === "call_service" && req.domain === "todo") return {};
           if (req.type === "call_service" && req.service === "copy_shopping_list")
             return {response:{added:3, updated:1, unchanged:2, skipped_staples:2, problems:[{kind:"collision", text:"1 onions"}], dry_run:false}};
@@ -311,6 +316,21 @@ for (const language of ["en", "de"]) {
     await el("clearList").click();
     assert.equal(await page.evaluate(() => calls.filter(req => req.action === "clear").length), 1);
     assert.match(await el("clearList").textContent(), /confirm|Bestätigen/);
+    // Favourites: the tab shows the list; removing a recipe needs a second tap.
+    await page.locator("[data-page=lists]").click();
+    assert.equal(at(), "/mc-recipes/lists");
+    await el("listItems").locator("strong", {hasText:"Weekly soup"}).waitFor();
+    assert.equal(await el("renameList").isHidden(), true);
+    const removeFromList = el("listItems").locator(".links button:not(.pick)").first();
+    await removeFromList.click();
+    assert.equal(await page.evaluate(() => calls.some(req => req.action === "list_remove")), false);
+    await removeFromList.click();
+    await page.waitForFunction(() => calls.some(req => req.action === "list_remove"));
+    assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "list_remove"); return [r.account, r.list_id, r.translation_id]; }), ["A", 0, 50]);
+    await page.waitForFunction(() => !panel.busy);
+    await el("listPick").selectOption("7");
+    assert.equal(await el("renameList").isHidden(), false);
+    await page.locator("[data-page=title]").click();
     const sends = await page.evaluate(() => calls.filter(req => req.type === "call_service" && req.service === "open_recipe_on_smart"));
     assert.deepEqual(sends.map(s => s.service_data), [
       {config_entry_id:"A",device_id:"one",recipe_id:3,connect_if_needed:false}]);

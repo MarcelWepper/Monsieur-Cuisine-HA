@@ -188,30 +188,27 @@ def test_refused_favourites_are_not_requested_again_for_ten_minutes(monkeypatch)
         calls.append(path)
         raise module.McApiError(400, 90002, "Invalid request header")
 
-    monkeypatch.setattr(reader, "_request", refuse)
+    monkeypatch.setattr(reader, "_request_encrypted", refuse)
     for _ in range(2):
         with pytest.raises(module.McApiError):
             asyncio.run(reader.favorite_recipes())
-    assert calls == ["api/v2/bookmarks/recipe/details/page/1/size/12", "api/v2/bookmarks/details/page/1/size/12"]
+    assert calls == ["api/encrypt/v3/bookmarks/recipe/details/page/1/size/30"]
     monkeypatch.setattr(module.time, "monotonic", lambda: reader._favorites_failed[0] + 601)
     with pytest.raises(module.McApiError):
         asyncio.run(reader.favorite_recipes())
-    assert len(calls) == 4
+    assert len(calls) == 2
 
 
-def test_companion_route_sends_the_app_headers(monkeypatch):
+def test_favourites_use_the_encrypted_list_route(monkeypatch):
     from mcbridge import client as module
     reader = module.McClient(None, None, language="en-US")
     seen = []
 
     async def answer(method, path, **options):
-        seen.append((path, options.get("extra_headers")))
-        if "recipe/details" in path:
-            raise module.McApiError(500, None, "")
-        return {"bookmarks": [{"recipe": {"id": 7}}], "totalPage": 1}
+        seen.append((path, options.get("params")))
+        return {"bookmarks": [{"translationId": 70, "recipe": {"id": 7}}], "totalPage": 1}
 
-    monkeypatch.setattr(reader, "_request", answer)
+    monkeypatch.setattr(reader, "_request_encrypted", answer)
     assert asyncio.run(reader.favorite_recipes()) == [{"id": 7}]
-    assert seen == [("api/v2/bookmarks/recipe/details/page/1/size/12", None),
-                    ("api/v2/bookmarks/details/page/1/size/12",
-                     {"Device-Type": "android", "AppMinorVersion": "10040315"})]
+    assert seen[0][0] == "api/encrypt/v3/bookmarks/recipe/details/page/1/size/30"
+    assert "filters[listId]" not in (seen[0][1] or {})

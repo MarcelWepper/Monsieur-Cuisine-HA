@@ -4,6 +4,17 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.1.0] – 2026-12-10
+
+### Added
+- **Favourites** tab in the sidebar panel: favourites and own recipe lists with their recipes;
+  create, rename and delete lists, remove recipes, pick a recipe for the Smart.
+- **Add to list** for a selected search result.
+
+### Fixed
+- Favourites in the search ("Favourite" label) load again, through the app's encrypted list route.
+  The old routes were refused, so the panel said "Your favourites could not be loaded."
+
 ## [1.0.0] – 2026-12-10
 First stable release.
 

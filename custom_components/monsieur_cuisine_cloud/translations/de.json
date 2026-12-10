@@ -518,6 +518,9 @@
     },
     "cloud_refused": {
       "message": "Die Monsieur-Cuisine-Cloud hat die Anfrage abgelehnt ({reason})."
+    },
+    "list_write_failed": {
+      "message": "Monsieur Cuisine hat die Listenänderung nicht angenommen. Die Listen wurden neu geladen."
     }
   },
   "issues": {

@@ -250,41 +250,35 @@ class McClient:
         return await self._request("GET", f"api/v1/recipes/search/page/{page}/size/30", params={"q": query})
 
     async def favorite_recipes(self):
+        """Recipes in the favourites list (list 0), cached for two minutes.
+
+        The website's and the old app's plain routes refused this client (HTTP 422/500/400,
+        30 November 2026). The companion app's encrypted list route works (10 December 2026).
+        After a failure the next attempt waits ten minutes, so a search is not slowed by it.
+        """
         cached = getattr(self, "_favorites", None)
         if cached and time.monotonic() - cached[0] < 120:
             return cached[1]
-        # The route of the manufacturer's favourites page answered this client with HTTP 422 for
-        # its sortBy parameters and HTTP 500 without them, the companion app's route with
-        # HTTP 400, code 90002 "Invalid request header" (30 November 2026). The first route
-        # that answers is used. After a failure the next attempt waits ten minutes, so a
-        # search is not slowed by two refused requests each time.
         failed = getattr(self, "_favorites_failed", None)
         if failed and time.monotonic() - failed[0] < 600:
             raise failed[1]
-        failure: Exception = ValueError("Unknown bookmarks format")
-        for route, extra in (("api/v2/bookmarks/recipe/details", None),
-                             ("api/v2/bookmarks/details", COMPANION_APP_HEADERS)):
-            rows = []
-            page = 1
-            try:
-                while True:
-                    data = await self._request("GET", f"{route}/page/{page}/size/12", extra_headers=extra)
-                    batch = data.get("bookmarks", data.get("recipes")) if isinstance(data, dict) else None
-                    if not isinstance(batch, list):
-                        raise ValueError("Unknown bookmarks format")
-                    rows.extend(r.get("recipe", r) for r in batch)
-                    if not batch or page >= data.get("totalPage", (data.get("total", len(rows)) + 11) // 12):
-                        break
-                    page += 1
-            except (McApiError, ValueError) as err:
-                reason = f"HTTP {err.status}, code {err.code}, {err.message}" if isinstance(err, McApiError) else str(err)
-                _LOGGER.warning("Favourites route %s is unavailable: %s", route, reason)
-                failure = err
-                continue
-            self._favorites = (time.monotonic(), rows)
-            return rows
-        self._favorites_failed = (time.monotonic(), failure)
-        raise failure
+        rows = []
+        try:
+            for page in range(1, 21):
+                data = await self.list_recipes_in_list(DEFAULT_LIST_ID, page=page, page_size=30)
+                batch = data.get("bookmarks", data.get("recipes")) if isinstance(data, dict) else None
+                if not isinstance(batch, list):
+                    raise ValueError("Unknown bookmarks format")
+                rows.extend(r.get("recipe", r) for r in batch if isinstance(r, dict))
+                if not batch or page >= (data.get("totalPage") or 1):
+                    break
+        except (McApiError, ValueError) as err:
+            reason = f"HTTP {err.status}, code {err.code}, {err.message}" if isinstance(err, McApiError) else str(err)
+            _LOGGER.warning("Favourites are unavailable: %s", reason)
+            self._favorites_failed = (time.monotonic(), err)
+            raise
+        self._favorites = (time.monotonic(), rows)
+        return rows
 
     async def get_recipe(self, recipe_id: int) -> dict[str, Any]:
         """Ein Rezept aus dem Katalog samt Schritten.
@@ -487,6 +481,7 @@ class McClient:
         ids = [int(item) for item in translation_ids]
         if not ids:
             raise ValueError("At least one translationId is required")
+        self._favorites = None
         if list_id != DEFAULT_LIST_ID:
             await self._require_custom_list(list_id)
             # App: updateCustomBookmark, PUT api/encrypt/v3/bookmarks/recipe,
@@ -508,6 +503,7 @@ class McClient:
         ids = [int(item) for item in translation_ids]
         if not ids:
             raise ValueError("At least one translationId is required")
+        self._favorites = None
         if list_id == DEFAULT_LIST_ID:
             # App: deleteCustomBookmark, PUT api/encrypt/v3/bookmarks/recipe with
             # CustomBookmarkDeleteItem {translationId, listId, isActive, forceDelete}: out of all lists.
