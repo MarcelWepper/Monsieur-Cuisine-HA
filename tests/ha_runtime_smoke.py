@@ -680,6 +680,36 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual((sent["title"], sent["status"], sent["thumbnail"]["landscapeMediaId"]), ("Käse", "private-publish", 7))
         step = sent["servingSizes"][0]["steps"][0]["mode"]["deviceSettings"][0]
         self.assertEqual((step["temperature"], step["speed"], step["time"], step["clockwise"]), (90, 2, 60, False))
+        # A new recipe from the four steps: a draft first, then picture and private status.
+        info = await command("recipe_new")
+        english = client.language.startswith("en")
+        self.assertEqual([row["id"] for row in info["options"]["difficulties"]], [22, 16, 20] if english else [142, 99, 104])
+        level, category = info["options"]["difficulties"][0]["id"], info["options"]["categories"][4]["id"]
+        new_recipe = {"title": "Linsen", "description": "", "servings": 2, "serving_unit": "Portionen",
+                      "preparation_min": 5, "ready_in_min": 25, "complexity_id": level, "category_ids": [category],
+                      "groups": [{"name": "", "ingredients": [{"name": "Brühe", "amount": "1,5", "unit": "ml"},
+                                                              {"name": "Linsen", "amount": "0,2", "unit": "kg"}]}],
+                      "steps": [{"title": "", "description": "Kochen.", "setting": None}]}
+        with self.assertRaises(HomeAssistantError):
+            await command("recipe_create", private=True, recipe={**new_recipe, "steps": []})
+        with self.assertRaises(HomeAssistantError):
+            await command("recipe_create", recipe={**new_recipe, "complexity_id": 5})
+        self.assertFalse(self.writes)
+        with patch.object(client, "upload_cover", AsyncMock(side_effect=[51, 52])):
+            made = await command("recipe_create", private=True, recipe=new_recipe)
+        self.assertEqual((made["recipe_id"], made["status"], made["complete"]), (123, "private-publish", True))
+        self.assertEqual([write["status"] for write in self.writes], ["draft", "private-publish"])
+        size = self.writes[-1]["servingSizes"][0]
+        self.assertEqual([(i["name"], i["amount"], i["unit"]) for i in size["ingredientGroups"][0]["ingredients"]],
+                         [("Brühe (ml)", "1.5", ""), ("Linsen", "200", "g")])
+        self.assertEqual((size["ingredientGroups"][0]["name"], size["steps"][0]["title"]), ("Ingredients" if english else "Zutaten", "Kochen."))
+        self.assertEqual((self.writes[-1]["categoryIds"], self.writes[-1]["thumbnail"]["landscapeMediaId"]), ([category], 52))
+        # A failure after the first write is reported, not raised, so nothing is created twice.
+        self.writes.clear()
+        with patch.object(client, "upload_cover", AsyncMock(side_effect=TimeoutError)):
+            half = await command("recipe_create", private=True, recipe=new_recipe)
+        self.assertEqual((half["recipe_id"], half["status"], half["complete"], len(self.writes)), (123, "draft", False, 1))
+        self.writes.clear()
         groups = await command("shopping")
         self.assertEqual(groups["recipes"][0]["name"], "Classic lángos")
         url = str(self.server.make_url("/soup"))

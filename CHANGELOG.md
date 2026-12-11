@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.8.0] – 2026-12-11
+
+### Added
+- **New recipe** in the panel, in the four steps of the manufacturer's website: details (with
+  photo, difficulty and categories), time, ingredients (with groups) and steps (manual, scale or
+  roast), then a preview. Save as a draft or put it on the Smart.
+- Editing an own recipe uses the same four steps, and can now change description, photo,
+  difficulty and categories.
+
+### Changed
+- The link import is now called **Import from a link**.
+
 ## [1.7.1] – 2026-12-11
 
 ### Fixed

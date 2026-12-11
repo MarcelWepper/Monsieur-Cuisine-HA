@@ -55,7 +55,11 @@ for (const language of ["en", "de"]) {
           if (req.action === "remove_recipe" || req.action === "clear") return {done:true};
           if (req.action === "lists") return [{id:0,name:"default",count:1,covers:[]},{id:7,name:"Soups",count:0,covers:["https://fixture.invalid/soup"]}];
           if (req.action === "list_memberships") return {"50":[0]};
-          if (req.action === "recipe_get") return {editable:true,status:"private-publish",title:"Weekly soup",description:"",servings:2,serving_unit:"bowls",
+          if (req.action === "recipe_new") return {serving_unit:"servings",options:{difficulties:[{id:22,name:"Easy"},{id:16,name:"Medium"},{id:20,name:"Difficult"}],
+            categories:[{id:226,name:"Soups & Stews"}],units:["g","tbsp","tsp","kg","ml","l"]}};
+          if (req.action === "recipe_create") return {recipe_id:90,status:"private-publish",complete:true};
+          if (req.action === "recipe_get") return {options:{difficulties:[{id:16,name:"Medium"}],categories:[],units:["g","kg","ml","l"]},
+            complexity_id:16,category_ids:[],editable:true,status:"private-publish",title:"Weekly soup",description:"",servings:2,serving_unit:"bowls",
             preparation_min:5,ready_in_min:30,groups:[{name:"",ingredients:[{amount:"1",unit:"",name:"onion"}]}],
             steps:[{title:"Cook",description:"Cook it.",setting:{mode:"customized",time_s:90,temperature:100,speed:1,clockwise:true,weight:0}}]};
           if (req.action === "recipe_save") return {done:true};
@@ -332,6 +336,7 @@ for (const language of ["en", "de"]) {
     // Editing an own recipe: change the title and a time, save, and return to the list.
     await el("listItems").locator("button.edit").first().click();
     await el("editor").locator('input[data-key="title"]').first().fill("Better soup");
+    await el("editor").locator('[data-step="3"]').click();
     await el("editor").locator('input[data-key="min"]').fill("2");
     assert.equal(await el("content").isVisible(), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -378,6 +383,35 @@ for (const language of ["en", "de"]) {
     await page.evaluate(() => panel.message("stays"));
     await el("message").click();
     assert.equal(await el("message").textContent(), "");
+    // A new recipe in four steps like the website: details, time, ingredients, steps, then the preview.
+    const editor = el("editor"), field = key => editor.locator(`[data-key="${key}"]`);
+    await el("newRecipe").click();
+    await editor.locator('[data-step="0"][aria-current=step]').waitFor();
+    assert.equal(await editor.locator(".wnav button").count(), 4);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await field("title").fill("Lentil stew");
+    await field("complexity_id").selectOption("22");
+    await editor.locator("details summary").click();
+    await editor.locator('.chip[role=checkbox]').click();
+    await el("editNext").click();
+    await field("preparation_min").fill("5");
+    await field("ready_in_min").fill("25");
+    await el("editNext").click();
+    await field("amount").fill("200");
+    await field("unit").selectOption("g");
+    await field("name").fill("lentils");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await el("editNext").click();
+    await field("description").fill("Cook the lentils.");
+    await editor.locator('[data-mode="customized"]').click();
+    await el("editNext").click();
+    await el("editPublish").click();
+    await page.waitForFunction(() => !panel.busy && calls.some(req => req.action === "recipe_create"));
+    assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "recipe_create");
+      return [r.private, r.recipe.title, r.recipe.complexity_id, r.recipe.category_ids, r.recipe.ready_in_min,
+        r.recipe.groups[0].ingredients[0], r.recipe.steps[0].description, r.recipe.steps[0].setting.mode]; }),
+      [true, "Lentil stew", 22, [226], 25, {amount:"200",unit:"g",name:"lentils"}, "Cook the lentils.", "customized"]);
+    assert.equal(await editor.isVisible(), false);
     const sends = await page.evaluate(() => calls.filter(req => req.type === "call_service" && req.service === "open_recipe_on_smart"));
     assert.deepEqual(sends.map(s => s.service_data), [
       {config_entry_id:"A",device_id:"one",recipe_id:3,connect_if_needed:false}]);

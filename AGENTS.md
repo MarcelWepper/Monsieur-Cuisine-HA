@@ -91,6 +91,10 @@ from `config_flow.py` must also be stubbed or loaded there.
   Covers need the bundled font for umlauts (`mcbridge/fonts/`).
 - **Recipe editor (1.7.0, `recipe_edit.py`).** Panel commands `recipe_get` / `recipe_save`;
   round trip verified live on 2026-12-11.
+- **Recipe wizard (1.8.0).** Mirrors the website's four steps. `recipe_create` stores a draft
+  first, then adds picture and private status; a later failure is returned as `complete: false`
+  so that nothing is created twice. Other automatic programmes than manual, scale and roast are
+  not offered because their stored format is unknown.
 - **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
   `payload.plain()` wherever it is read.
 - **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.

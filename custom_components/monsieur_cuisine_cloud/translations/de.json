@@ -530,6 +530,9 @@
     },
     "edit_would_lose_data": {
       "message": "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Bearbeite es in der Monsieur-Cuisine-App."
+    },
+    "private_needs_content": {
+      "message": "Ein Rezept für den Smart braucht mindestens eine Zutat und einen Schritt."
     }
   },
   "issues": {

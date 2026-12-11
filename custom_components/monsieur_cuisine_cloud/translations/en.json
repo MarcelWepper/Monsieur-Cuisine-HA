@@ -530,6 +530,9 @@
     },
     "edit_would_lose_data": {
       "message": "This recipe has extra portion sizes or step details that would be lost. Edit it in the Monsieur Cuisine app."
+    },
+    "private_needs_content": {
+      "message": "A recipe for the Smart needs at least one ingredient and one step."
     }
   },
   "issues": {
