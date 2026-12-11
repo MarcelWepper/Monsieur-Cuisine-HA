@@ -11,7 +11,7 @@ from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.models import (CATEGORIES_DE, CATEGORIES_EN, COMPLEXITY_DE, COMPLEXITY_EN, MAX_SPEED, MAX_TITLE,
                               Ingredient, IngredientGroup, MachineSetting, Recipe, Step)
 from .mcbridge.payload import STATUS_DRAFT, STATUS_PRIVATE, build_payload, recipe_from_api
-from .mcbridge.translator import map_ingredient
+from .mcbridge.translator import map_ingredient, split_amounts
 
 
 def _text(limit, minimum=0):
@@ -146,6 +146,8 @@ async def _create(hass, client, msg):
         recipe = apply(blank, data)
     except vol.Invalid as err:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid") from err
+    if msg.get("split_amounts"):
+        recipe.steps = split_amounts(recipe.steps)
     private = bool(msg.get("private"))
     if private:
         _check_private(recipe)
@@ -233,6 +235,9 @@ async def edit_command(hass, client, msg):
             recipe = apply(recipe_from_api(stored), data)
         except vol.Invalid as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid") from err
+        if msg.get("split_amounts"):
+            # The Smart shows no text during a programme step: amounts get a step of their own.
+            recipe.steps = split_amounts(recipe.steps)
         status = STATUS_PRIVATE if msg.get("private") else stored.get("status") or STATUS_DRAFT
         if status == STATUS_PRIVATE:
             _check_private(recipe)

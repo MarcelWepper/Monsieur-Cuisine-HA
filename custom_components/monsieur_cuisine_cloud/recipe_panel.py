@@ -14,12 +14,12 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMAIN, LIVE_MODEL, SERVICE_SEND_RECIPE
+from .const import CONF_CHAT_AGENT, CONF_COMPANION_APP_ID, CONF_LIST_STYLE, CONF_REGION, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES, CONF_SMART_PAIRINGS, DOMAIN, LIVE_MODEL, SERVICE_SEND_RECIPE
 
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
-from .mcbridge.local_list import ingredients_of, lines_from_steps, plan_compact, plan_local
+from .mcbridge.local_list import ingredients_of, lines_from_steps, load_bring_articles, plan_compact, plan_local
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
 from .mcbridge.translator import split_amounts
@@ -48,7 +48,7 @@ def _devices(hass, user, entry, runtime):
     for did, info in runtime["coordinator"].data["devices"].items():
         if info.get("modelName") != LIVE_MODEL:
             continue
-        device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, did)})
+        device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, did), entry_id)
         if not device:
             continue
         sensor = entities.async_get_entity_id("sensor", DOMAIN, f"{did}_recipe_request")
@@ -154,6 +154,10 @@ async def _add_recipes(hass, connection, msg, account, runtime) -> dict:
     """Add the chosen recipes to the Home Assistant list, the manufacturer's list, or both."""
     targets, recipe_ids = msg.get("targets") or ["lidl"], list(dict.fromkeys(msg["recipe_ids"]))
     user, target = connection.user, msg.get("target")
+    if not target and "local" in targets:
+        # The list chosen in the integration's options, for example Bring!.
+        entry = hass.config_entries.async_get_entry(account)
+        target = entry.options.get(CONF_SHOPPING_LIST) if entry else None
     # Check every permission before anything is written.
     if "lidl" in targets and not user.is_admin:
         own_list = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{account}_shopping_list")
@@ -191,7 +195,9 @@ async def _read_recipe(client, recipe_id) -> dict:
 
 
 async def _add_to_local(hass, context, account, client, recipe_ids, target) -> dict:
-    recipes, failed, from_steps = [], 0, 0
+    recipes, failed, from_steps, staples = [], 0, 0, 0
+    account_entry = hass.config_entries.async_get_entry(account)
+    options = account_entry.options if account_entry else {}
     for rid in recipe_ids:
         try:
             recipe = await _read_recipe(client, rid)
@@ -204,6 +210,11 @@ async def _add_to_local(hass, context, account, client, recipe_ids, target) -> d
             if not rows:
                 failed += 1
                 continue
+            if options.get(CONF_SKIP_STAPLES):
+                # Salt, pepper, oil, dried herbs: usually at home (option).
+                kept = [row for row in rows if aisle(None, row[2]) != "staples"]
+                staples += len(rows) - len(kept)
+                rows = kept
             recipes.append((rid, " ".join(plain(recipe.get("title") or recipe.get("name") or str(rid)).split()), rows))
         except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError, AttributeError):
             failed += 1
@@ -212,10 +223,12 @@ async def _add_to_local(hass, context, account, client, recipe_ids, target) -> d
     items = (listing or {}).get(target, {}).get("items", [])
     entry = er.async_get(hass).async_get(target)
     ledger_store = None
-    if entry and entry.platform in COMPACT_LISTS:
+    style = options.get(CONF_LIST_STYLE, "auto")
+    if style == "products" or (style == "auto" and entry and entry.platform in COMPACT_LISTS):
         # Shopping apps show the description as the amount: plain names, bookkeeping kept here.
         ledger_store = Store(hass, 1, f"{DOMAIN}.shopping_ledger")
         ledgers = await ledger_store.async_load() or {}
+        await hass.async_add_executor_job(load_bring_articles)
         plan, ledgers[target] = plan_compact(recipes, items, ledgers.get(target) or {})
     else:
         plan = plan_local(account, recipes, items)
@@ -230,7 +243,7 @@ async def _add_to_local(hass, context, account, client, recipe_ids, target) -> d
     if ledger_store is not None:
         await ledger_store.async_save(ledgers)
     return {"added": len(plan.add), "updated": len(plan.update), "unchanged": plan.unchanged,
-            "recipes": len(recipes), "failed": failed, "from_steps": from_steps}
+            "recipes": len(recipes), "failed": failed, "from_steps": from_steps, "skipped_staples": staples}
 
 
 async def _add_to_shopping(hass, runtime, recipe_ids) -> dict:
@@ -289,11 +302,13 @@ PANEL_FIELDS = {
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
                                      "recipe_new", "recipe_create",
-                                     "recipe_delete", "catalog_get", "shopping_add")),
+                                     "recipe_delete", "catalog_get", "shopping_add",
+                                     "chats", "chat_get", "chat_send", "chat_rename", "chat_delete")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
     vol.Optional("targets", default=["lidl"]): vol.All([vol.In(("lidl", "local"))], vol.Length(min=1, max=2)),
     vol.Optional("target"): str,
     vol.Optional("new_cover", default=False): bool,
+    vol.Optional("split_amounts", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
     vol.Optional("name"): vol.All(str, vol.Length(min=1, max=100)),
@@ -304,6 +319,8 @@ PANEL_FIELDS = {
     vol.Optional("private", default=False): bool,
     vol.Optional("private_cover"): dict, vol.Optional("recipe"): dict,
     vol.Optional("url"): str, vol.Optional("token"): str,
+    vol.Optional("chat_id"): vol.All(str, vol.Length(max=40)), vol.Optional("text"): vol.All(str, vol.Length(max=4000)),
+    vol.Optional("agent_id"): vol.All(str, vol.Length(max=255)), vol.Optional("language"): vol.All(str, vol.Length(max=20)),
 }
 
 
@@ -323,10 +340,18 @@ async def run_command(hass, connection, msg):
                      "write": account_allowed(hass, user, entry.entry_id, POLICY_CONTROL),
                      "list": er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping_list"),
                      "devices": _devices(hass, user, entry, loaded[entry.entry_id]),
-                     "wake": wake_switch(entry) is not None}
+                     "wake": wake_switch(entry) is not None,
+                     "chat_agent": entry.options.get(CONF_CHAT_AGENT)}
                     for entry in hass.config_entries.async_entries(DOMAIN)
                     if entry.entry_id in loaded and account_allowed(hass, user, entry.entry_id, POLICY_READ)]
         connection.send_result(msg["id"], accounts)
+        return
+    if action.startswith("chat"):
+        # The Cooking bot tab: the user's own chats with a conversation agent.
+        if msg.get("account") not in loaded or not account_allowed(hass, user, msg["account"], POLICY_READ):
+            raise Unauthorized
+        from .chat import chat_command
+        connection.send_result(msg["id"], await chat_command(hass, user, connection.context(msg), msg))
         return
 
     account = msg.get("account")

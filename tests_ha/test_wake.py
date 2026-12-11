@@ -63,6 +63,17 @@ async def test_plug_stays_on_unless_it_shows_a_sleeping_smart(hass: HomeAssistan
     assert not calls
 
 
+async def test_the_threshold_is_an_option(hass: HomeAssistant) -> None:
+    calls = _plug(hass)
+    hass.states.async_set(POWER, "4", {"unit_of_measurement": "W"})
+    assert not await wake.wake_if_asleep(hass, PLUG, None)
+    assert await wake.wake_if_asleep(hass, PLUG, None, 4.5)
+    assert calls == ["turn_off", "turn_on"]
+    entry = MockConfigEntry(domain="test", options={"asleep_watts": 4.5})
+    assert wake.asleep_watts(entry) == 4.5
+    assert wake.asleep_watts(MockConfigEntry(domain="test")) == 3
+
+
 async def test_plug_stays_on_during_a_programme(hass: HomeAssistant) -> None:
     calls = _plug(hass)
     hass.states.async_set("sensor.kitchen_status", "running")
@@ -78,7 +89,7 @@ async def test_configure_offers_pairing_and_waking(hass: HomeAssistant, config_e
     _plug(hass, meter=False)
 
     menu = await hass.config_entries.options.async_init(config_entry.entry_id)
-    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["pair", "wake"]
+    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["pair", "wake", "shopping", "assistant"]
     form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "wake"})
     assert form["step_id"] == "wake"
     missing = await hass.config_entries.options.async_configure(form["flow_id"], {"wake_smart": True})

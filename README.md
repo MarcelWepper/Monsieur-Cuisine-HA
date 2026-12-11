@@ -34,6 +34,8 @@ On the **Shopping** tab, **Add recipes** puts the ingredients of the recipes you
 
 The **Favourites** tab shows your favourites and your own recipe lists, as in the manufacturer's app. You can create, rename and delete lists, remove recipes, and pick a recipe for the Smart. To save a recipe, select it in the search under **Recipes** and tap a list chip (♥ Favourites or one of your lists); the same chips on each card move a recipe between lists. Own recipes have a **Change photo** button that takes a picture from the gallery. The Smart shows only private recipes; drafts have a **Put on the Smart** button. **New recipe** creates one in the four steps of the manufacturer's website (details, time, ingredients, steps) with a preview, saved as a draft or put on the Smart. The pencil button opens an own recipe in the same four steps. Under **Recipes**, the chips above the results limit them to one list.
 
+The **Cooking bot** tab is a chat with a conversation agent of your choice (see *Talk to your recipes* below). Start as many chats as you like, switch between them and delete them; they are kept per Home Assistant user on the server, so the phone and the computer show the same ones. Home Assistant forgets a conversation after five minutes; when you continue an older chat, its recent messages go to the agent so it still knows what you talked about.
+
 To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 
 ## Screenshots
@@ -105,10 +107,29 @@ For scripts, automations and AI agents (for example through an MCP server for Ho
 |---|---|
 | `search_recipes` | Finds own recipes by title; `include_catalog` adds catalogue, community and favourites |
 | `get_recipe` | Reads a recipe with ingredients and steps (`catalog: true` for catalogue recipes) |
-| `save_recipe` | Creates an own recipe, or replaces one with `recipe_id`, in the form `get_recipe` returns |
+| `save_recipe` | Creates an own recipe, or replaces one with `recipe_id`, in the form `get_recipe` returns; amounts in programme steps get their own step (`split_amounts`, on by default) |
 | `delete_recipe`, `repair_recipe` | Trash an own recipe; give it the plain cover and amounts in their own steps |
-| `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list` | Manufacturer list and, with `targets: [local]`, a Home Assistant to-do list |
+| `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list` | Manufacturer list and, with `targets: [local]`, a Home Assistant to-do list (the one chosen in the options when `target` is left out) |
 | `get_weekly_planner` | The planned recipes (read-only) |
+
+### Talk to your recipes: AI assistants (optional)
+
+Any conversation agent in Home Assistant can use your recipes: Google Gemini, OpenAI, Anthropic, Ollama or another one you set up. You bring the AI service; the integration only offers the tools.
+
+1. **Settings → Devices & services → Monsieur Cuisine → Configure → AI assistants**: leave **Offer recipe tools to AI assistants** on (the default). There you also choose what assistants may do (read only; also shopping list, favourites and the Smart; or also create, change and delete own recipes, the default) and write your cooking preferences, which go to every assistant that uses the tools.
+2. Open your agent's settings (for example **Google Gemini → Conversation agent → Configure**) and tick **Monsieur Cuisine** under **AI tools**, next to **Device control** if you want both.
+3. Use that agent in the panel's **Cooking bot** tab (choose it under **Agent for the Cooking bot tab** on the same options page), in Assist in the Home Assistant app, on a voice satellite, or in a pipeline of its own.
+
+Then ask things like "Was brauche ich für die Lauchsuppe?", "Was kommt als Nächstes?", "Setz die Käse-Lauch-Suppe auf die Einkaufsliste" or "Mach statt 13 Minuten 17". The agent can search, read, create and change own recipes, delete them after you agree, fill and read the shopping list, read the planner, favourites and the Smart's current step, and open a recipe on the Smart. Changes go through the same actions and permission checks as the panel. A user who may not control the integration's entities cannot change anything through an agent either.
+
+Your cooking preferences ("brown minced meat for 7 minutes") belong in **Your cooking preferences** on the same page, so every agent follows them.
+
+### Shopping list app (optional)
+
+Choose a Home Assistant to-do list under **Configure → Shopping list**. Recipes then go there from the panel, the `add_to_shopping_list` action and AI assistants.
+
+- **How items are written.** *Automatic* (default): a **Bring!** list (Bring! integration) gets plain product names in Bring!'s own catalogue wording with the amount as the description, so the app sorts them into supermarket sections; repeated recipes add up, and items ticked off in the app start afresh. Other lists, such as **Local To-do**, get one line per ingredient with its total. *Product names* or *one line per ingredient* use that style for any list.
+- **Leave out staples.** Salt, pepper, sugar, oil, vinegar, water and dried herbs and spices are not added.
 
 ### Wake a sleeping Smart automatically (optional)
 
@@ -117,7 +138,7 @@ A Smart in standby cannot receive recipes. If it is plugged into a smart plug wi
 **Open on Smart** then switches the plug off for 20 seconds, back on, and sends the recipe once the Smart is online, which usually takes about 2 minutes. This happens only when all of these are true:
 
 - the connection checkbox is ticked,
-- the plug's power sensor reads below 3 W (asleep is under 1 W, awake without a programme about 6 W),
+- the plug's power sensor reads below 3 W (asleep is under 1 W, awake without a programme about 6 W; change the limit under **Asleep below** if your plug reads differently),
 - the live status shows no programme,
 - the account has exactly one Smart.
 
@@ -281,6 +302,7 @@ debug log – see [`docs/TESTING.md`](docs/TESTING.md) (Deutsch:
 python3 -m pytest tests            # unit tests (Home Assistant stubbed)
 python3 -m pytest tests_ha         # against Home Assistant (pytest-homeassistant-custom-component, Python 3.14)
 python3 tests/ha_runtime_smoke.py  # services and panel against a local cloud fixture
+tools/browser_tests.sh             # panel and kitchen card in Chromium (Playwright, no Node install needed)
 python3 tools/mc_cli.py parse "10 min/100 °C/speed 1" --language en-US
 python3 tools/mc_cli.py preview --schema recipe.json
 ```

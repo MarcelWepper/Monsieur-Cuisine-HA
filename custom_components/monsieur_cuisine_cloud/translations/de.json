@@ -46,7 +46,11 @@
         "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn die Steckdose weniger als 3 W misst, der Smart also schläft. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
         "data": {
           "wake_smart": "Smart automatisch wecken",
-          "wake_switch": "Steckdose des Smart"
+          "wake_switch": "Steckdose des Smart",
+          "asleep_watts": "Schläft unter"
+        },
+        "data_description": {
+          "asleep_watts": "Der Smart gilt als schlafend, solange seine Steckdose weniger misst. Schlafend braucht er meist unter 1 W, wach etwa 6 W."
         }
       }
     },
@@ -456,6 +460,10 @@
           "name": "Auf dem Smart zeigen",
           "description": "Privat speichern, damit der Smart es unter Meine Rezepte zeigt."
         },
+        "split_amounts": {
+          "name": "Mengen als eigener Schritt",
+          "description": "Mengen in einem Programmschritt (Löffel, Gewürze) kommen in einen Textschritt davor, weil der Smart während eines Programms keinen Text zeigt."
+        },
         "config_entry_id": {
           "name": "Monsieur-Cuisine-Konto",
           "description": "Bei mehreren geladenen Konten erforderlich."
@@ -514,7 +522,7 @@
         },
         "target": {
           "name": "To-do-Liste",
-          "description": "Home-Assistant-To-do-Liste für local."
+          "description": "Home-Assistant-To-do-Liste für local. Leer lassen für die Liste aus den Optionen der Integration."
         },
         "config_entry_id": {
           "name": "Monsieur-Cuisine-Konto",
@@ -556,7 +564,9 @@
         "title": "Monsieur Cuisine",
         "menu_options": {
           "pair": "Smart koppeln",
-          "wake": "Smart automatisch wecken"
+          "wake": "Smart automatisch wecken",
+          "assistant": "KI-Assistenten",
+          "shopping": "Einkaufsliste"
         }
       },
       "wake": {
@@ -564,7 +574,38 @@
         "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn die Steckdose weniger als 3 W misst, der Smart also schläft. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
         "data": {
           "wake_smart": "Smart automatisch wecken",
-          "wake_switch": "Steckdose des Smart"
+          "wake_switch": "Steckdose des Smart",
+          "asleep_watts": "Schläft unter"
+        },
+        "data_description": {
+          "asleep_watts": "Der Smart gilt als schlafend, solange seine Steckdose weniger misst. Schlafend braucht er meist unter 1 W, wach etwa 6 W."
+        }
+      },
+      "assistant": {
+        "title": "KI-Assistenten",
+        "description": "Jeder Gesprächsagent (Google Gemini, OpenAI, Anthropic, Ollama, …) kann deine Rezepte nutzen. Schalte die Werkzeuge ein und wähle dann in den Einstellungen des Agenten unter **KI-Werkzeuge** den Eintrag **Monsieur Cuisine**. Den KI-Dienst bringst du selbst mit; es wird nichts gesendet, solange kein Agent die Werkzeuge nutzt.",
+        "data": {
+          "ai_tools": "Rezept-Werkzeuge für KI-Assistenten anbieten",
+          "ai_access": "Was Assistenten dürfen",
+          "ai_instructions": "Deine Kochvorlieben",
+          "chat_agent": "Agent für den Tab Kochbot"
+        },
+        "data_description": {
+          "ai_access": "Jede Stufe enthält die darüber.",
+          "ai_instructions": "Geht an jeden Assistenten, der die Werkzeuge nutzt, zum Beispiel: Hackfleisch 7 Minuten anbraten. Was von Hand geschnitten wird, heißt „bereits geschnitten“.",
+          "chat_agent": "Der Gesprächsagent, mit dem der Tab Kochbot im Panel startet. Wähle einen, bei dem unter KI-Werkzeuge Monsieur Cuisine angehakt ist."
+        }
+      },
+      "shopping": {
+        "title": "Einkaufsliste",
+        "description": "Die Home-Assistant-To-do-Liste, auf die Rezepte aus dem Panel, der Aktion add_to_shopping_list und von KI-Assistenten kommen, zum Beispiel **Bring!** oder **Local To-do**. Leer lassen, um nur die Monsieur-Cuisine-Liste zu nutzen.",
+        "data": {
+          "shopping_list": "Einkaufsliste",
+          "list_style": "Wie Einträge geschrieben werden",
+          "skip_staples": "Vorräte weglassen"
+        },
+        "data_description": {
+          "skip_staples": "Salz, Pfeffer, Zucker, Öl, Essig, Wasser sowie getrocknete Kräuter und Gewürze kommen nicht auf die Liste."
         }
       }
     },
@@ -708,12 +749,37 @@
     },
     "shopping_full": {
       "message": "Die Einkaufsliste fasst höchstens 50 Rezepte. Bitte zuerst einige entfernen."
+    },
+    "chat_needs_user": {
+      "message": "Chats gehören zu einem angemeldeten Home-Assistant-Benutzer."
+    },
+    "chat_not_found": {
+      "message": "Diesen Chat gibt es nicht mehr."
+    },
+    "chat_agent_missing": {
+      "message": "Der gewählte Gesprächsagent ist nicht verfügbar."
     }
   },
   "issues": {
     "smart_not_paired": {
       "title": "Monsieur Cuisine Smart koppeln",
       "description": "Der Smart **{device}** im Konto {account} ist noch nicht mit Home Assistant gekoppelt. Ohne Kopplung bleibt er unter Umständen offline in der Monsieur-Cuisine-Cloud, obwohl sein WLAN verbunden ist. Dann kommt kein Live-Kochstatus an, und Rezepte lassen sich nicht auf ihm öffnen.\n\n1. Öffne am Smart **Einstellungen → Verbindungen**. Ein QR-Code erscheint.\n2. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Monsieur Cuisine Cloud → Konfigurieren**.\n3. Öffne den Scan-Link und fotografiere den QR-Code (oder scanne ihn live), oder füge den QR-Text ein. Der Code läuft nach kurzer Zeit ab.\n\nDieser Hinweis verschwindet, sobald der Smart gekoppelt ist."
+    }
+  },
+  "selector": {
+    "ai_access": {
+      "options": {
+        "read": "Nur lesen: Rezepte, Einkaufsliste, Wochenplan, Kochstatus",
+        "shopping": "Auch Einkaufsliste füllen, Favoriten hinzufügen und Rezepte auf dem Smart öffnen",
+        "full": "Auch eigene Rezepte anlegen, ändern und löschen"
+      }
+    },
+    "list_style": {
+      "options": {
+        "auto": "Automatisch: Produktnamen für Bring!, sonst eine Zeile pro Zutat",
+        "products": "Produktnamen mit der Menge als Beschreibung",
+        "lines": "Eine Zeile pro Zutat mit ihrer Summe"
+      }
     }
   }
 }

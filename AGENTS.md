@@ -114,6 +114,19 @@ from `config_flow.py` must also be stubbed or loaded there.
 - **Actions for agents (1.14.0, `recipe_services.py`).** Each action builds a panel message and runs
   `recipe_panel.run_command` with a stand-in connection, so panel and actions share one code path.
   Calls without a user (automations) count as admin, like the integration's other actions.
+- **AI tools (1.15.0, `llm_api.py`).** An `llm.API` per account (`monsieur_cuisine_cloud-<entry_id>`),
+  registered while the option `ai_tools` is on (default). Each tool calls one of the integration's
+  actions with `llm_context.context`. Tool schemas use `probatio` (HA 2026.10+), with a voluptuous
+  fallback. `repair_recipe` is deliberately not a tool: it replaces the recipe's photo. Gemini turns
+  free-form object parameters into a `json` string field, so `save_recipe` takes `recipe_json` (text).
+  Cooking bot tab (`chat.py`, panel actions `chats`, `chat_get`, `chat_send`, `chat_rename`,
+  `chat_delete`): store `monsieur_cuisine_cloud.chats` keyed by user id; `chat._converse` wraps
+  `conversation.async_converse` (patch it in tests: the HA harness has no `hassil`). A chat older than
+  4 minutes is sent with `extra_system_prompt` holding its last 20 messages.
+  Options (all under **Configure**): `ai_tools`, `ai_access` (read | shopping | full, tool sets in
+  `llm_api._LEVELS`), `ai_instructions` (appended to the API prompt), `shopping_list` (default
+  to-do list for `local`), `list_style` (auto | products | lines), `skip_staples` (uses
+  `account.aisle` == "staples"), `asleep_watts` (wake threshold, 3 W default).
 - **Bring! lists (1.14.1).** `COMPACT_LISTS` in `recipe_panel.py`: for these platforms `plan_compact`
   writes plain names and amounts and keeps the count in the store `monsieur_cuisine_cloud.shopping_ledger`.
   `bring_name` maps to Bring!'s article names (`mcbridge/bring_articles_de.json`, from
@@ -132,8 +145,10 @@ from `config_flow.py` must also be stubbed or loaded there.
    reload, icon translations, stale devices, strict typing, config-flow coverage in the HA harness,
    and the protocol code as a PyPI library.
 4. **English code and comments.** About half are still German.
-5. Testing the panel in a browser needs Node + Playwright (`tests/recipe_panel_browser.cjs`,
-   run in CI). There is no Node on Marcel's Mac; rely on CI.
+5. Browser tests (`tests/recipe_panel_browser.cjs`, `tests/kitchen_card_browser.cjs`) run in CI and
+   locally with `tools/browser_tests.sh`: Python's Playwright package brings its own Node, so the Mac
+   needs no Node install. The first run sets up `.pwvenv` and downloads Chromium (about 500 MB in
+   `~/Library/Caches/ms-playwright`). `SCREENSHOT_DIR=… tools/browser_tests.sh` keeps screenshots.
 
 ## Rules
 

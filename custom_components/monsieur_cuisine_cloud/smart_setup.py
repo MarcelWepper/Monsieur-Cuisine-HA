@@ -7,7 +7,9 @@ import voluptuous as vol
 from homeassistant.config_entries import OptionsFlow
 from homeassistant.helpers import selector
 
-from .const import CONF_COMPANION_APP_ID, CONF_SMART_PAIRINGS, CONF_WAKE_SWITCH, DOMAIN, PAIR_PANEL, PAIR_QR_FIELD
+from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
+                    CONF_LIST_STYLE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES, CONF_SMART_PAIRINGS, CONF_WAKE_SWITCH,
+                    DOMAIN, LIST_STYLES, PAIR_PANEL, PAIR_QR_FIELD)
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
@@ -49,7 +51,51 @@ class SmartOptionsFlow(OptionsFlow):
         self._account = entry
 
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["pair", "wake"])
+        return self.async_show_menu(step_id="init", menu_options=["pair", "wake", "shopping", "assistant"])
+
+    async def async_step_assistant(self, user_input=None):
+        """Recipe tools for AI assistants: on or off, how much they may do, and house rules."""
+        entry = self._account
+        if user_input is not None:
+            return self.async_create_entry(title="", data={
+                **entry.options,
+                CONF_AI_TOOLS: bool(user_input.get(CONF_AI_TOOLS)),
+                CONF_AI_ACCESS: user_input.get(CONF_AI_ACCESS, "full"),
+                CONF_AI_INSTRUCTIONS: (user_input.get(CONF_AI_INSTRUCTIONS) or "").strip(),
+                CONF_CHAT_AGENT: user_input.get(CONF_CHAT_AGENT) or None,
+            })
+        current = entry.options
+        return self.async_show_form(step_id="assistant", data_schema=vol.Schema({
+            vol.Required(CONF_AI_TOOLS, default=current.get(CONF_AI_TOOLS, True)): bool,
+            vol.Required(CONF_AI_ACCESS, default=current.get(CONF_AI_ACCESS, "full")): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(AI_ACCESS_LEVELS), translation_key=CONF_AI_ACCESS,
+                                              mode=selector.SelectSelectorMode.LIST)),
+            vol.Optional(CONF_AI_INSTRUCTIONS,
+                         description={"suggested_value": current.get(CONF_AI_INSTRUCTIONS) or ""}):
+                selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional(CONF_CHAT_AGENT, description={"suggested_value": current.get(CONF_CHAT_AGENT)}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="conversation")),
+        }))
+
+    async def async_step_shopping(self, user_input=None):
+        """The to-do list that recipes go to, how items are written, and staples."""
+        entry = self._account
+        if user_input is not None:
+            return self.async_create_entry(title="", data={
+                **entry.options,
+                CONF_SHOPPING_LIST: user_input.get(CONF_SHOPPING_LIST) or None,
+                CONF_LIST_STYLE: user_input.get(CONF_LIST_STYLE, "auto"),
+                CONF_SKIP_STAPLES: bool(user_input.get(CONF_SKIP_STAPLES)),
+            })
+        current = entry.options
+        return self.async_show_form(step_id="shopping", data_schema=vol.Schema({
+            vol.Optional(CONF_SHOPPING_LIST, description={"suggested_value": current.get(CONF_SHOPPING_LIST)}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
+            vol.Required(CONF_LIST_STYLE, default=current.get(CONF_LIST_STYLE, "auto")): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(LIST_STYLES), translation_key=CONF_LIST_STYLE,
+                                              mode=selector.SelectSelectorMode.LIST)),
+            vol.Required(CONF_SKIP_STAPLES, default=bool(current.get(CONF_SKIP_STAPLES))): bool,
+        }))
 
     async def async_step_wake(self, user_input=None):
         entry = self._account

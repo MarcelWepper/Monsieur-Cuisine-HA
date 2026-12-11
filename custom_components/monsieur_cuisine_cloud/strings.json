@@ -46,7 +46,11 @@
         "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only when the plug draws less than 3 W, which means the Smart is asleep. Leave this off if you have no such plug; you can change it later under **Configure**.",
         "data": {
           "wake_smart": "Wake the Smart automatically",
-          "wake_switch": "Smart plug of the Smart"
+          "wake_switch": "Smart plug of the Smart",
+          "asleep_watts": "Asleep below"
+        },
+        "data_description": {
+          "asleep_watts": "The Smart counts as asleep while its plug reads less than this. Asleep it usually draws under 1 W, awake about 6 W."
         }
       }
     },
@@ -456,6 +460,10 @@
           "name": "Show on the Smart",
           "description": "Save as private recipe so the Smart lists it under My recipes."
         },
+        "split_amounts": {
+          "name": "Amounts in their own step",
+          "description": "Move amounts named in a programme step (spoons, spices) into a text step before it, because the Smart shows no text while a programme runs."
+        },
         "config_entry_id": {
           "name": "Monsieur Cuisine account",
           "description": "Required when more than one account is loaded."
@@ -514,7 +522,7 @@
         },
         "target": {
           "name": "To-do list",
-          "description": "Home Assistant to-do list for local."
+          "description": "Home Assistant to-do list for local. Leave empty to use the list chosen in the integration's options."
         },
         "config_entry_id": {
           "name": "Monsieur Cuisine account",
@@ -556,7 +564,9 @@
         "title": "Monsieur Cuisine",
         "menu_options": {
           "pair": "Pair the Smart",
-          "wake": "Wake the Smart automatically"
+          "wake": "Wake the Smart automatically",
+          "assistant": "AI assistants",
+          "shopping": "Shopping list"
         }
       },
       "wake": {
@@ -564,7 +574,38 @@
         "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only when the plug draws less than 3 W, which means the Smart is asleep. Leave this off if you have no such plug; you can change it later under **Configure**.",
         "data": {
           "wake_smart": "Wake the Smart automatically",
-          "wake_switch": "Smart plug of the Smart"
+          "wake_switch": "Smart plug of the Smart",
+          "asleep_watts": "Asleep below"
+        },
+        "data_description": {
+          "asleep_watts": "The Smart counts as asleep while its plug reads less than this. Asleep it usually draws under 1 W, awake about 6 W."
+        }
+      },
+      "assistant": {
+        "title": "AI assistants",
+        "description": "Any conversation agent (Google Gemini, OpenAI, Anthropic, Ollama, …) can use your recipes. Turn the tools on, then pick **Monsieur Cuisine** under **AI tools** in the agent's settings. You bring your own AI service; nothing is sent anywhere until an agent uses the tools.",
+        "data": {
+          "ai_tools": "Offer recipe tools to AI assistants",
+          "ai_access": "What assistants may do",
+          "ai_instructions": "Your cooking preferences",
+          "chat_agent": "Agent for the Cooking bot tab"
+        },
+        "data_description": {
+          "ai_access": "Every level includes the ones above it.",
+          "ai_instructions": "Sent to every assistant that uses the tools, for example: Brown minced meat for 7 minutes. Say \"already chopped\" for anything cut by hand.",
+          "chat_agent": "The conversation agent the panel's Cooking bot tab starts with. Pick one that has Monsieur Cuisine ticked under AI tools."
+        }
+      },
+      "shopping": {
+        "title": "Shopping list",
+        "description": "The Home Assistant to-do list that recipes go to from the panel, the add_to_shopping_list action and AI assistants, for example **Bring!** or **Local To-do**. Leave it empty to use only the Monsieur Cuisine list.",
+        "data": {
+          "shopping_list": "Shopping list",
+          "list_style": "How items are written",
+          "skip_staples": "Leave out staples"
+        },
+        "data_description": {
+          "skip_staples": "Salt, pepper, sugar, oil, vinegar, water and dried herbs and spices are not added."
         }
       }
     },
@@ -708,12 +749,37 @@
     },
     "shopping_full": {
       "message": "The shopping list holds at most 50 recipes. Remove some first."
+    },
+    "chat_needs_user": {
+      "message": "Chats belong to a signed-in Home Assistant user."
+    },
+    "chat_not_found": {
+      "message": "This chat no longer exists."
+    },
+    "chat_agent_missing": {
+      "message": "The chosen conversation agent is not available."
     }
   },
   "issues": {
     "smart_not_paired": {
       "title": "Pair your Monsieur Cuisine Smart",
       "description": "The Smart **{device}** of account {account} is not paired with Home Assistant yet. Without pairing it may stay off the Monsieur Cuisine cloud even while its Wi-Fi is connected, so no live cooking status arrives, and recipes cannot be opened on it.\n\n1. On the Smart, open **Settings → Connections**. A QR code appears.\n2. In Home Assistant, open **Settings → Devices & services → Monsieur Cuisine Cloud → Configure**.\n3. Open the scan link and take a photo of the QR code (or scan it live), or paste the QR text. The code expires after a short time.\n\nThis notice disappears once the Smart is paired."
+    }
+  },
+  "selector": {
+    "ai_access": {
+      "options": {
+        "read": "Read only: recipes, shopping list, planner, cooking status",
+        "shopping": "Also fill the shopping list, add favourites and open recipes on the Smart",
+        "full": "Also create, change and delete own recipes"
+      }
+    },
+    "list_style": {
+      "options": {
+        "auto": "Automatic: product names for Bring!, one line per ingredient elsewhere",
+        "products": "Product names with the amount as description",
+        "lines": "One line per ingredient with its total"
+      }
     }
   }
 }

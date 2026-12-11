@@ -4,6 +4,36 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.15.0] – 2026-12-11
+
+- **AI assistants.** The integration offers its recipe tools to any conversation agent (Google Gemini,
+  OpenAI, Anthropic, Ollama, …): tick **Monsieur Cuisine** under **AI tools** in the agent's
+  settings. Eleven tools: search, read, save and delete recipes, read and fill the shopping list,
+  weekly planner, the Smart's cooking status, open a recipe on the Smart, favourites. They run the
+  integration's actions with the caller's context, so the same permission checks apply. No API key
+  is part of the integration; users bring their own AI service.
+- **Cooking bot tab** in the panel: chat with a conversation agent, with separate chats that are
+  kept per Home Assistant user on the server (up to 50 chats of 200 messages). When a chat continues
+  after Home Assistant has forgotten the conversation (five minutes), its recent messages go to the
+  agent as context. The agent it starts with is an option.
+- **Configure → AI assistants:** turn the tools on or off; choose what assistants may do (read only;
+  also shopping list, favourites and the Smart; or also create, change and delete own recipes);
+  write cooking preferences that go to every assistant using the tools.
+- **Configure → Shopping list:** the Home Assistant to-do list that recipes go to (for example
+  Bring! or Local To-do), used by the panel, `add_to_shopping_list` without `target` and the AI
+  tools; how items are written (automatic, product names, or one line per ingredient); and whether
+  to leave out staples such as salt, oil and dried spices.
+- **Configure → Wake the Smart automatically:** the power reading below which the Smart counts as
+  asleep (3 W by default).
+- `save_recipe` moves amounts named in a programme step into a text step before it
+  (`split_amounts`, on by default), since the Smart shows no text while a programme runs. The panel's
+  editor is unchanged.
+- The recipe panel and `open_recipe_on_smart` look up the Smart with the device registry's
+  per-entry call (`async_get_device_by_identifier`). Home Assistant had warned that the old
+  `async_get_device` call stops working in 2027.8.
+- The Bring! article list is read in an executor on first use, not at import inside the event
+  loop (Home Assistant logged a blocking-call warning).
+
 ## [1.14.2] – 2026-12-11
 
 - Bring! lists: ingredients get Bring!'s article names (Babyspinat → Spinat, Gemüsebrühe → Brühe,

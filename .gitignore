@@ -4,3 +4,4 @@ __pycache__/
 # private Testdaten (eigene Rezepte, Tokens) – nie committen
 local/
 secrets*.json
+.pwvenv/

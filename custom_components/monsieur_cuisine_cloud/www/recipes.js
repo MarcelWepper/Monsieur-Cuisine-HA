@@ -18,6 +18,17 @@ const words = {
   favoritesFailed: ["Your favourites could not be loaded.", "Deine Favoriten konnten nicht geladen werden."],
   official: ["MC Official", "MC Original"], community: ["Community", "Community"], catalog: ["Catalogue", "Katalog"],
   favorite: ["Favourite", "Favorit"], lists: ["Favourites", "Favoriten"], favorites: ["Favourites", "Favoriten"],
+  tabChat: ["Cooking bot", "Kochbot"], chatNew: ["New chat", "Neuer Chat"], chatPick: ["Chat", "Chat"],
+  chatAgent: ["Agent", "Agent"], chatSend: ["Send", "Senden"], chatDelete: ["Delete chat", "Chat löschen"],
+  chatConfirm: ["Tap again to delete", "Zum Löschen nochmal tippen"], chatThinking: ["Thinking …", "Denkt nach …"],
+  chatPlaceholder: ["Ask the cooking bot …", "Frag den Kochbot …"],
+  chatEmpty: ["Ask for a recipe, put one on the shopping list, or ask what comes next while cooking.",
+    "Frag nach einem Rezept, setz eins auf die Einkaufsliste oder frag beim Kochen, was als Nächstes kommt."],
+  chatNoAgent: ["No conversation agent yet. Add one under Settings → Voice assistants (for example Google Gemini or OpenAI), tick Monsieur Cuisine under its AI tools, and choose it under Configure → AI assistants.",
+    "Noch kein Gesprächsagent. Leg unter Einstellungen → Sprachassistenten einen an (zum Beispiel Google Gemini oder OpenAI), hake bei seinen KI-Werkzeugen Monsieur Cuisine an und wähle ihn unter Konfigurieren → KI-Assistenten."],
+  chat_not_found: ["This chat no longer exists.", "Diesen Chat gibt es nicht mehr."],
+  chat_agent_missing: ["The chosen agent is not available.", "Der gewählte Agent ist nicht verfügbar."],
+  chat_needs_user: ["Chats need a signed-in user.", "Chats brauchen einen angemeldeten Benutzer."],
   tabShopping: ["Shopping", "Einkauf"], tabPlanner: ["Planner", "Wochenplan"], list: ["List", "Liste"], newList: ["New list", "Neue Liste"], renameList: ["Rename", "Umbenennen"],
   deleteList: ["Delete list", "Liste löschen"], listName: ["List name", "Listenname"], saveList: ["Save", "Speichern"],
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
@@ -134,7 +145,7 @@ const aisleIcons = {
 };
 const tabIcons = {
   title: "silverware-fork-knife", lists: "heart-outline",
-  shopping: "cart-outline", planner: "calendar-week-outline",
+  shopping: "cart-outline", planner: "calendar-week-outline", chat: "chef-hat",
 };
 const simplify = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -291,7 +302,7 @@ class McRecipePanel extends HTMLElement {
         .sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 
         /* Segmented pill navigation bar: single row even at 360px phone width. */
-        #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:stretch;
+        #views{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:stretch;
           padding:4px;margin:10px 0 14px;border-radius:16px;
           background:color-mix(in srgb,var(--mc-text) 7%,var(--mc-surface));border:1px solid var(--mc-border)}
         #views button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
@@ -309,8 +320,24 @@ class McRecipePanel extends HTMLElement {
 
         #content[data-view]:not([data-view="title"]){display:block}
         #content[data-view="title"]>#shoppingPane,#content[data-view="title"]>#planPane,#content[data-view="title"]>#listsPane,
+        #content[data-view="title"]>#chatPane,#content[data-view="chat"]>:not(#chatPane),
         #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane),
         #content[data-view="lists"]>:not(#listsPane){display:none}
+
+        /* Cooking bot tab: chat picker, messages, and the input pinned to the bottom. */
+        .chat-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+        .chat-bar label{min-width:0}.chat-bar select{width:100%}.chat-bar button{margin:0}
+        #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;min-height:30vh}
+        #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+        #chatLog .user{align-self:flex-end;background:color-mix(in srgb,var(--mc-accent) 18%,var(--mc-surface));border-bottom-right-radius:6px}
+        #chatLog .assistant{align-self:flex-start;background:var(--mc-surface);border:1px solid var(--mc-border);border-bottom-left-radius:6px}
+        #chatLog .error{border-color:var(--error-color,#db4437)}
+        #chatLog .thinking{opacity:.65;font-style:italic}
+        #chatLog p.hint{color:var(--mc-muted);margin:24px 0;text-align:center}
+        #chatForm{display:flex;gap:8px;align-items:end;position:sticky;bottom:calc(6px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));
+          padding:8px;border-radius:22px;background:color-mix(in srgb,var(--mc-surface) 85%,transparent);backdrop-filter:blur(14px);border:1px solid var(--mc-border)}
+        #chatForm textarea{flex:1;resize:none;min-height:44px;max-height:40vh;font:inherit;border:0;background:transparent;color:inherit;padding:10px}
+        #chatForm button{margin:0}
 
         /* Recipes tab: search bar, photo-first recipe cards, inline action drawer. */
         #find,#import{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
@@ -673,7 +700,7 @@ class McRecipePanel extends HTMLElement {
       </style>
       <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
-      <nav id="views" hidden>${["title","lists","shopping","planner"].map(key => `<button type="button" data-page="${key}"><ha-icon icon="mdi:${tabIcons[key]}"></ha-icon><span>${this.t({shopping:"tabShopping", planner:"tabPlanner"}[key] || key)}</span></button>`).join("")}</nav>
+      <nav id="views" hidden>${["title","lists","shopping","planner","chat"].map(key => `<button type="button" data-page="${key}"><ha-icon icon="mdi:${tabIcons[key]}"></ha-icon><span>${this.t({shopping:"tabShopping", planner:"tabPlanner", chat:"tabChat"}[key] || key)}</span></button>`).join("")}</nav>
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
       <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button><ha-icon icon="mdi:magnify"></ha-icon>${this.t("search")}</button></form>
       <button id="newRecipe" type="button" class="ghost" hidden><ha-icon icon="mdi:plus"></ha-icon>${this.t("newRecipe")}</button>
@@ -709,7 +736,14 @@ class McRecipePanel extends HTMLElement {
       <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
-      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div><form id="editor" hidden novalidate></form></fieldset><output id="message" aria-live="polite"></output></main>`;
+      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
+      <section id="chatPane"><h2 class="sr">${this.t("tabChat")}</h2><div class="chat-bar"><label>${this.t("chatPick")} <select id="chatPick"></select></label>
+      <button id="chatNew" type="button" class="ghost"><ha-icon icon="mdi:plus"></ha-icon>${this.t("chatNew")}</button>
+      <label>${this.t("chatAgent")} <select id="chatAgent"></select></label>
+      <button id="chatDelete" type="button" class="ghost danger" hidden>${this.t("chatDelete")}</button></div>
+      <div id="chatLog" aria-live="polite"></div>
+      <form id="chatForm"><textarea id="chatText" rows="1" maxlength="4000" aria-label="${this.t("chatPlaceholder")}" placeholder="${this.t("chatPlaceholder")}"></textarea>
+      <button id="chatSend"><ha-icon icon="mdi:send"></ha-icon><span class="sr">${this.t("chatSend")}</span></button></form></section></div><form id="editor" hidden novalidate></form></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
     this.el("device").onchange = () => { this.attempt = null;
@@ -720,6 +754,15 @@ class McRecipePanel extends HTMLElement {
       button.onclick = () => this.go(button.dataset.page);
     });
     this.el("group").onchange = () => this.updateShopping();
+    this.el("chatNew").onclick = () => this.openChat(null);
+    this.el("chatPick").onchange = () => this.openChat(this.el("chatPick").value || null);
+    this.el("chatAgent").onchange = () => { try { localStorage.setItem("mc-chat-agent", this.el("chatAgent").value); } catch {} };
+    this.el("chatDelete").onclick = () => this.deleteChat();
+    this.el("chatForm").onsubmit = e => { e.preventDefault(); this.sendChat(); };
+    this.el("chatText").onkeydown = e => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.sendChat(); }
+    };
+    this.el("chatText").oninput = () => { const box = this.el("chatText"); box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
     this.el("listBack").onclick = () => this.run(() => this.loadListRecipes(this.listPage - 1));
     this.el("listMore").onclick = () => this.run(() => this.loadListRecipes(this.listPage + 1));
     this.el("renameList").onclick = () => this.listForm("rename");
@@ -789,7 +832,7 @@ class McRecipePanel extends HTMLElement {
     const path = location.pathname;
     if (path !== base && !path.startsWith(base + "/")) return null;
     const page = path.slice(base.length + 1).replace(/\/+$/, "");
-    return ["shopping","planner","lists"].includes(page) ? page : "title";
+    return ["shopping","planner","lists","chat"].includes(page) ? page : "title";
   }
   go(page) {
     const path = page === "title" ? base : base + "/" + page;
@@ -813,6 +856,7 @@ class McRecipePanel extends HTMLElement {
     if (page === "shopping") { this.shoppingSnapshot = null; this.copyTargets(); this.updateShopping(); }
     else clearTimeout(this.shoppingTimer);
     if (page === "planner") this.loadPlanner();
+    if (page === "chat") this.loadChats();
     if (page === "lists") this.loadLists().catch(err => this.message(this.t(err.translation_key === "list_write_failed" ? "list_write_failed" : "recipe_list_unavailable")));
     scroll.scrollTop = this.positions[page] || 0;
   }
@@ -821,6 +865,105 @@ class McRecipePanel extends HTMLElement {
       if (["scroll","auto"].includes(getComputedStyle(el).overflowY)) return el;
     }
     return document.scrollingElement;
+  }
+  // Cooking bot: the user's chats with a conversation agent, kept on the server.
+  agents() {
+    return Object.keys(this.ha.states).filter(id => id.startsWith("conversation."))
+      .map(id => ({id, name:this.ha.states[id].attributes.friendly_name || id}))
+      .sort((a, b) => (a.id === "conversation.home_assistant") - (b.id === "conversation.home_assistant") || a.name.localeCompare(b.name));
+  }
+  fillAgents(chosen) {
+    const agents = this.agents(), select = this.el("chatAgent");
+    let saved = null;
+    try { saved = localStorage.getItem("mc-chat-agent"); } catch {}
+    const pick = [chosen, saved, this.account?.chat_agent, agents[0]?.id].find(id => id && agents.some(a => a.id === id));
+    select.replaceChildren(...agents.map(a => new Option(a.name, a.id)));
+    if (pick) select.value = pick;
+    return agents.length;
+  }
+  async loadChats(keep = true) {
+    if (!this.account) return;
+    const request = this.chatRequest = Symbol();
+    try {
+      const chats = await this.ws("chats", {account:this.account.id});
+      if (request !== this.chatRequest) return;
+      this.chats = chats;
+      const current = keep && this.chat && chats.some(c => c.id === this.chat.id) ? this.chat.id : chats[0]?.id || null;
+      await this.openChat(current);
+    } catch (err) { this.message(this.t("failed") + ". " + (err.message || "")); }
+  }
+  async openChat(id) {
+    const pick = this.el("chatPick");
+    pick.replaceChildren(new Option(this.t("chatNew"), ""), ...(this.chats || []).map(c => new Option(c.title, c.id)));
+    pick.value = id || "";
+    this.chat = id ? await this.ws("chat_get", {account:this.account.id, chat_id:id}).catch(() => null) : null;
+    const delete_ = this.el("chatDelete");
+    delete_.hidden = !this.chat; delete delete_.dataset.armed; clearTimeout(delete_.disarm); delete_.textContent = this.t("chatDelete");
+    const hasAgents = this.fillAgents(this.chat?.agent_id);
+    this.renderChat(hasAgents);
+    this.el("chatText").disabled = this.el("chatSend").disabled = !hasAgents;
+  }
+  renderChat(hasAgents = true, pending = null) {
+    const log = this.el("chatLog");
+    const bubbles = [...(this.chat?.messages || []), ...(pending ? [pending] : [])].map(m => {
+      const div = document.createElement("div");
+      div.className = "bubble " + m.role + (m.error ? " error" : "") + (m.thinking ? " thinking" : "");
+      div.textContent = m.text;
+      return div;
+    });
+    if (!bubbles.length) {
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = this.t(hasAgents ? "chatEmpty" : "chatNoAgent");
+      bubbles.push(hint);
+    }
+    log.replaceChildren(...bubbles);
+    log.lastElementChild?.scrollIntoView({block:"end"});
+  }
+  async sendChat() {
+    const box = this.el("chatText"), text = box.value.trim();
+    if (!text || this.chatBusy || !this.account) return;
+    this.chatBusy = true;
+    const send = this.el("chatSend");
+    send.disabled = true;
+    const shown = {...(this.chat || {messages:[]})};
+    shown.messages = [...shown.messages, {role:"user", text}];
+    this.chat = shown;
+    box.value = ""; box.style.height = "auto";
+    this.renderChat(true, {role:"assistant", text:this.t("chatThinking"), thinking:true});
+    try {
+      const chat = await this.ws("chat_send", {account:this.account.id, chat_id:shown.id || undefined, text,
+        agent_id:this.el("chatAgent").value || undefined, language:this.ha.language});
+      this.chat = chat;
+      const known = (this.chats || []).filter(c => c.id !== chat.id);
+      this.chats = [{id:chat.id, title:chat.title, agent_id:chat.agent_id, updated:chat.updated}, ...known];
+      const pick = this.el("chatPick");
+      pick.replaceChildren(new Option(this.t("chatNew"), ""), ...this.chats.map(c => new Option(c.title, c.id)));
+      pick.value = chat.id;
+      this.el("chatDelete").hidden = false;
+      this.renderChat();
+    } catch (err) {
+      const key = Object.hasOwn(words, err.translation_key || "") ? err.translation_key : null;
+      shown.messages = [...shown.messages, {role:"assistant", text:key ? this.t(key) : this.t("failed") + ". " + (err.message || ""), error:true}];
+      this.chat = shown;
+      this.renderChat();
+      if (!shown.id) box.value = text;
+    } finally {
+      this.chatBusy = false; send.disabled = false; box.focus();
+    }
+  }
+  async deleteChat() {
+    const button = this.el("chatDelete");
+    if (!this.chat) return;
+    if (!button.dataset.armed) {
+      button.dataset.armed = "1"; button.textContent = this.t("chatConfirm");
+      clearTimeout(button.disarm);
+      button.disarm = setTimeout(() => { delete button.dataset.armed; button.textContent = this.t("chatDelete"); }, 4000);
+      return;
+    }
+    await this.ws("chat_delete", {account:this.account.id, chat_id:this.chat.id}).catch(() => {});
+    this.chat = null;
+    await this.loadChats(false);
   }
   async loadPlanner() {
     const account = this.account.id, request = this.planRequest = Symbol();
@@ -1017,6 +1160,7 @@ class McRecipePanel extends HTMLElement {
     this.positions = {};
     this.el("views").hidden = !this.account;
     this.el("days").replaceChildren();
+    this.chat = null; this.chats = []; this.el("chatLog").replaceChildren();
     this.shoppingSnapshot = null;
     this.el("groups").replaceChildren();
     this.pickRecipes = this.pickAccount = this.listed = null;

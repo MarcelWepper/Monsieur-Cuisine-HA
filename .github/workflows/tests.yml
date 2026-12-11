@@ -32,8 +32,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
-      - name: Exercise the German and English recipe panel
-        run: node --test tests/recipe_panel_browser.cjs
+      - name: Exercise the German and English recipe panel and kitchen card
+        run: node --test tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs
 
   home-assistant:
     runs-on: ubuntu-latest

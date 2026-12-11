@@ -13,7 +13,7 @@ import voluptuous as vol
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from .const import CONF_WAKE, CONF_WAKE_SWITCH
+from .const import CONF_ASLEEP_WATTS, CONF_WAKE, CONF_WAKE_SWITCH
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,11 +30,20 @@ def wake_schema(current) -> vol.Schema:
         vol.Required(CONF_WAKE, default=bool(current.get(CONF_WAKE))): bool,
         vol.Optional(CONF_WAKE_SWITCH, description={"suggested_value": current.get(CONF_WAKE_SWITCH)}):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="switch")),
+        vol.Optional(CONF_ASLEEP_WATTS, default=float(current.get(CONF_ASLEEP_WATTS) or ASLEEP_WATTS)):
+            selector.NumberSelector(selector.NumberSelectorConfig(
+                min=0.5, max=30, step=0.5, unit_of_measurement="W", mode=selector.NumberSelectorMode.BOX)),
     })
 
 
 def wake_options(user_input) -> dict:
-    return {CONF_WAKE: bool(user_input.get(CONF_WAKE)), CONF_WAKE_SWITCH: user_input.get(CONF_WAKE_SWITCH)}
+    return {CONF_WAKE: bool(user_input.get(CONF_WAKE)), CONF_WAKE_SWITCH: user_input.get(CONF_WAKE_SWITCH),
+            CONF_ASLEEP_WATTS: float(user_input.get(CONF_ASLEEP_WATTS) or ASLEEP_WATTS)}
+
+
+def asleep_watts(entry) -> float:
+    """Below this reading the Smart counts as asleep (option, 3 W by default)."""
+    return float((entry.options or {}).get(CONF_ASLEEP_WATTS) or ASLEEP_WATTS)
 
 
 def power_sensor(hass, switch: str) -> str | None:
@@ -63,7 +72,7 @@ def wake_switch(entry) -> str | None:
     return options.get(CONF_WAKE_SWITCH) if options.get(CONF_WAKE) else None
 
 
-def _asleep(hass, switch: str) -> bool:
+def _asleep(hass, switch: str, threshold: float = ASLEEP_WATTS) -> bool:
     plug = hass.states.get(switch)
     if plug is None:
         return False
@@ -80,7 +89,7 @@ def _asleep(hass, switch: str) -> bool:
         return False
     if reading.attributes.get("unit_of_measurement") == "kW":
         watts *= 1000
-    return watts < ASLEEP_WATTS
+    return watts < threshold
 
 
 async def _power_cycle(hass, switch: str) -> None:
@@ -93,10 +102,10 @@ async def _power_cycle(hass, switch: str) -> None:
         await asyncio.shield(hass.services.async_call("switch", "turn_on", target, blocking=True))
 
 
-async def wake_if_asleep(hass, switch: str, kitchen: str | None) -> bool:
+async def wake_if_asleep(hass, switch: str, kitchen: str | None, threshold: float = ASLEEP_WATTS) -> bool:
     """Power-cycle the plug if it shows a sleeping Smart; True when it did."""
     state = hass.states.get(kitchen) if kitchen else None
-    if (state is not None and state.state in ACTIVE) or not _asleep(hass, switch):
+    if (state is not None and state.state in ACTIVE) or not _asleep(hass, switch, threshold):
         return False
     _LOGGER.info("The Smart is asleep; switching %s off and on to wake it", switch)
     await _power_cycle(hass, switch)

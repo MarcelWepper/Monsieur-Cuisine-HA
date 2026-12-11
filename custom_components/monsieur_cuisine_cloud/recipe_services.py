@@ -69,7 +69,8 @@ async def _get(hass, call):
 async def _save(hass, call):
     extra = {"recipe_id": call.data["recipe_id"]} if "recipe_id" in call.data else {}
     action = "recipe_save" if extra else "recipe_create"
-    return await _run(hass, call, action=action, recipe=call.data["recipe"], private=call.data["private"], **extra)
+    return await _run(hass, call, action=action, recipe=call.data["recipe"], private=call.data["private"],
+                      split_amounts=call.data["split_amounts"], **extra)
 
 
 async def _delete(hass, call):
@@ -114,6 +115,7 @@ SERVICES = {
         vol.Required("recipe"): dict,
         vol.Optional("recipe_id"): _RECIPE_ID,
         vol.Optional("private", default=False): cv.boolean,
+        vol.Optional("split_amounts", default=True): cv.boolean,
     }, SupportsResponse.OPTIONAL),
     "delete_recipe": (_delete, {vol.Required("recipe_id"): _RECIPE_ID}, SupportsResponse.OPTIONAL),
     "repair_recipe": (_repair, {vol.Required("recipe_id"): _RECIPE_ID}, SupportsResponse.OPTIONAL),

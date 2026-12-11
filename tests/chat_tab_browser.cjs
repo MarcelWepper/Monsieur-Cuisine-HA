@@ -1,0 +1,107 @@
+// The recipe panel's Cooking bot tab: separate chats, sending, the agent choice, deleting.
+// Run with Playwright available to Node (see tools/browser_tests.sh); CHROME_FOR_TESTING is optional.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test } = require("node:test");
+const { chromium } = require("playwright");
+
+for (const language of ["en", "de"]) {
+  test("cooking bot chats: " + language, async t => {
+    const de = language === "de";
+    const browser = await chromium.launch({executablePath: process.env.CHROME_FOR_TESTING});
+    t.after(() => browser.close());
+    const page = await browser.newPage({viewport: {width: 390, height: 800}});
+    page.setDefaultTimeout(15000);
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.host !== "panel.test") return route.abort();
+      if (["/recipes.js", "/kitchen.js", "/cover.js"].includes(url.pathname)) {
+        return route.fulfill({path: path.join(__dirname, "../custom_components/monsieur_cuisine_cloud/www", url.pathname),
+          contentType: "text/javascript"});
+      }
+      return route.fulfill({contentType: "text/html",
+        body: '<mc-recipe-panel></mc-recipe-panel><script type="module" src="/recipes.js"></script>'});
+    });
+    await page.goto("https://panel.test/mc-recipes/chat");
+    await page.evaluate(() => customElements.whenDefined("mc-recipe-panel"));
+    await page.evaluate(lang => {
+      // Two chats on the server; the agent answers with what it was asked.
+      const chats = {
+        c1: {id: "c1", title: "Lauchsuppe", agent_id: "conversation.koch", updated: 2,
+             messages: [{role: "user", text: "Zutaten Lauchsuppe?"}, {role: "assistant", text: "Lauch, Hack, Brühe."}]},
+        c2: {id: "c2", title: "Einkauf", agent_id: "conversation.koch", updated: 1,
+             messages: [{role: "user", text: "Feta?"}, {role: "assistant", text: "Ja, 200 g."}]},
+      };
+      window.calls = [];
+      window.ha = {language: lang, user: {id: "user1"}, states: {
+        "conversation.home_assistant": {state: "", attributes: {friendly_name: "Home Assistant"}},
+        "conversation.koch": {state: "", attributes: {friendly_name: "Koch"}}},
+        callWS: async req => {
+          calls.push(req);
+          if (req.action === "accounts") return [{id: "A", name: "CY", write: true, devices: [], chat_agent: "conversation.koch"}];
+          if (req.action === "chats") return Object.values(chats).sort((a, b) => b.updated - a.updated)
+            .map(({messages, ...rest}) => ({...rest, count: messages.length}));
+          if (req.action === "chat_get") return chats[req.chat_id];
+          if (req.action === "chat_delete") { delete chats[req.chat_id]; return {done: true}; }
+          if (req.action === "chat_send") {
+            await new Promise(resolve => { window.answer = resolve; });
+            const chat = chats[req.chat_id] || {id: "c3", title: req.text, agent_id: req.agent_id, messages: []};
+            chat.messages = [...chat.messages, {role: "user", text: req.text}, {role: "assistant", text: "Echo: " + req.text}];
+            chat.updated = 3; chat.agent_id = req.agent_id;
+            chats[chat.id] = chat;
+            return chat;
+          }
+          if (req.action === "search") return {items: [], total: 0};
+          if (req.action === "lists") return [];
+          if (req.action === "list_memberships") return {};
+          return {};
+        }};
+      document.querySelector("mc-recipe-panel").hass = ha;
+    }, language);
+    const el = id => page.locator("#" + id);
+    const bubbles = () => el("chatLog").locator(".bubble").allTextContents();
+
+    // The tab opens the newest chat, with the agent it used.
+    await page.locator("[data-page=chat][aria-current=page]").waitFor();
+    assert.equal(await page.locator("[data-page=chat]").textContent(), de ? "Kochbot" : "Cooking bot");
+    await el("chatLog").getByText("Lauch, Hack, Brühe.").waitFor();
+    assert.deepEqual(await bubbles(), ["Zutaten Lauchsuppe?", "Lauch, Hack, Brühe."]);
+    assert.equal(await el("chatAgent").inputValue(), "conversation.koch");
+    assert.equal(await el("find").isVisible(), false);
+
+    // Switching shows the other chat; sending shows a pending answer, then the reply.
+    await el("chatPick").selectOption("c2");
+    await el("chatLog").getByText("Ja, 200 g.").waitFor();
+    await el("chatText").fill("Und Lauch?");
+    await el("chatText").press("Enter");
+    await el("chatLog").locator(".thinking").waitFor();
+    await page.evaluate(() => window.answer());
+    await el("chatLog").getByText("Echo: Und Lauch?").waitFor();
+    assert.deepEqual(await bubbles(), ["Feta?", "Ja, 200 g.", "Und Lauch?", "Echo: Und Lauch?"]);
+    const sent = await page.evaluate(() => calls.filter(c => c.action === "chat_send"));
+    assert.equal(sent[0].chat_id, "c2");
+    assert.equal(sent[0].agent_id, "conversation.koch");
+    assert.equal(sent[0].account, "A");
+
+    // A new chat starts empty and becomes its own entry; Shift+Enter writes a new line.
+    await el("chatNew").click();
+    assert.equal(await el("chatLog").locator(".hint").count(), 1);
+    await el("chatText").fill("Was kochen");
+    await el("chatText").press("Shift+Enter");
+    assert.equal(await el("chatText").inputValue(), "Was kochen\n");
+    await el("chatText").press("Enter");
+    await page.evaluate(() => window.answer());
+    await el("chatLog").getByText(/Echo: Was kochen/).waitFor();
+    assert.equal(await el("chatPick").inputValue(), "c3");
+    assert.equal(await el("chatPick").locator("option").count(), 4);
+
+    // Deleting needs a second tap.
+    await el("chatDelete").click();
+    assert.equal(await el("chatDelete").textContent(), de ? "Zum Löschen nochmal tippen" : "Tap again to delete");
+    await el("chatDelete").click();
+    await page.waitForFunction(() => document.querySelector("mc-recipe-panel").shadowRoot
+      .querySelectorAll("#chatPick option").length === 3);
+    await page.screenshot({path: path.join(process.env.SCREENSHOT_DIR || require("node:os").tmpdir(),
+      `chat-tab-${language}.png`), fullPage: true});
+  });
+}

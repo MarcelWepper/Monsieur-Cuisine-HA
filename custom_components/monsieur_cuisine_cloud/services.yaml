@@ -251,6 +251,10 @@ save_recipe:
       default: false
       selector:
         boolean:
+    split_amounts:
+      default: true
+      selector:
+        boolean:
     config_entry_id:
       selector:
         config_entry:

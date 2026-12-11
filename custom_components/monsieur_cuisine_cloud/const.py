@@ -85,3 +85,16 @@ DATA_FLOW_STARTS = "flow_starts"
 DATA_FLOW_FINISHING = "flow_finishing"
 # Merker, dass die Empfangs-Adresse (HTTP-View) registriert ist
 DATA_VIEW_REGISTERED = "view_registered"
+
+# Options for AI assistants (1.15.0): the recipe tools any conversation agent can use, and the
+# to-do list (for example Bring!) that recipes go to.
+CONF_AI_TOOLS = "ai_tools"
+CONF_AI_ACCESS = "ai_access"          # read | shopping | full
+CONF_AI_INSTRUCTIONS = "ai_instructions"
+CONF_CHAT_AGENT = "chat_agent"        # default agent of the Cooking bot tab
+CONF_SHOPPING_LIST = "shopping_list"
+CONF_LIST_STYLE = "list_style"        # auto | products | lines
+CONF_SKIP_STAPLES = "skip_staples"
+CONF_ASLEEP_WATTS = "asleep_watts"
+AI_ACCESS_LEVELS = ("read", "shopping", "full")
+LIST_STYLES = ("auto", "products", "lines")

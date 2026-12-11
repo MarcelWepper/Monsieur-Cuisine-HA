@@ -1,0 +1,128 @@
+"""Chats with a conversation agent in the recipe panel's Cooking bot tab.
+
+Every Home Assistant user has their own chats, kept in a store on the server so that the phone and
+the computer show the same ones. Home Assistant forgets a conversation after five minutes; when a
+chat continues later, its recent messages go to the agent as context.
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
+from homeassistant.util.ulid import ulid_now
+
+from .const import DOMAIN
+
+MAX_CHATS = 50
+MAX_MESSAGES = 200
+# Home Assistant keeps a conversation for 5 minutes; stay a little below.
+FRESH_SECONDS = 4 * 60
+HISTORY_MESSAGES = 20
+HISTORY_CHARS = 6000
+_DATA = f"{DOMAIN}_chats"
+
+
+def _store(hass: HomeAssistant) -> tuple[asyncio.Lock, Store]:
+    if _DATA not in hass.data:
+        hass.data[_DATA] = (asyncio.Lock(), Store(hass, 1, f"{DOMAIN}.chats", private=True, atomic_writes=True))
+    return hass.data[_DATA]
+
+
+async def _load(hass: HomeAssistant) -> dict[str, dict[str, dict]]:
+    return await _store(hass)[1].async_load() or {}
+
+
+def _summary(chat: dict) -> dict:
+    return {"id": chat["id"], "title": chat["title"], "agent_id": chat.get("agent_id"),
+            "updated": chat["updated"], "count": len(chat["messages"])}
+
+
+def history_prompt(messages: list[dict]) -> str | None:
+    """The earlier part of a chat, for an agent that no longer remembers it."""
+    lines: list[str] = []
+    size = 0
+    for message in reversed(messages[-HISTORY_MESSAGES:]):
+        line = f"{'User' if message['role'] == 'user' else 'You'}: {message['text']}"
+        if size + len(line) > HISTORY_CHARS:
+            break
+        lines.insert(0, line)
+        size += len(line)
+    if not lines:
+        return None
+    return "This conversation continues an earlier chat. Its last messages were:\n" + "\n".join(lines)
+
+
+async def _converse(*args, **kwargs):
+    from homeassistant.components.conversation import async_converse
+
+    return await async_converse(*args, **kwargs)
+
+
+async def chat_command(hass: HomeAssistant, user, context, msg: dict) -> Any:
+    """chats, chat_get, chat_send, chat_rename and chat_delete for the signed-in user."""
+    if user is None or getattr(user, "id", None) is None:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_needs_user")
+    lock, store = _store(hass)
+    action, chat_id = msg["action"], msg.get("chat_id")
+    if action == "chats":
+        mine = (await _load(hass)).get(user.id, {})
+        return sorted((_summary(chat) for chat in mine.values()), key=lambda chat: chat["updated"], reverse=True)
+    if action == "chat_get":
+        chat = (await _load(hass)).get(user.id, {}).get(chat_id or "")
+        if chat is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_not_found")
+        return chat
+    if action in ("chat_delete", "chat_rename"):
+        async with lock:
+            data = await _load(hass)
+            mine = data.get(user.id, {})
+            if chat_id not in mine:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_not_found")
+            if action == "chat_delete":
+                mine.pop(chat_id)
+            else:
+                mine[chat_id]["title"] = msg["name"]
+            data[user.id] = mine
+            await store.async_save(data)
+        return {"done": True}
+    # chat_send
+    text = (msg.get("text") or "").strip()
+    if not text:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+    data = await _load(hass)
+    chat = data.get(user.id, {}).get(chat_id or "")
+    if chat_id and chat is None:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_not_found")
+    now = time.time()
+    if chat is None:
+        chat = {"id": ulid_now(), "title": " ".join(text.split())[:60], "agent_id": msg.get("agent_id"),
+                "conversation_id": None, "updated": now, "messages": []}
+    agent_id = msg.get("agent_id") or chat.get("agent_id")
+    fresh = chat["conversation_id"] and now - chat["updated"] < FRESH_SECONDS and agent_id == chat.get("agent_id")
+    try:
+        result = await _converse(
+            hass, text, chat["conversation_id"] if fresh else None, context,
+            language=msg.get("language") or hass.config.language, agent_id=agent_id,
+            extra_system_prompt=None if fresh else history_prompt(chat["messages"]))
+    except ValueError as err:  # unknown agent
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_agent_missing") from err
+    speech = (result.response.speech or {}).get("plain", {}).get("speech") or ""
+    reply = {"role": "assistant", "text": speech, "at": time.time()}
+    if result.response.response_type.value == "error":
+        reply["error"] = True
+    async with lock:
+        data = await _load(hass)
+        mine = data.setdefault(user.id, {})
+        stored = mine.get(chat["id"], chat)
+        stored["messages"] = (stored["messages"] + [{"role": "user", "text": text, "at": now}, reply])[-MAX_MESSAGES:]
+        stored.update(conversation_id=result.conversation_id, agent_id=agent_id, updated=time.time())
+        mine[stored["id"]] = stored
+        if len(mine) > MAX_CHATS:
+            for old in sorted(mine.values(), key=lambda item: item["updated"])[:len(mine) - MAX_CHATS]:
+                mine.pop(old["id"])
+        await store.async_save(data)
+    return stored

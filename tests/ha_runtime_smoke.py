@@ -713,6 +713,16 @@ class CyprusAccount(IsolatedAsyncioTestCase):
             done = await command("shopping_add", recipe_ids=[501, 502], targets=["local", "lidl"], target="todo.einkauf")
         self.assertEqual((added, done["local"]["added"], done["lidl"]["error"]),
                          (["200 g Linsen"], 1, "shopping_write_failed"))
+        # Option: staples such as salt stay off the list.
+        salty = {"name": "Suppe", "servingSizes": [{"id": 3, "ingredientGroups": [{"ingredients": [
+            {"amount": "100", "unit": "g", "name": "Linsen"}, {"amount": "1", "unit": "TL", "name": "Salz"}]}]}]}
+        added.clear()
+        with patch.object(self.hass.config_entries, "async_get_entry",
+                          MagicMock(return_value=MagicMock(options={"skip_staples": True, "list_style": "lines"}))), \
+                patch("homeassistant.helpers.entity_registry.async_get", return_value=registry), \
+                patch.object(client, "get_recipe", AsyncMock(return_value=salty)):
+            done = await command("shopping_add", recipe_ids=[503], targets=["local"], target="todo.einkauf")
+        self.assertEqual((added, done["local"]["skipped_staples"]), (["100 g Linsen"], 1))
         # A catalogue recipe can be read with its device settings; nothing is written.
         catalogue = {"id": 5, "name": "Linsen &amp; mehr", "source": "official", "averageRating": 4.4,
                      "servingSizes": [{"id": 1, "amount": 4, "ingredientGroups": [

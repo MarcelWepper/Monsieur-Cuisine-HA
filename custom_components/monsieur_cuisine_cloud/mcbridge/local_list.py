@@ -167,7 +167,15 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
 
 # Bring!'s German article names (public list web.getbring.com/locale/articles.de-DE.json, read
 # 2026-12-11), lower-case name → shown name. Only these land in a supermarket section.
-_BRING = json.loads((Path(__file__).parent / "bring_articles_de.json").read_text(encoding="utf-8"))
+# Read on first use, not at import: Home Assistant imports this inside its event loop.
+_BRING: dict[str, str] = {}
+
+
+def load_bring_articles() -> dict[str, str]:
+    """Read the article list once (a file read: Home Assistant calls it in an executor)."""
+    if not _BRING:
+        _BRING.update(json.loads((Path(__file__).parent / "bring_articles_de.json").read_text(encoding="utf-8")))
+    return _BRING
 # Recipe words that are a different Bring! article (checked live on 2026-12-11).
 _BRING_ALIAS = {
     "eigelb": "Eier", "eiweiß": "Eier", "eiweiss": "Eier", "ei": "Eier",
@@ -188,6 +196,7 @@ _BRING_ALIAS = {
 
 def bring_name(name: str) -> str:
     """The Bring! article for an ingredient, or its plain name when Bring! has none."""
+    load_bring_articles()
     base = re.sub(r"\s*\([^)]*\)", "", product(name)).split(",")[0]
     base = re.split(r"\s+oder\s+", base)[0].strip() or name
     key = base.casefold()

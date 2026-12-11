@@ -55,7 +55,7 @@ from .const import (
 )
 from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, loaded_runtimes
-from .wake import wake_if_asleep, wake_switch
+from .wake import asleep_watts, wake_if_asleep, wake_switch
 from .pairing_issue import remove_pairing_issues, sync_pairing_issues
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -259,7 +259,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
         except Exception:  # keep the original setup error
             _LOGGER.exception("Stopping the live connection after a failed setup failed")
         raise
+    # Recipe tools for AI assistants (option, on by default; an agent still has to pick them).
+    from .llm_api import remove_api, sync_api
+    sync_api(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(_entry_updated))
+    entry.async_on_unload(lambda: remove_api(hass, entry.entry_id))
     return True
+
+
+async def _entry_updated(hass: HomeAssistant, entry: McConfigEntry) -> None:
+    from .llm_api import sync_api
+    sync_api(hass, entry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: McConfigEntry) -> None:
@@ -303,7 +313,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
         if user is None:
             raise Unauthorized(context=call.context)
         if not user.is_admin:
-            device_entry = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, device_id)})
+            device_entry = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, device_id), entry.entry_id)
             if not device_entry or not any(
                 item.config_entry_id == entry.entry_id and user.permissions.check_entity(item.entity_id, POLICY_CONTROL)
                 for item in er.async_entries_for_device(er.async_get(hass), device_entry.id)
@@ -343,7 +353,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
             device_id, allow_switch=call.data[ATTR_CONNECT_IF_NEEDED],
             fresh_since=time.time() - LIVE_STALE_AFTER.total_seconds(),
             connect=lambda: client.connect_smart(device_id, pairing["token"]),
-            wake=(lambda: wake_if_asleep(hass, plug, kitchen)) if plug else None,
+            wake=(lambda: wake_if_asleep(hass, plug, kitchen, asleep_watts(entry))) if plug else None,
         )
     except McApiError as err:
         _LOGGER.warning("The Smart connection request was declined: %s, %s", _service_reason(err), err.message)
