@@ -12,6 +12,7 @@ Stand der Verifikation (11.10.2026):
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 import json as jsonlib
 import logging
 import time
@@ -368,6 +369,15 @@ class McClient:
         if not isinstance(data, dict) or not isinstance(data.get("weeklyPlanner"), list):
             raise McApiError(200, message="Unexpected weekly planner response")
         return data
+
+    async def plan_recipe(self, recipe_id: int, day: date) -> None:
+        """Put a recipe on a day of the weekly planner (the website's own call)."""
+        await self._request("POST", "api/v1/users/weeklyPlanner",
+                            json={"recipeId": recipe_id, "plannedTime": f"{day.isoformat()} 00:00:00"})
+
+    async def change_planned(self, entries: list[dict]) -> None:
+        """Move (``plannedTime`` and ``status`` True) or remove (``status`` False) planner entries by entry id."""
+        await self._request("PATCH", "api/v1/users/weeklyPlanner", json=entries)
 
     # --- Custom recipe lists & favourites ----------------------------------
     async def _request_encrypted(self, method: str, path: str, *, params: dict | None = None,

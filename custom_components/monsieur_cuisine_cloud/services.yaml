@@ -334,3 +334,86 @@ get_weekly_planner:
       selector:
         config_entry:
           integration: monsieur_cuisine_cloud
+
+add_to_weekly_planner:
+  fields:
+    recipe_id:
+      required: true
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    date:
+      required: true
+      example: "2026-12-12"
+      selector:
+        date:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+move_in_weekly_planner:
+  fields:
+    entry_id:
+      required: true
+      example: 123456
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    date:
+      required: true
+      example: "2026-12-13"
+      selector:
+        date:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+remove_from_weekly_planner:
+  fields:
+    entry_id:
+      required: true
+      example: 123456
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+set_recipe_cover:
+  fields:
+    recipe_id:
+      required: true
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    image_path:
+      example: "/media/soup.png"
+      selector:
+        text:
+    image_url:
+      example: "http://192.168.1.10:8000/soup.png"
+      selector:
+        text:
+          type: url
+    ai_generated:
+      default: true
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud

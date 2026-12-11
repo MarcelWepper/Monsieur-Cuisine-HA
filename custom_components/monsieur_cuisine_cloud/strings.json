@@ -549,6 +549,82 @@
           "description": "Required when more than one account is loaded."
         }
       }
+    },
+    "add_to_weekly_planner": {
+      "name": "Add to weekly planner",
+      "description": "Adds a recipe to a day in the Monsieur Cuisine weekly planner.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of the recipe to plan."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day for the planned recipe (YYYY-MM-DD)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "move_in_weekly_planner": {
+      "name": "Move in weekly planner",
+      "description": "Moves a planned recipe entry to another day in the weekly planner.",
+      "fields": {
+        "entry_id": {
+          "name": "Planner entry ID",
+          "description": "Entry ID from get_weekly_planner."
+        },
+        "date": {
+          "name": "New date",
+          "description": "New day for the planned recipe (YYYY-MM-DD)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "remove_from_weekly_planner": {
+      "name": "Remove from weekly planner",
+      "description": "Removes a planned recipe entry from the weekly planner.",
+      "fields": {
+        "entry_id": {
+          "name": "Planner entry ID",
+          "description": "Entry ID from get_weekly_planner."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "set_recipe_cover": {
+      "name": "Set recipe cover photo",
+      "description": "Replaces the cover photo of an own recipe from a local file or URL, centre-cropped and resized for the Smart (admin only).",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of the own recipe to update."
+        },
+        "image_path": {
+          "name": "Image file path",
+          "description": "Local path under allowlist_external_dirs or /media (up to 15 MB)."
+        },
+        "image_url": {
+          "name": "Image URL",
+          "description": "HTTP or HTTPS URL of the image (LAN addresses allowed, up to 15 MB)."
+        },
+        "ai_generated": {
+          "name": "AI-generated image",
+          "description": "Marks the uploaded cover photo as AI-generated."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
     }
   },
   "options": {
@@ -681,6 +757,18 @@
     "planner_unavailable": {
       "message": "Weekly planner unavailable"
     },
+    "planner_write_failed": {
+      "message": "Monsieur Cuisine did not accept the planner change."
+    },
+    "cover_path_not_allowed": {
+      "message": "This file path is not in Home Assistant's allowed directories."
+    },
+    "cover_download_failed": {
+      "message": "The cover image could not be downloaded."
+    },
+    "cover_image_invalid": {
+      "message": "The cover image could not be read or encoded."
+    },
     "recipe_list_unavailable": {
       "message": "Your recipe list could not be loaded. Try searching again."
     },
@@ -770,7 +858,7 @@
     "ai_access": {
       "options": {
         "read": "Read only: recipes, shopping list, planner, cooking status",
-        "shopping": "Also fill the shopping list, add favourites and open recipes on the Smart",
+        "shopping": "Also fill the shopping list, add favourites, plan meals and open recipes on the Smart",
         "full": "Also create, change and delete own recipes"
       }
     },

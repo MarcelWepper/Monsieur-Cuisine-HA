@@ -55,6 +55,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
 
         self.requests = []
         self.list_writes = []
+        self.planner_writes = []
         self.shopping = {
             "shoppingListRecipes": [{"id": 41, "recipe": {"ingredients": [
                 {"id": 7, "amount": "½", "unit": "cup", "name": "peas", "isTicked": False}]}}],
@@ -163,6 +164,10 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                 data = self.shopping
             elif "/weeklyPlanner/detail/" in request.path:
                 data = self.planner
+            elif request.path.rstrip("/").endswith("/weeklyPlanner"):
+                body = await request.json()
+                self.planner_writes.append((request.method, body))
+                data = {}
             elif request.path.rstrip("/").endswith("/recipes"):
                 if request.method == "POST":
                     self.writes.append(await request.json())
@@ -460,6 +465,24 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         await account.async_refresh()
         self.assertTrue(todo.available)
         self.assertEqual(todo.todo_items, [])
+
+        today = date.today()
+        d1 = (today + timedelta(days=1)).isoformat()
+        d2 = (today + timedelta(days=2)).isoformat()
+        await self.hass.services.async_call(
+            DOMAIN, "add_to_weekly_planner", {"recipe_id": 18, "date": d1},
+            blocking=True, return_response=True)
+        await self.hass.services.async_call(
+            DOMAIN, "move_in_weekly_planner", {"entry_id": 2, "date": d2},
+            blocking=True, return_response=True)
+        await self.hass.services.async_call(
+            DOMAIN, "remove_from_weekly_planner", {"entry_id": 2},
+            blocking=True, return_response=True)
+        self.assertEqual(self.planner_writes, [
+            ("POST", {"recipeId": 18, "plannedTime": f"{d1} 00:00:00"}),
+            ("PATCH", [{"id": 2, "plannedTime": f"{d2} 00:00:00", "status": True}]),
+            ("PATCH", [{"id": 2, "status": False}]),
+        ])
 
     async def test_private_import_verifies_image_ingredients_and_steps(self):
         image = base64.b64encode(bytes.fromhex("ffd8ffe0ffd9")).decode()

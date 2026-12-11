@@ -104,4 +104,72 @@ for (const language of ["en", "de"]) {
     await page.screenshot({path: path.join(process.env.SCREENSHOT_DIR || require("node:os").tmpdir(),
       `chat-tab-${language}.png`), fullPage: true});
   });
+
+  test("planner tab add and remove dish: " + language, async t => {
+    const de = language === "de";
+    const browser = await chromium.launch({executablePath: process.env.CHROME_FOR_TESTING});
+    t.after(() => browser.close());
+    const page = await browser.newPage({viewport: {width: 390, height: 800}});
+    page.setDefaultTimeout(15000);
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.host !== "panel.test") return route.abort();
+      if (["/recipes.js", "/kitchen.js", "/cover.js"].includes(url.pathname)) {
+        return route.fulfill({path: path.join(__dirname, "../custom_components/monsieur_cuisine_cloud/www", url.pathname),
+          contentType: "text/javascript"});
+      }
+      return route.fulfill({contentType: "text/html",
+        body: '<mc-recipe-panel></mc-recipe-panel><script type="module" src="/recipes.js"></script>'});
+    });
+    await page.goto("https://panel.test/mc-recipes/planner");
+    await page.evaluate(() => customElements.whenDefined("mc-recipe-panel"));
+    await page.evaluate(lang => {
+      const tomorrow = new Date(Date.now() + 86400000);
+      const dayStr = [tomorrow.getFullYear(), String(tomorrow.getMonth() + 1).padStart(2, "0"), String(tomorrow.getDate()).padStart(2, "0")].join("-");
+      window.planDay = dayStr;
+      window.planned = [];
+      window.calls = [];
+      window.ha = {language: lang, user: {id: "user1"}, states: {},
+        callWS: async req => {
+          calls.push(req);
+          if (req.action === "accounts") return [{id: "A", name: "DE", write: true, devices: []}];
+          if (req.action === "search") return {items: [{id: 42, title: "Tomatensuppe", source: "own"}], total: 1};
+          if (req.action === "shopping") return {categories: [], recipes: [], version: "v1"};
+          if (req.action === "planner") return [...window.planned];
+          if (req.action === "planner_add") {
+            window.planned.push({entry_id: 91, id: req.recipe_id, title: "Tomatensuppe", day: req.day, duration: 25});
+            return {done: true};
+          }
+          if (req.action === "planner_remove") {
+            window.planned = window.planned.filter(e => e.entry_id !== req.entry_id);
+            return {done: true};
+          }
+          return {};
+        }};
+      document.querySelector("mc-recipe-panel").hass = ha;
+    }, language);
+    const el = id => page.locator("#" + id);
+
+    // Form is visible even when planner is empty.
+    await el("planForm").waitFor();
+    assert.equal(await el("planRecipe").inputValue(), "42");
+    const targetDay = await page.evaluate(() => window.planDay);
+    await el("planDate").fill(targetDay);
+    await el("planAdd").click();
+    await el("days").getByText("Tomatensuppe").waitFor();
+    const adds = await page.evaluate(() => calls.filter(c => c.action === "planner_add"));
+    assert.equal(adds.length, 1);
+    assert.equal(adds[0].recipe_id, 42);
+    assert.equal(adds[0].day, targetDay);
+
+    // Remove requires a second tap (armed confirmation).
+    const removeBtn = el("days").locator(".plan-remove").first();
+    await removeBtn.click();
+    assert.equal(await removeBtn.textContent(), de ? "Zum Bestätigen erneut tippen" : "Tap again to confirm");
+    assert.equal(await page.evaluate(() => calls.filter(c => c.action === "planner_remove").length), 0);
+    await removeBtn.click();
+    await page.waitForFunction(() => window.calls.filter(c => c.action === "planner_remove").length === 1);
+    const removes = await page.evaluate(() => calls.filter(c => c.action === "planner_remove"));
+    assert.equal(removes[0].entry_id, 91);
+  });
 }

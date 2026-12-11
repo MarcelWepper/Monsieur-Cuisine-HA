@@ -123,6 +123,19 @@ from `config_flow.py` must also be stubbed or loaded there.
   `chat_delete`): store `monsieur_cuisine_cloud.chats` keyed by user id; `chat._converse` wraps
   `conversation.async_converse` (patch it in tests: the HA harness has no `hassil`). A chat older than
   4 minutes is sent with `extra_system_prompt` holding its last 20 messages.
+- **Weekly planner writes (1.15.0, not yet verified live on `mc-api`).** Website JS routes:
+  `POST api/v1/users/weeklyPlanner` with `{"recipeId": int, "plannedTime": "YYYY-MM-DD 00:00:00"}`;
+  move via `PATCH api/v1/users/weeklyPlanner` with `[{"id": entry_id, "plannedTime": "YYYY-MM-DD 00:00:00", "status": true}]`;
+  remove via the same `PATCH` with `[{"id": entry_id, "status": false}]`. `id` is the planner entry
+  id (`row["id"]`), not the recipe id. Days outside `[today - 7d, today + 400d]` are rejected.
+  Panel actions `planner_add`/`planner_move`/`planner_remove`, HA actions `add_to_weekly_planner`/
+  `move_in_weekly_planner`/`remove_from_weekly_planner`, and LLM tools `add_to_planner`/
+  `move_planned`/`remove_planned` (in the `shopping` tier).
+- **Recipe cover action (1.15.0, `cover_image.py`, `set_recipe_cover`).** Admin-only action that
+  reads `image_path` (checked via `hass.config.is_allowed_path`, max 15 MB) or downloads `image_url`
+  (http/https, LAN allowed, 20 s timeout, max 15 MB), centre-crops and resizes via Pillow to
+  1560×945 and 780×473 (quality 88 down to 60 if > 2.8M base64 chars), and delegates to the panel's
+  `cover` action (keeping `recipe_id` and list memberships).
   Options (all under **Configure**): `ai_tools`, `ai_access` (read | shopping | full, tool sets in
   `llm_api._LEVELS`), `ai_instructions` (appended to the API prompt), `shopping_list` (default
   to-do list for `local`), `list_style` (auto | products | lines), `skip_staples` (uses

@@ -84,7 +84,7 @@ Both are read from the account at a calm interval (every 30 minutes):
 - **Shopping list → to-do list.** Two sources in one list: the ingredients of the
   planned recipes and freely added entries. Quantities are taken over as **text**
   (they may contain fraction glyphs like ½/¼). Lines can be ticked off and free
-  items deleted in Home Assistant; the weekly planner stays read-only.
+  items deleted in Home Assistant; meals can be added, moved and removed in the weekly planner.
 - **Weekly planner → calendar.** Planned recipes appear as **all-day events** (the
   planner knows only days, no times), with the recipe name as the title and
   link/duration in the description.
@@ -126,7 +126,8 @@ Assistant shows the response in **Recipe request**. On the Cyprus Smart the priv
   via the cloud** (checked on the real device, see above) – only locally on the
   device.
 - Checking off the shopping list and deleting free items: active through the
-  companion app's routes. Creating planner entries: not yet active.
+  companion app's routes. Weekly planner entries can be added (`POST api/v1/users/weeklyPlanner`),
+  moved and removed (`PATCH api/v1/users/weeklyPlanner`).
 
 ### Smart capabilities by region
 

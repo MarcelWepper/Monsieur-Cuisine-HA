@@ -549,6 +549,82 @@
           "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
+    },
+    "add_to_weekly_planner": {
+      "name": "Zum Wochenplan hinzufügen",
+      "description": "Plant ein Rezept für einen Tag im Monsieur-Cuisine-Wochenplan ein.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID des Rezepts, das eingeplant werden soll."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Tag für das geplante Rezept (JJJJ-MM-TT)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "move_in_weekly_planner": {
+      "name": "Im Wochenplan verschieben",
+      "description": "Verschiebt einen geplanten Eintrag auf einen anderen Tag im Wochenplan.",
+      "fields": {
+        "entry_id": {
+          "name": "Wochenplan-Eintrags-ID",
+          "description": "Eintrags-ID aus get_weekly_planner."
+        },
+        "date": {
+          "name": "Neues Datum",
+          "description": "Neuer Tag für das geplante Rezept (JJJJ-MM-TT)."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "remove_from_weekly_planner": {
+      "name": "Aus Wochenplan entfernen",
+      "description": "Entfernt einen geplanten Eintrag aus dem Wochenplan.",
+      "fields": {
+        "entry_id": {
+          "name": "Wochenplan-Eintrags-ID",
+          "description": "Eintrags-ID aus get_weekly_planner."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "set_recipe_cover": {
+      "name": "Rezept-Titelbild setzen",
+      "description": "Ersetzt das Titelbild eines eigenen Rezepts aus einer lokalen Datei oder URL, mittig zugeschnitten und für den Smart skaliert (nur Admins).",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID des eigenen Rezepts."
+        },
+        "image_path": {
+          "name": "Bild-Dateipfad",
+          "description": "Lokaler Pfad unter allowlist_external_dirs oder /media (max. 15 MB)."
+        },
+        "image_url": {
+          "name": "Bild-URL",
+          "description": "HTTP- oder HTTPS-URL des Bildes (LAN-Adressen erlaubt, max. 15 MB)."
+        },
+        "ai_generated": {
+          "name": "KI-generiertes Bild",
+          "description": "Markiert das hochgeladene Titelbild als KI-generiert."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {
@@ -681,6 +757,18 @@
     "planner_unavailable": {
       "message": "Wochenplan nicht verfügbar"
     },
+    "planner_write_failed": {
+      "message": "Monsieur Cuisine hat die Wochenplan-Änderung nicht angenommen."
+    },
+    "cover_path_not_allowed": {
+      "message": "Dieser Dateipfad liegt nicht in den freigegebenen Verzeichnissen von Home Assistant."
+    },
+    "cover_download_failed": {
+      "message": "Das Titelbild konnte nicht heruntergeladen werden."
+    },
+    "cover_image_invalid": {
+      "message": "Das Titelbild konnte nicht gelesen oder kodiert werden."
+    },
     "recipe_list_unavailable": {
       "message": "Deine Rezeptliste konnte nicht geladen werden. Bitte suche erneut."
     },
@@ -770,7 +858,7 @@
     "ai_access": {
       "options": {
         "read": "Nur lesen: Rezepte, Einkaufsliste, Wochenplan, Kochstatus",
-        "shopping": "Auch Einkaufsliste füllen, Favoriten hinzufügen und Rezepte auf dem Smart öffnen",
+        "shopping": "Auch Einkaufsliste füllen, Favoriten hinzufügen, Mahlzeiten planen und Rezepte auf dem Smart öffnen",
         "full": "Auch eigene Rezepte anlegen, ändern und löschen"
       }
     },

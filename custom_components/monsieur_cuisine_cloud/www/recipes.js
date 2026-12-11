@@ -4,7 +4,10 @@ import {prepareCover} from "./cover.js";
 const base = "/mc-recipes";
 
 const words = {
-  planner: ["Weekly planner", "Wochenplan"], own: ["Own recipe", "Eigenes Rezept"], importLink: ["Import from a link", "Aus Link importieren"],
+  planner: ["Weekly planner", "Wochenplan"], own: ["Own recipe", "Eigenes Rezept"],
+  planRecipe: ["Recipe", "Rezept"], planDate: ["Date", "Datum"],
+  planAdd: ["Add", "Planen"], planMove: ["Move", "Verschieben"],
+  planner_write_failed: ["Monsieur Cuisine did not accept the planner change.", "Monsieur Cuisine hat die Wochenplan-Änderung nicht angenommen."], importLink: ["Import from a link", "Aus Link importieren"],
   found: ["Results", "Treffer"], planEmpty: ["No planned recipes in the next 30 days.", "Keine geplanten Rezepte in den nächsten 30 Tagen."],
   planner_unavailable: ["Weekly planner unavailable", "Wochenplan nicht verfügbar"],
   photo: ["Cover image (optional, at least 1560 × 945)", "Titelbild (optional, mindestens 1560 × 945)"],
@@ -327,6 +330,12 @@ class McRecipePanel extends HTMLElement {
         /* Cooking bot tab: chat picker, messages, and the input pinned to the bottom. */
         .chat-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
         .chat-bar label{min-width:0}.chat-bar select{width:100%}.chat-bar button{margin:0}
+        .plan-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin:0 0 14px}
+        .plan-bar label{min-width:0;margin:0}.plan-bar select,.plan-bar input{width:100%}.plan-bar button{margin:0}
+        @media(max-width:560px){.plan-bar{grid-template-columns:minmax(0,1fr)}}
+        .plan-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
+        .plan-edit input[type=date]{width:auto;min-height:44px;flex:1 1 9rem}
+        .plan-edit button{margin:0}
         #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;min-height:30vh}
         #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
         #chatLog .user{align-self:flex-end;background:color-mix(in srgb,var(--mc-accent) 18%,var(--mc-surface));border-bottom-right-radius:6px}
@@ -736,7 +745,7 @@ class McRecipePanel extends HTMLElement {
       <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
-      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
+      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><form id="planForm" class="plan-bar" hidden><label>${this.t("planRecipe")} <select id="planRecipe"></select></label><label>${this.t("planDate")} <input id="planDate" type="date" required></label><button id="planAdd" class="pick">${this.t("planAdd")}</button></form><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
       <section id="chatPane"><h2 class="sr">${this.t("tabChat")}</h2><div class="chat-bar"><label>${this.t("chatPick")} <select id="chatPick"></select></label>
       <button id="chatNew" type="button" class="ghost"><ha-icon icon="mdi:plus"></ha-icon>${this.t("chatNew")}</button>
       <label>${this.t("chatAgent")} <select id="chatAgent"></select></label>
@@ -758,6 +767,7 @@ class McRecipePanel extends HTMLElement {
     this.el("chatPick").onchange = () => this.openChat(this.el("chatPick").value || null);
     this.el("chatAgent").onchange = () => { try { localStorage.setItem("mc-chat-agent", this.el("chatAgent").value); } catch {} };
     this.el("chatDelete").onclick = () => this.deleteChat();
+    this.el("planForm").onsubmit = e => { e.preventDefault(); this.addPlanned(); };
     this.el("chatForm").onsubmit = e => { e.preventDefault(); this.sendChat(); };
     this.el("chatText").onkeydown = e => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.sendChat(); }
@@ -965,15 +975,39 @@ class McRecipePanel extends HTMLElement {
     this.chat = null;
     await this.loadChats(false);
   }
+  async addPlanned() {
+    const recipeId = Number(this.el("planRecipe").value);
+    const day = this.el("planDate").value;
+    if (!recipeId || !day) return;
+    await this.run(async () => {
+      await this.ws("planner_add", {account:this.account.id, recipe_id:recipeId, day});
+      await this.loadPlanner();
+    });
+  }
   async loadPlanner() {
     const account = this.account.id, request = this.planRequest = Symbol();
     const days = this.el("days"), hero = this.el("today"), head = this.el("planHead");
+    const form = this.el("planForm"), recipePick = this.el("planRecipe"), datePick = this.el("planDate");
+    const iso = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+    const today = iso(new Date());
+    form.hidden = !this.account?.write;
+    if (!datePick.value) datePick.value = today;
     hero.replaceChildren(); head.textContent = "";
     days.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
     try {
-      const [rows, shopping] = await Promise.all([this.ws("planner", {account}),
-        this.ws("shopping", {account}).catch(() => null)]);
+      const [rows, shopping, own] = await Promise.all([
+        this.ws("planner", {account}),
+        this.ws("shopping", {account}).catch(() => null),
+        this.account?.write ? this.ws("search", {account, query:""}).catch(() => null) : Promise.resolve(null),
+      ]);
       if (this.planRequest !== request || this.account?.id !== account) return;
+      if (this.account?.write && own?.items) {
+        const prev = recipePick.value;
+        const ownItems = own.items.filter(item => item.id && (!item.source || item.source === "own"));
+        const sourceItems = ownItems.length ? ownItems : own.items.filter(item => item.id);
+        recipePick.replaceChildren(...sourceItems.map(item => new Option(item.title, String(item.id))));
+        if (prev && Array.from(recipePick.options).some(opt => opt.value === prev)) recipePick.value = prev;
+      }
       days.replaceChildren();
       if (!rows.length) { days.append(this.emptyBox("calendar-blank-outline", this.t("planEmpty"))); return; }
       const ingredients = new Map((shopping?.recipes || []).map(group => [simplify(group.name), group.items]));
@@ -981,8 +1015,6 @@ class McRecipePanel extends HTMLElement {
       const open = (shopping?.categories || []).reduce((sum, group) => sum + group.items.filter(item => !item.done).length, 0);
       head.textContent = [rows.length + " " + this.t(rows.length === 1 ? "dish" : "dishes"), minutes ? this.t("cookTime") + " " + this.minutes(minutes) : "",
         shopping ? open + " " + this.t("openItems") : ""].filter(Boolean).join(" · ");
-      const iso = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-      const today = iso(new Date());
       const planned = Map.groupBy ? Map.groupBy(rows, row => row.day) : rows.reduce((map, row) => map.set(row.day, [...(map.get(row.day) || []), row]), new Map());
       const first = today < rows[0].day ? today : rows[0].day;
       const cursor = new Date(first + "T12:00:00"), last = new Date(rows.at(-1).day + "T12:00:00");
@@ -1099,6 +1131,39 @@ class McRecipePanel extends HTMLElement {
       links.append(pick);
     }
     if (links.childElementCount && !compact) body.append(links);
+    if (!compact && recipe.entry_id && this.account?.write) {
+      const edit = document.createElement("div");
+      edit.className = "plan-edit";
+      const moveDate = document.createElement("input");
+      moveDate.type = "date"; moveDate.className = "plan-move-date"; moveDate.value = recipe.day || "";
+      moveDate.setAttribute("aria-label", this.t("planDate"));
+      const moveBtn = document.createElement("button");
+      moveBtn.type = "button"; moveBtn.className = "ghost plan-move"; moveBtn.textContent = this.t("planMove");
+      moveBtn.onclick = () => {
+        if (!moveDate.value) return;
+        this.run(async () => {
+          await this.ws("planner_move", {account:this.account.id, entry_id:recipe.entry_id, day:moveDate.value});
+          await this.loadPlanner();
+        });
+      };
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button"; removeBtn.className = "ghost danger plan-remove"; removeBtn.textContent = this.t("remove");
+      removeBtn.onclick = () => {
+        if (!removeBtn.dataset.armed) {
+          removeBtn.dataset.armed = "1"; removeBtn.textContent = this.t("confirmAgain");
+          clearTimeout(removeBtn.disarm);
+          removeBtn.disarm = setTimeout(() => { delete removeBtn.dataset.armed; removeBtn.textContent = this.t("remove"); }, 4000);
+          return;
+        }
+        clearTimeout(removeBtn.disarm);
+        this.run(async () => {
+          await this.ws("planner_remove", {account:this.account.id, entry_id:recipe.entry_id});
+          await this.loadPlanner();
+        });
+      };
+      edit.append(moveDate, moveBtn, removeBtn);
+      body.append(edit);
+    }
     const items = compact ? null : ingredients.get(simplify(recipe.title));
     if (items?.length) {
       const box = document.createElement("details"), summary = document.createElement("summary"), list = document.createElement("ul");

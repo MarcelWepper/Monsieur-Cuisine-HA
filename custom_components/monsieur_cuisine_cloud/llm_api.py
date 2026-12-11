@@ -21,6 +21,7 @@ from homeassistant.helpers import llm
 from .const import CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_SHOPPING_LIST, DOMAIN
 
 _RECIPE_ID = probatio.All(probatio.Coerce(int), probatio.Range(min=1))
+_DATE = probatio.All(str, probatio.Match(r"^\d{4}-\d{2}-\d{2}$"))
 _READ = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True)
 _WRITE = llm.ToolAnnotations(read_only=False, destructive=False)
 _UNREGISTER = "llm_api_unregister"
@@ -37,6 +38,8 @@ Monsieur Cuisine Smart kitchen machine. Answer in the user's language, briefly.
   amounts such as spoons and spices into their own step before the programme step by itself.
 - Never remove or tick off items on the shopping list unless the user asks.
 - After open_recipe_on_smart the user confirms on the machine.
+- Plan a recipe with add_to_planner using today's date from the context; use get_weekly_planner to
+  find entry_ids to move or remove.
 - A cooking status of "unavailable" means the machine is off or in standby; that is normal."""
 
 
@@ -188,6 +191,45 @@ class GetWeeklyPlanner(_McTool):
         return _without(await _call(hass, self.entry_id, llm_context, "get_weekly_planner"), "image")
 
 
+class AddToPlanner(_McTool):
+    name = "add_to_planner"
+    description = "Add a recipe to a day (YYYY-MM-DD) of the Monsieur Cuisine weekly planner."
+    parameters = probatio.Schema({
+        probatio.Required("recipe_id"): _RECIPE_ID,
+        probatio.Required("date", description="Day as YYYY-MM-DD"): _DATE,
+    })
+    annotations = _WRITE
+
+    async def run(self, hass, llm_context, args):
+        return await _call(hass, self.entry_id, llm_context, "add_to_weekly_planner",
+                           {"recipe_id": args["recipe_id"], "date": args["date"]})
+
+
+class MovePlanned(_McTool):
+    name = "move_planned"
+    description = "Move a planned recipe entry (entry_id from get_weekly_planner) to another day (YYYY-MM-DD)."
+    parameters = probatio.Schema({
+        probatio.Required("entry_id"): _RECIPE_ID,
+        probatio.Required("date", description="New day as YYYY-MM-DD"): _DATE,
+    })
+    annotations = _WRITE
+
+    async def run(self, hass, llm_context, args):
+        return await _call(hass, self.entry_id, llm_context, "move_in_weekly_planner",
+                           {"entry_id": args["entry_id"], "date": args["date"]})
+
+
+class RemovePlanned(_McTool):
+    name = "remove_planned"
+    description = "Remove a planned recipe entry (entry_id from get_weekly_planner) from the weekly planner."
+    parameters = probatio.Schema({probatio.Required("entry_id"): _RECIPE_ID})
+    annotations = llm.ToolAnnotations(read_only=False, destructive=True, idempotent=True)
+
+    async def run(self, hass, llm_context, args):
+        return await _call(hass, self.entry_id, llm_context, "remove_from_weekly_planner",
+                           {"entry_id": args["entry_id"]})
+
+
 class GetCookingStatus(_McTool):
     name = "get_cooking_status"
     description = ("What the Monsieur Cuisine Smart is cooking now: recipe, current step, its text, time "
@@ -256,7 +298,8 @@ class AddToFavourites(_McTool):
 # What each access level (option) offers; every level includes the ones before it.
 _LEVELS = {
     "read": (SearchRecipes, GetRecipe, GetShoppingList, GetWeeklyPlanner, GetCookingStatus, GetFavourites),
-    "shopping": (AddToShoppingList, OpenRecipeOnSmart, AddToFavourites),
+    "shopping": (AddToShoppingList, OpenRecipeOnSmart, AddToFavourites,
+                 AddToPlanner, MovePlanned, RemovePlanned),
     "full": (SaveRecipe, DeleteRecipe),
 }
 TOOLS = tuple(tool for tools in _LEVELS.values() for tool in tools)

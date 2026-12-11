@@ -6,14 +6,22 @@ panel's WebSocket command.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlparse
 
+import aiohttp
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
+from .cover_image import render_cover
+
+MAX_COVER_DOWNLOAD_BYTES = 15 * 1024 * 1024
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 _ACCOUNT = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -101,6 +109,81 @@ async def _planner(hass, call):
     return {"entries": await _run(hass, call, action="planner")}
 
 
+async def _planner_add(hass, call):
+    return await _run(hass, call, action="planner_add", recipe_id=call.data["recipe_id"],
+                      day=call.data["date"].isoformat())
+
+
+async def _planner_move(hass, call):
+    return await _run(hass, call, action="planner_move", entry_id=call.data["entry_id"],
+                      day=call.data["date"].isoformat())
+
+
+async def _planner_remove(hass, call):
+    return await _run(hass, call, action="planner_remove", entry_id=call.data["entry_id"])
+
+
+def _read_local_cover(path: str) -> bytes:
+    file_path = Path(path)
+    if file_path.stat().st_size > MAX_COVER_DOWNLOAD_BYTES:
+        raise ValueError("Cover file exceeds 15 MB")
+    return file_path.read_bytes()
+
+
+async def _download_cover(hass: HomeAssistant, url: str) -> bytes:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
+    session = async_get_clientsession(hass)
+    timeout = aiohttp.ClientTimeout(total=20)
+    try:
+        async with session.get(url, timeout=timeout) as resp:
+            if resp.status != 200:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
+            chunks = bytearray()
+            async for chunk in resp.content.iter_chunked(65536):
+                chunks.extend(chunk)
+                if len(chunks) > MAX_COVER_DOWNLOAD_BYTES:
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
+            return bytes(chunks)
+    except HomeAssistantError:
+        raise
+    except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed") from err
+
+
+async def _set_cover(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    user = await _user(hass, call)
+    if not user.is_admin:
+        raise Unauthorized
+    image_path = call.data.get("image_path")
+    image_url = call.data.get("image_url")
+    if bool(image_path) == bool(image_url):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cover_image_invalid")
+    if image_path:
+        if not hass.config.is_allowed_path(image_path):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_path_not_allowed")
+        try:
+            raw = await hass.async_add_executor_job(_read_local_cover, image_path)
+        except (OSError, ValueError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_image_invalid") from err
+    else:
+        raw = await _download_cover(hass, image_url)
+    try:
+        cover = await hass.async_add_executor_job(render_cover, raw)
+    except ValueError as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_image_invalid") from err
+    result = await _run(
+        hass, call, action="cover", recipe_id=call.data["recipe_id"],
+        private_cover={**cover, "ai_generated": call.data["ai_generated"]},
+    )
+    return {
+        "recipe_id": call.data["recipe_id"],
+        "status": (result or {}).get("status"),
+        "image": (result or {}).get("image"),
+    }
+
+
 SERVICES = {
     "search_recipes": (_search, {
         vol.Optional("query", default=""): vol.All(cv.string, vol.Length(max=200)),
@@ -128,6 +211,23 @@ SERVICES = {
     }, SupportsResponse.OPTIONAL),
     "clear_shopping_list": (_clear, {}, SupportsResponse.OPTIONAL),
     "get_weekly_planner": (_planner, {}, SupportsResponse.ONLY),
+    "add_to_weekly_planner": (_planner_add, {
+        vol.Required("recipe_id"): _RECIPE_ID,
+        vol.Required("date"): cv.date,
+    }, SupportsResponse.OPTIONAL),
+    "move_in_weekly_planner": (_planner_move, {
+        vol.Required("entry_id"): _RECIPE_ID,
+        vol.Required("date"): cv.date,
+    }, SupportsResponse.OPTIONAL),
+    "remove_from_weekly_planner": (_planner_remove, {
+        vol.Required("entry_id"): _RECIPE_ID,
+    }, SupportsResponse.OPTIONAL),
+    "set_recipe_cover": (_set_cover, {
+        vol.Required("recipe_id"): _RECIPE_ID,
+        vol.Exclusive("image_path", "cover_source"): cv.string,
+        vol.Exclusive("image_url", "cover_source"): cv.string,
+        vol.Optional("ai_generated", default=True): cv.boolean,
+    }, SupportsResponse.OPTIONAL),
 }
 
 

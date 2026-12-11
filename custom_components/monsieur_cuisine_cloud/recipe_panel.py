@@ -1,7 +1,7 @@
 """Authenticated account discovery, private recipe search and reviewed draft creation."""
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from homeassistant.util import dt as dt_util
 from time import monotonic
 from uuid import uuid4
@@ -303,6 +303,7 @@ PANEL_FIELDS = {
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
                                      "recipe_new", "recipe_create",
                                      "recipe_delete", "catalog_get", "shopping_add",
+                                     "planner_add", "planner_move", "planner_remove",
                                      "chats", "chat_get", "chat_send", "chat_rename", "chat_delete")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
     vol.Optional("targets", default=["lidl"]): vol.All([vol.In(("lidl", "local"))], vol.Length(min=1, max=2)),
@@ -311,6 +312,8 @@ PANEL_FIELDS = {
     vol.Optional("split_amounts", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
+    vol.Optional("entry_id"): int,
+    vol.Optional("day"): vol.All(str, vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
     vol.Optional("name"): vol.All(str, vol.Length(min=1, max=100)),
     vol.Optional("recipe_item"): int, vol.Optional("version"): str,
     vol.Optional("account"): str, vol.Optional("query", default=""): vol.All(str, vol.Length(max=200)),
@@ -416,6 +419,34 @@ async def run_command(hass, connection, msg):
         connection.send_result(msg["id"], await _replace_cover(hass, runtime["client"], msg))
         await runtime["coordinator"].async_request_refresh()
         return
+    if action in ("planner_add", "planner_move", "planner_remove"):
+        if not account_allowed(hass, user, account, POLICY_CONTROL):
+            raise Unauthorized
+        client = runtime["client"]
+        today = dt_util.now().date()
+        try:
+            if action in ("planner_add", "planner_move"):
+                day = date.fromisoformat(msg.get("day") or "")
+                if day < today - timedelta(days=7) or day > today + timedelta(days=400):
+                    raise ValueError("Planner day out of range")
+            if action == "planner_add":
+                recipe_id = msg.get("recipe_id")
+                if not isinstance(recipe_id, int) or recipe_id < 1:
+                    raise ValueError("Missing recipe_id")
+                await client.plan_recipe(recipe_id, day)
+            else:
+                entry_id = msg.get("entry_id")
+                if not isinstance(entry_id, int) or entry_id < 1:
+                    raise ValueError("Missing entry_id")
+                if action == "planner_move":
+                    await client.change_planned([{"id": entry_id, "plannedTime": f"{day.isoformat()} 00:00:00", "status": True}])
+                else:
+                    await client.change_planned([{"id": entry_id, "status": False}])
+        except (McApiError, aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="planner_write_failed") from err
+        await runtime["account"].async_refresh()
+        connection.send_result(msg["id"], {"done": True})
+        return
     if action.startswith("list"):
         connection.send_result(msg["id"], await _list_command(hass, user, account, runtime["client"], msg))
         return
@@ -464,6 +495,7 @@ async def run_command(hass, connection, msg):
         if planner is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="planner_unavailable")
         result = sorted([{**_summary(row.get("recipe") or {}, "planner"),
+                          "entry_id": row.get("id"),
                           "day": str(row["plannedTime"])[:10],
                           "title": plain((row.get("recipe") or {}).get("name"))}
                          for row in planner if row.get("plannedTime")], key=lambda item: item["day"])

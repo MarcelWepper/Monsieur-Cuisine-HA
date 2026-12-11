@@ -94,11 +94,13 @@ async def test_access_level_and_house_rules(hass: HomeAssistant, config_entry, m
     instance = await llm.async_get_api(hass, f"{DOMAIN}-{config_entry.entry_id}", _context())
     names = {tool.name for tool in instance.tools}
     assert "search_recipes" in names and "get_cooking_status" in names
-    assert not names & {"save_recipe", "delete_recipe", "add_to_shopping_list", "open_recipe_on_smart"}
+    assert not names & {"save_recipe", "delete_recipe", "add_to_shopping_list", "open_recipe_on_smart",
+                        "add_to_planner", "move_planned", "remove_planned"}
     assert "Hack 7 Minuten anbraten." in instance.api_prompt
     assert "cannot create, change or delete" in instance.api_prompt
 
     hass.config_entries.async_update_entry(config_entry, options={**config_entry.options, "ai_access": "shopping"})
     instance = await llm.async_get_api(hass, f"{DOMAIN}-{config_entry.entry_id}", _context())
     names = {tool.name for tool in instance.tools}
-    assert "add_to_shopping_list" in names and "save_recipe" not in names
+    assert {"add_to_shopping_list", "add_to_planner", "move_planned", "remove_planned"} <= names
+    assert "save_recipe" not in names

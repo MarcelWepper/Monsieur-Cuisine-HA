@@ -8,17 +8,25 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 - **AI assistants.** The integration offers its recipe tools to any conversation agent (Google Gemini,
   OpenAI, Anthropic, Ollama, …): tick **Monsieur Cuisine** under **AI tools** in the agent's
-  settings. Eleven tools: search, read, save and delete recipes, read and fill the shopping list,
-  weekly planner, the Smart's cooking status, open a recipe on the Smart, favourites. They run the
-  integration's actions with the caller's context, so the same permission checks apply. No API key
-  is part of the integration; users bring their own AI service.
+  settings. Fourteen tools: search, read, save and delete recipes, read and fill the shopping list,
+  read and edit the weekly planner (add, move, remove), the Smart's cooking status, open a recipe
+  on the Smart, favourites. They run the integration's actions with the caller's context, so the
+  same permission checks apply. No API key is part of the integration; users bring their own AI
+  service.
 - **Cooking bot tab** in the panel: chat with a conversation agent, with separate chats that are
   kept per Home Assistant user on the server (up to 50 chats of 200 messages). When a chat continues
   after Home Assistant has forgotten the conversation (five minutes), its recent messages go to the
   agent as context. The agent it starts with is an option.
 - **Configure → AI assistants:** turn the tools on or off; choose what assistants may do (read only;
-  also shopping list, favourites and the Smart; or also create, change and delete own recipes);
-  write cooking preferences that go to every assistant using the tools.
+  also shopping list, favourites, plan meals and the Smart; or also create, change and delete own
+  recipes); write cooking preferences that go to every assistant using the tools.
+- **Weekly planner editing:** add, move and remove meals from the Planner tab, via actions
+  (`add_to_weekly_planner`, `move_in_weekly_planner`, `remove_from_weekly_planner`), or through the
+  AI assistant tools (`add_to_planner`, `move_planned`, `remove_planned`). `get_weekly_planner` now
+  returns each row's `entry_id`.
+- **`set_recipe_cover` action (admin only):** replace an own recipe's cover photo from a local file
+  (`image_path`, under `allowlist_external_dirs` or `/media`) or URL (`image_url`, including LAN
+  addresses), centre-cropped and resized to 1560×945 and 780×473 in-place.
 - **Configure → Shopping list:** the Home Assistant to-do list that recipes go to (for example
   Bring! or Local To-do), used by the panel, `add_to_shopping_list` without `target` and the AI
   tools; how items are written (automatic, product names, or one line per ingredient); and whether
