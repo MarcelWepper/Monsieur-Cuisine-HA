@@ -23,7 +23,7 @@ const words = {
   cancel: ["Cancel", "Abbrechen"], removeFromList: ["Remove from list", "Von der Liste nehmen"],
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
   removedFromList: ["Removed from", "Entfernt aus"], all: ["All", "Alle"], listFilter: ["Show list", "Liste anzeigen"], changePhoto: ["Change photo", "Foto ändern"],
-  photoChanged: ["New photo saved", "Neues Foto gespeichert"], toSmart: ["Put on the Smart", "Auf den Smart bringen"],
+  photoChanged: ["New photo saved", "Neues Foto gespeichert"], toSmart: ["Put on the Smart", "Auf den Smart bringen"], cook: ["Cook", "Kochen"],
   onSmart: ["Now in My Recipes on the Smart", "Jetzt unter Meine Rezepte auf dem Smart"],
   photo_would_lose_data: ["This recipe has extra portion sizes or step details that would be lost. Change its photo in the Monsieur Cuisine app.", "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Ändere das Foto in der Monsieur-Cuisine-App."], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
   recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
@@ -121,6 +121,7 @@ class McRecipePanel extends HTMLElement {
         this.accounts = await this.ws("accounts");
         this.options("account", this.accounts);
         if (this.accounts.length === 1) this.el("account").value = this.accounts[0].id;
+        this.el("account").closest("label").hidden = this.accounts.length === 1;
         await this.changeAccount();
         if (!this.accounts.length) this.message(this.t("none"));
       });
@@ -490,6 +491,75 @@ class McRecipePanel extends HTMLElement {
           .tile:hover,.rcard:hover,.day:hover,#items>button:hover,#items>button:hover .media img,.rcard:hover .media img{transform:none!important}
           .skeleton *{animation:none!important}
         }
+        /* Look: warm accent, calm header, photo-first two-column grid on phones. */
+        :host{--mc-accent:#e4572e;--mc-accent-strong:#c9431d;--primary-color:#e4572e;
+          --mc-border:color-mix(in srgb,var(--mc-text) 8%,transparent);
+          --mc-shadow:0 1px 2px rgb(0 0 0/.04),0 8px 24px -12px rgb(0 0 0/.18)}
+        header{background:color-mix(in srgb,var(--mc-bg) 88%,transparent);backdrop-filter:blur(14px);color:var(--mc-text);
+          box-shadow:none;border-bottom:1px solid var(--mc-border);padding:8px 12px}
+        .brand-icon{background:linear-gradient(135deg,#f0663f,#c83a2e);color:#fff;width:32px;height:32px;border-radius:10px;--mdc-icon-size:20px}
+        h1{font-size:1.15rem}
+        main{padding:8px 12px 24px}
+        #views{margin:4px 0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--mc-text) 6%,var(--mc-bg))}
+        #views button{border-radius:999px}
+        #views button[aria-current=page]{border-color:transparent;background:color-mix(in srgb,var(--mc-text) 3%,var(--mc-surface))}
+        @media(prefers-color-scheme:dark){#views button[aria-current=page]{background:color-mix(in srgb,var(--mc-text) 14%,var(--mc-surface))}}
+        #content section{padding:0;margin:0 0 14px;background:none;border:0;box-shadow:none;border-radius:0}
+        #open:enabled,#save:enabled,#privateSave:enabled,.pick:enabled,#find button:enabled,#import button:enabled{
+          border:1px solid var(--mc-accent);background:var(--mc-accent);color:#fff}
+        #open:enabled:hover,#save:enabled:hover,#privateSave:enabled:hover,.pick:enabled:hover,#find button:enabled:hover,#import button:enabled:hover{
+          background:var(--mc-accent-strong)}
+        #photoTools:has(#privateSave:enabled)~#save:enabled{color:var(--mc-text)}
+        button,a.button,label.button{border-radius:999px}
+
+        /* One-line search. */
+        #find{flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 4px 4px 6px;border-radius:999px;background:var(--mc-surface);
+          border:1px solid var(--mc-border);box-shadow:var(--mc-shadow)}
+        #find label{flex:1 1 auto;min-width:0;font-size:0}
+        #find #query{margin:0;border:0;background:transparent;box-shadow:none;min-height:40px;font-size:16px}
+        #find button{flex:none;width:42px;height:42px;min-height:42px;padding:0;font-size:0;--mdc-icon-size:22px}
+        #filter{margin:10px 0 0}
+        .chip{min-height:36px;background:var(--mc-surface);border-color:var(--mc-border)}
+        .chip[aria-checked=true]{background:var(--mc-text);border-color:var(--mc-text);color:var(--mc-bg)}
+
+        /* Result and list cards: two across on a phone, photo first. */
+        #items,.rgrid{grid-template-columns:repeat(auto-fill,minmax(min(10rem,calc(50% - 5px)),1fr));gap:10px;grid-auto-flow:row dense;align-items:stretch}
+        #items>button[aria-pressed]{border-radius:16px}
+        #items>button[aria-pressed] .media,.rcard .media{aspect-ratio:4/3}
+        #items>button[aria-pressed] .card-body{padding:8px 10px 10px;gap:3px}
+        #items>button[aria-pressed] strong,.rcard h3{font-size:.95rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;
+          -webkit-box-orient:vertical;overflow:hidden;hyphens:auto}
+        #items>button[aria-pressed] small{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .rcard{border-radius:16px}
+        .rcard .body{padding:8px 10px 10px;gap:8px}
+        .rcard .meta{font-size:12.5px}
+        .rcard .actions{gap:6px}
+        .rcard .actions .pick{flex:1 1 100%;min-height:40px}
+        .rcard .actions>.icon-link,.rcard .actions>.remove{flex:1 1 0;min-width:0;min-height:40px;padding:0;gap:0}
+        .rcard .actions .txt{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+        .rcard .actions>.remove[data-armed]{flex:1 1 100%;padding:6px 10px;font-size:13px}
+        .rcard details{background:none;border:0}
+        .rcard details>summary{justify-content:center;min-height:36px;padding:4px;font-size:13px;color:var(--mc-muted)}
+        .rcard details>.chips{padding:4px 0 0;gap:6px}
+        .rcard details .chip{max-width:100%;font-size:13px;padding:4px 10px}
+        .badge{left:8px;bottom:8px;font-size:12px;padding:3px 8px}
+
+        /* Favourites: compact list tiles; the first picture only, uncropped. */
+        #listsPane h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+        .tiles{gap:10px;padding:2px 2px 8px;scrollbar-width:none}
+        .tile{flex-basis:8.4rem;padding:0 0 4px;gap:6px;border:0;border-radius:14px;background:none}
+        .tile:not([aria-pressed=true]):enabled:hover{background:none;box-shadow:none}
+        .tile[aria-pressed=true]{background:none}
+        .tile .art{aspect-ratio:1560/945;border-radius:14px;outline:2px solid transparent;outline-offset:-2px;--mdc-icon-size:30px}
+        .tile[aria-pressed=true] .art{outline-color:var(--mc-accent);box-shadow:0 0 0 2px var(--mc-accent)}
+        .tile .art[data-count]>img{grid-area:1/1/3/3}
+        .tile .art[data-count]>img~img{display:none}
+        .tile strong{font-size:13.5px;padding:0 2px}
+        .tile small{font-size:12px;padding:0 2px}
+        .tile.add .art{border-width:1.5px}
+        .list-bar{margin:4px 0}
+        .list-bar h3{font-size:1.1rem}
+        .list-bar button{min-height:36px;padding:4px 12px;font-size:13px}
       </style>
       <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
@@ -1235,7 +1305,7 @@ class McRecipePanel extends HTMLElement {
     if (meta.length) body.append(this.node("p", "meta", meta.join(" · ")));
     const actions = this.node("div", "actions");
     if (recipe.id && this.account.devices.length) {
-      const pick = this.node("button", "pick", this.t("select"));
+      const pick = this.node("button", "pick", this.t("cook"));
       pick.type = "button";
       pick.onclick = async () => { await this.run(() => this.pick(recipe)); this.choose(recipe); };
       actions.append(pick);
@@ -1244,7 +1314,8 @@ class McRecipePanel extends HTMLElement {
     if (url) {
       const link = this.node("a", "button ghost icon-link");
       link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
-      link.append(this.icon("open-in-new"), this.t("web"));
+      link.title = this.t("web");
+      link.append(this.icon("open-in-new"), this.node("span", "txt", this.t("web")));
       actions.append(link);
     }
     const photo = this.photoButton(recipe, () => this.loadListRecipes(this.listPage));
@@ -1252,8 +1323,9 @@ class McRecipePanel extends HTMLElement {
     if (publish) actions.append(publish);
     if (photo) actions.append(photo);
     if (this.account.write && recipe.translation_id != null) {
-      const remove = this.node("button", "ghost danger remove", this.t("remove"));
-      remove.type = "button";
+      const remove = this.node("button", "ghost danger remove");
+      remove.type = "button"; remove.title = this.t("remove");
+      remove.append(this.icon("trash-can-outline"), this.node("span", "txt", this.t("remove")));
       remove.onclick = () => this.confirmTwice(remove, "remove",
         () => this.listWrite({action:"list_remove", list_id:listId, translation_id:recipe.translation_id}));
       actions.append(remove);
@@ -1302,7 +1374,8 @@ class McRecipePanel extends HTMLElement {
     if (!own || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
     const label = this.node("label", "button ghost icon-link file-btn"), input = document.createElement("input");
     input.type = "file"; input.accept = "image/*"; input.setAttribute("aria-label", this.t("changePhoto"));
-    label.append(this.icon("image-edit-outline"), this.t("changePhoto"), input);
+    label.title = this.t("changePhoto");
+    label.append(this.icon("image-edit-outline"), this.node("span", "txt", this.t("changePhoto")), input);
     input.onchange = () => this.run(async () => {
       const file = input.files[0];
       input.value = "";
@@ -1361,14 +1434,16 @@ class McRecipePanel extends HTMLElement {
   }
   // Destructive list actions need a second tap within five seconds; no browser dialog.
   confirmTwice(button, label, action) {
+    const restore = () => { delete button.dataset.armed; button.replaceChildren(...button.original); };
     if (button.dataset.armed === this.account?.id) {
-      clearTimeout(button.disarm); delete button.dataset.armed; button.textContent = this.t(label);
+      clearTimeout(button.disarm); restore();
       this.run(action);
       return;
     }
+    if (!button.dataset.armed) button.original = [...button.childNodes];
     // Armed for this account only: an account switch disarms it.
     button.dataset.armed = this.account.id; button.textContent = this.t("confirmAgain");
-    button.disarm = setTimeout(() => { delete button.dataset.armed; button.textContent = this.t(label); }, 5000);
+    button.disarm = setTimeout(restore, 5000);
   }
   // To-do lists that can take a copy: create, update and descriptions (Local To-do can, our own list cannot).
   copyTargets() {

@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.6.0] – 2026-12-11
+
+### Changed
+- New look for the sidebar panel: warm accent colour, plain header, one-line search, two photo
+  cards side by side on phones, a single **Cook** button with icon buttons for web, photo and
+  remove, and compact list tiles.
+- The kitchen status box is hidden while nothing is cooking, and the account picker while there
+  is only one account.
+
 ## [1.5.3] – 2026-12-10
 
 ### Added

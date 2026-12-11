@@ -124,7 +124,10 @@ class McKitchenView extends HTMLElement {
     }).format(timestamp) : "";
     show("last", last && (de ? "Letzte Gerätemeldung " : "Last device update ") + last);
     // Without a cooking state the status stays one compact line above the recipes.
-    section.classList.toggle("idle", !states[stateKey] && !attrs.recipe && !timer);
+    const idle = !states[stateKey] && !attrs.recipe && !timer;
+    section.classList.toggle("idle", idle);
+    // Nothing is cooking: keep the screen for the recipes.
+    this.hidden = idle;
   }
 }
 
