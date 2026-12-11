@@ -19,6 +19,7 @@ from .mcbridge.account import aisle, search_key, shopping_groups, planner_window
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
+from .mcbridge.steps import portionsgroesse_waehlen
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
 from .wake import wake_switch
@@ -94,6 +95,23 @@ def _summary(recipe, source='own'):
             "status": recipe.get("status")}
 
 
+def _catalog_view(recipe) -> dict:
+    """A catalogue recipe with its ingredients, steps and device settings, for reading only."""
+    size = portionsgroesse_waehlen(recipe, None) or {}
+    steps = [{"title": plain(step.get("title") or step.get("name")), "text": plain(step.get("description")),
+              **{key: step[key] for key in ("mode", "deviceSetting") if step.get(key)}}
+             for step in size.get("steps") or []]
+    ingredients = [" ".join(plain(part) for part in (i.get("amount"), i.get("unit"), i.get("name")) if part)
+                   for group in size.get("ingredientGroups") or [] for i in group.get("ingredients") or []]
+    return {"id": recipe.get("id"), "title": plain(recipe.get("title") or recipe.get("name")),
+            "source": recipe.get("source"), "servings": size.get("amount"),
+            "serving_unit": plain(size.get("unit") or size.get("servingUnit")),
+            "preparation_min": size.get("preparationTime"), "ready_in_min": size.get("readyInTime"),
+            "ratings": {key: value for key, value in recipe.items()
+                        if any(word in key.lower() for word in ("rating", "review", "score", "like", "cooked"))},
+            "ingredients": ingredients, "steps": steps, "fields": sorted(recipe)}
+
+
 def _shopping_view(shopping) -> dict:
     """The shopping list as the panel shows it, with a fingerprint of exactly that view.
 
@@ -128,7 +146,7 @@ def _journal(hass, entry_id):
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
                                      "recipe_new", "recipe_create",
-                                     "recipe_delete")),
+                                     "recipe_delete", "catalog_get")),
     vol.Optional("new_cover", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
@@ -198,6 +216,15 @@ async def panel_command(hass, connection, msg):
         if action in ("recipe_save", "recipe_create", "recipe_delete"):
             await runtime["coordinator"].async_request_refresh()
         return
+    if action == "catalog_get":
+        if msg.get("recipe_id") is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        try:
+            recipe = await runtime["client"].get_recipe(msg["recipe_id"])
+        except (McApiError, aiohttp.ClientError, TimeoutError, KeyError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable") from err
+        connection.send_result(msg["id"], _catalog_view(recipe))
+        return
     if action == "cover":
         if not account_allowed(hass, user, account, POLICY_CONTROL):
             raise Unauthorized
@@ -265,16 +292,13 @@ async def panel_command(hass, connection, msg):
         needle = search_key(msg["query"])
         page = msg["page"]
         try:
-            data = await runtime["client"].list_own_recipes(query="", page=1 if needle else page, size=30)
+            # The cloud counts trashed recipes in its total and pages, but leaves them out of the
+            # answers. So read every page (at most ten, 300 entries) and count and page here.
+            data = await runtime["client"].list_own_recipes(query="", page=1, size=30)
             items = [_summary(r) for r in data["recipes"]]
-            total = data["total"]
-            if needle:
-                # Own recipes are filtered locally; read at most ten pages (300 recipes) per search.
-                for number in range(2, min((total + 29) // 30, MAX_OWN_PAGES) + 1):
-                    batch = await runtime["client"].list_own_recipes(query="", page=number, size=30)
-                    items.extend(_summary(r) for r in batch["recipes"])
-                    if not batch["recipes"]:
-                        break
+            for number in range(2, min((data["total"] + 29) // 30, MAX_OWN_PAGES) + 1):
+                batch = await runtime["client"].list_own_recipes(query="", page=number, size=30)
+                items.extend(_summary(r) for r in batch["recipes"])
         except (McApiError, aiohttp.ClientError, TimeoutError) as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable") from err
         if needle:
@@ -292,8 +316,9 @@ async def panel_command(hass, connection, msg):
             ordered = sorted(matched.values(), key=lambda item: (
                 search_key(item["title"]) != needle, not search_key(item["title"]).startswith(needle),
                 search_key(item["title"]), str(item["id"])))
-            total = len(ordered)
-            items = ordered[(page - 1) * 30:page * 30]
+            items = ordered
+        total = len(items)
+        items = items[(page - 1) * 30:page * 30]
         has_more = page * 30 < total
         incomplete = []
         if needle and msg.get("include_catalog"):

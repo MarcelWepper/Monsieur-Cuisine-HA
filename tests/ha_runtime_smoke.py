@@ -680,6 +680,21 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual((sent["title"], sent["status"], sent["thumbnail"]["landscapeMediaId"]), ("Käse", "private-publish", 7))
         step = sent["servingSizes"][0]["steps"][0]["mode"]["deviceSettings"][0]
         self.assertEqual((step["temperature"], step["speed"], step["time"], step["clockwise"]), (90, 2, 60, False))
+        # A catalogue recipe can be read with its device settings; nothing is written.
+        catalogue = {"id": 5, "name": "Linsen &amp; mehr", "source": "official", "averageRating": 4.4,
+                     "servingSizes": [{"id": 1, "amount": 4, "ingredientGroups": [
+                         {"ingredients": [{"amount": "250", "unit": "g", "name": "Linsen"}]}],
+                         "steps": [{"title": "Kochen", "description": "Kochen.", "mode": {"type": "customized"}}]}]}
+        with patch.object(client, "get_recipe", AsyncMock(return_value=catalogue)):
+            shown = await command("catalog_get", recipe_id=5)
+        self.assertEqual((shown["title"], shown["ingredients"], shown["ratings"], shown["steps"][0]["mode"]),
+                         ("Linsen & mehr", ["250 g Linsen"], {"averageRating": 4.4}, {"type": "customized"}))
+        # Trashed recipes are counted by the cloud but not returned: count and page what is there.
+        pages = [{"total": 37, "recipes": [{"id": n, "title": f"R{n}"} for n in range(1, 12)]},
+                 {"total": 37, "recipes": [{"id": n, "title": f"R{n}"} for n in range(12, 15)]}]
+        with patch.object(client, "list_own_recipes", AsyncMock(side_effect=pages)):
+            listed = await command("search", query="")
+        self.assertEqual((len(listed["items"]), listed["total"], listed["has_more"]), (14, 14, False))
         # Deleting moves an own recipe to the trash; anything unreadable is left alone.
         with patch.object(client, "get_own_recipe", AsyncMock(return_value=full_stored)), \
                 patch.object(client, "trash_recipe", AsyncMock()) as trash:

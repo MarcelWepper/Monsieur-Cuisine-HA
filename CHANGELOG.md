@@ -4,6 +4,17 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.11.0] – 2026-12-11
+
+### Added
+- Read a catalogue recipe (official or community) with its ingredients, steps and device
+  settings: panel command `catalog_get`, read only.
+
+### Fixed
+- On the iPhone app the panel header sat too low: Home Assistant and the panel both left room
+  for the clock.
+- After deleting recipes the list showed fewer entries per page and a wrong total.
+
 ## [1.10.0] – 2026-12-11
 
 ### Added

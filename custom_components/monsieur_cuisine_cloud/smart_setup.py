@@ -1,4 +1,5 @@
 """Configure a physically paired Smart in Home Assistant's administrator UI."""
+import inspect
 from pathlib import Path
 
 import aiohttp
@@ -34,9 +35,13 @@ async def register_pairing_panel(hass) -> None:
 
     from .recipe_panel import register_commands
     register_commands(hass)
+    # The recipe panel leaves room for the phone's clock itself. Without this, Home Assistant
+    # pads it as well and the header sits too low.
+    safe_area = ({"handle_safe_area": True}
+                 if "handle_safe_area" in inspect.signature(async_register_panel).parameters else {})
     await async_register_panel(hass, "mc-recipes", "mc-recipe-panel",
                                sidebar_title="Monsieur Cuisine", sidebar_icon="mdi:chef-hat",
-                               module_url=f"{url}/recipes.js")
+                               module_url=f"{url}/recipes.js", **safe_area)
 
 
 class SmartOptionsFlow(OptionsFlow):

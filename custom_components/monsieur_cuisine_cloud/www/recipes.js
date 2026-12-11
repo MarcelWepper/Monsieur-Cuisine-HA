@@ -599,6 +599,7 @@ class McRecipePanel extends HTMLElement {
         .list-bar button{min-height:36px;padding:4px 12px;font-size:13px}
 
         header{padding-top:calc(8px + var(--safe-area-inset-top,env(safe-area-inset-top,0px)))}
+        :host{box-sizing:border-box;padding:0 var(--safe-area-inset-right,env(safe-area-inset-right,0px)) var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) var(--safe-area-inset-left,env(safe-area-inset-left,0px))}
         #message:not(:empty){bottom:calc(14px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
         /* Recipe editor: four steps like the manufacturer's website, then a preview. */
         #newRecipe{width:100%;margin:10px 0 0;min-height:44px;border-style:dashed;color:var(--mc-accent);font-weight:600}
