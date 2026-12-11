@@ -560,6 +560,9 @@
     },
     "private_needs_content": {
       "message": "A recipe for the Smart needs at least one ingredient and one step."
+    },
+    "recipe_delete_failed": {
+      "message": "The recipe was not deleted. Check My Recipes and try again."
     }
   },
   "issues": {

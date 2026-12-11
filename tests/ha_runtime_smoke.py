@@ -680,6 +680,15 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual((sent["title"], sent["status"], sent["thumbnail"]["landscapeMediaId"]), ("Käse", "private-publish", 7))
         step = sent["servingSizes"][0]["steps"][0]["mode"]["deviceSettings"][0]
         self.assertEqual((step["temperature"], step["speed"], step["time"], step["clockwise"]), (90, 2, 60, False))
+        # Deleting moves an own recipe to the trash; anything unreadable is left alone.
+        with patch.object(client, "get_own_recipe", AsyncMock(return_value=full_stored)), \
+                patch.object(client, "trash_recipe", AsyncMock()) as trash:
+            self.assertEqual(await command("recipe_delete", recipe_id=3), {"deleted": 3})
+        trash.assert_awaited_once_with(3)
+        with patch.object(client, "get_own_recipe", AsyncMock(side_effect=KeyError)), \
+                patch.object(client, "trash_recipe", AsyncMock()) as trash, self.assertRaises(HomeAssistantError):
+            await command("recipe_delete", recipe_id=3)
+        trash.assert_not_awaited()
         # A new recipe from the four steps: a draft first, then picture and private status.
         info = await command("recipe_new")
         english = client.language.startswith("en")

@@ -204,7 +204,7 @@ def editable_view(stored) -> dict:
 
 
 async def edit_command(hass, client, msg):
-    """recipe_new and recipe_get fill the editor; recipe_create and recipe_save write."""
+    """recipe_new and recipe_get fill the editor; recipe_create, recipe_save and recipe_delete write."""
     if msg["action"] == "recipe_new":
         return {"options": options(client.language),
                 "serving_unit": "servings" if client.language.startswith("en") else "Portionen"}
@@ -213,6 +213,14 @@ async def edit_command(hass, client, msg):
     if msg.get("recipe_id") is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
     recipe_id = int(msg["recipe_id"])
+    if msg["action"] == "recipe_delete":
+        try:
+            # Reading it first proves that it is one of this account's own recipes.
+            await client.get_own_recipe(recipe_id)
+            await client.trash_recipe(recipe_id)
+        except (McApiError, KeyError, TypeError, aiohttp.ClientError, TimeoutError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_delete_failed") from err
+        return {"deleted": recipe_id}
     try:
         stored = await client.get_own_recipe(recipe_id)
         if msg["action"] == "recipe_get":

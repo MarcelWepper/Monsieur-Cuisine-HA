@@ -560,6 +560,9 @@
     },
     "private_needs_content": {
       "message": "Ein Rezept für den Smart braucht mindestens eine Zutat und einen Schritt."
+    },
+    "recipe_delete_failed": {
+      "message": "Das Rezept wurde nicht gelöscht. Bitte Meine Rezepte prüfen und erneut versuchen."
     }
   },
   "issues": {

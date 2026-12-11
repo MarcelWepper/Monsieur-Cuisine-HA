@@ -24,6 +24,8 @@ const words = {
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
   removedFromList: ["Removed from", "Entfernt aus"], all: ["All", "Alle"], listFilter: ["Show list", "Liste anzeigen"], changePhoto: ["Change photo", "Foto ändern"],
   photoChanged: ["New photo saved", "Neues Foto gespeichert"], toSmart: ["Put on the Smart", "Auf den Smart bringen"], cook: ["Cook", "Kochen"],
+  deleteRecipe: ["Delete recipe", "Rezept löschen"], recipeDeleted: ["Deleted", "Gelöscht"],
+  recipe_delete_failed: ["The recipe was not deleted. Check My Recipes and try again.", "Das Rezept wurde nicht gelöscht. Bitte Meine Rezepte prüfen und erneut versuchen."],
   editOwn: ["Edit", "Bearbeiten"], editTitle: ["Edit recipe", "Rezept bearbeiten"], recipeName: ["Title", "Titel"],
   portions: ["Portions", "Portionen"], unitName: ["Unit", "Einheit"], prepMin: ["Preparation (min)", "Vorbereitung (Min.)"],
   totalMin: ["Total (min)", "Gesamt (Min.)"], steps: ["Steps", "Schritte"], step: ["Step", "Schritt"],
@@ -1112,8 +1114,9 @@ class McRecipePanel extends HTMLElement {
         const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
         const publish = this.publishButton(recipe, () => this.search(this.page, false));
         const editing = this.editButton(recipe, () => this.search(this.page, false));
-        photo.replaceChildren(...[publish, editing, change].filter(Boolean));
-        photo.hidden = !change && !publish && !editing;
+        const trash = this.deleteButton(recipe, () => this.search(this.page, false));
+        photo.replaceChildren(...[publish, editing, change, trash].filter(Boolean));
+        photo.hidden = !change && !publish && !editing && !trash;
         this.status();
       };
       items.append(button);
@@ -1501,6 +1504,20 @@ class McRecipePanel extends HTMLElement {
     button.type = "button"; button.title = this.t("editOwn");
     button.append(this.icon("pencil-outline"), this.node("span", "txt", this.t("editOwn")));
     button.onclick = () => this.run(() => this.openEditor(recipe, done));
+    return button;
+  }
+  deleteButton(recipe, done) {
+    const own = recipe.source === "own" || /^(private|draft)/.test(String(recipe.status || ""));
+    if (!own || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
+    const button = this.node("button", "ghost danger delete");
+    button.type = "button"; button.title = this.t("deleteRecipe");
+    button.append(this.icon("trash-can-outline"), this.node("span", "txt", this.t("deleteRecipe")));
+    button.onclick = () => this.confirmTwice(button, "deleteRecipe", async () => {
+      await this.ws("recipe_delete", {account:this.account.id, recipe_id:Number(recipe.id)});
+      this.message(this.t("recipeDeleted") + ": " + (recipe.title || ""), true);
+      await this.refreshLists();
+      await done();
+    });
     return button;
   }
   // The four steps of the manufacturer's website, then a preview. Without a recipe a new one starts.

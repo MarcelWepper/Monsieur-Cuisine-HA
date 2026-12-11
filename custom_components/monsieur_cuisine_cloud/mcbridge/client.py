@@ -318,6 +318,10 @@ class McClient:
     async def update_recipe(self, recipe_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
 
+    async def trash_recipe(self, recipe_id: int) -> None:
+        """Move an own recipe to the trash, as the website's delete button does."""
+        await self._request("PATCH", f"api/v3/auth/user/recipes/{int(recipe_id)}", json={"status": "trash"})
+
     # --- Konto --------------------------------------------------------------
     # Writing the shopping list uses the companion app's plain routes (Android app 1.4.3,
     # ShoppingListApi: postTickItem, postTickCustomItem, deleteCustomItem,

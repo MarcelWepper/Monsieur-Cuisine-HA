@@ -127,7 +127,8 @@ def _journal(hass, entry_id):
     vol.Required("action"): vol.In(("accounts", "language_check", "shopping", "planner", "search", "preview", "save", "recover",
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
-                                     "recipe_new", "recipe_create")),
+                                     "recipe_new", "recipe_create",
+                                     "recipe_delete")),
     vol.Optional("new_cover", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
@@ -190,11 +191,11 @@ async def panel_command(hass, connection, msg):
             await runtime["account"].async_refresh()
         connection.send_result(msg["id"], {"done": True})
         return
-    if action in ("recipe_new", "recipe_get", "recipe_save", "recipe_create"):
+    if action in ("recipe_new", "recipe_get", "recipe_save", "recipe_create", "recipe_delete"):
         if not account_allowed(hass, user, account, POLICY_CONTROL):
             raise Unauthorized
         connection.send_result(msg["id"], await edit_command(hass, runtime["client"], msg))
-        if action in ("recipe_save", "recipe_create"):
+        if action in ("recipe_save", "recipe_create", "recipe_delete"):
             await runtime["coordinator"].async_request_refresh()
         return
     if action == "cover":
