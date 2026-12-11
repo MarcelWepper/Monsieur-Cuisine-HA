@@ -94,6 +94,15 @@ def _format(number: float) -> str:
     return f"{number:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+# Amounts are added in grams and millilitres and shown in kilograms or litres from 1000 on.
+_LARGE = {"kg": "g", "l": "ml"}
+
+
+def _shown(total: float, unit: str) -> tuple[str, str]:
+    large = next((big for big, small in _LARGE.items() if small == unit.casefold()), None)
+    return (_format(total / 1000), large) if large and total >= 1000 else (_format(total), unit)
+
+
 @dataclass
 class LocalPlan:
     add: list[dict] = field(default_factory=list)     # {summary, description}
@@ -118,6 +127,8 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
                 continue
             name = product(name)
             number = _number(amount) if amount else None
+            if number is not None and unit.casefold() in _LARGE:
+                number, unit = number * 1000, _LARGE[unit.casefold()]
             # Amounts that are not numbers cannot be added up and stay on their own line.
             kind = unit.casefold() if number is not None else f"{amount} {unit}".strip().casefold()
             key = f"{account}:{kind}|{name.casefold()}".replace("\n", " ")
@@ -137,7 +148,8 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
         numbers = [number for number, _ in new.values() if number is not None]
         total = sum(numbers) + (_number(fields.get("amount", "")) or 0) if numbers else None
         amount = _format(total) if total is not None else entry["amount"]
-        summary = " ".join(part for part in (amount, entry["unit"], entry["name"]) if part)
+        shown, unit = _shown(total, entry["unit"]) if total is not None else (amount, entry["unit"])
+        summary = " ".join(part for part in (shown, unit, entry["name"]) if part)
         titles = (item.get("description") or "").split("\n")[0].split(" · ") if item else []
         titles = list(dict.fromkeys([*filter(None, titles), *(title for _, title in new.values())]))
         description = "\n".join((

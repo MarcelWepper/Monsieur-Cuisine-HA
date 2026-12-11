@@ -234,18 +234,29 @@ async def _add_to_shopping(hass, runtime, recipe_ids) -> dict:
             items.append({"recipeId": rid, "servingSizeId": str(portionsgroesse_waehlen(recipe, None)["id"])})
         except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError):
             failed += 1
+    added = 0
     if items:
+        full = False
         try:
-            await client.add_shopping_recipes(items)
-        except McApiError as err:
-            _refused(err)
-            key = "shopping_full" if str(err.code) == "20510" else "shopping_write_failed"
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
+            for number, item in enumerate(items):
+                try:
+                    await client.add_shopping_recipe(item["recipeId"], item["servingSizeId"])
+                    added += 1
+                except McApiError as err:
+                    _refused(err)
+                    full = str(err.code) == "20510"
+                    # A full list takes nothing more; another refusal concerns that recipe only.
+                    failed += len(items) - number if full else 1
+                    if full:
+                        break
         except (aiohttp.ClientError, TimeoutError) as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_write_failed") from err
         finally:
             await runtime["account"].async_refresh()
-    return {"added": len(items), "failed": failed, "skipped": len(set(recipe_ids)) - len(wanted)}
+        if not added:
+            key = "shopping_full" if full else "shopping_write_failed"
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
+    return {"added": added, "failed": failed, "skipped": len(set(recipe_ids)) - len(wanted)}
 
 
 def _journal(hass, entry_id):

@@ -343,24 +343,14 @@ class McClient:
     async def remove_shopping_recipe(self, recipe_item_id: int) -> None:
         await self._request("DELETE", f"api/v1/users/shoppingList/recipes/{int(recipe_item_id)}")
 
-    async def add_shopping_recipes(self, items: list[dict[str, int]]) -> None:
-        """Put recipes, each with a serving size, on the shopping list.
+    async def add_shopping_recipe(self, recipe_id: int, serving_size_id: str) -> None:
+        """Put one recipe on the shopping list.
 
-        The website posts to ``api/v2/...``, which this host does not route; ``v1`` is
-        where the other shopping list requests live. The website sends the serving
-        size id as text, so a number is tried only if text is rejected as input.
+        ``v1`` takes one recipe per request, with the serving size id as text. (The
+        website posts an array to ``v2``, which this host does not route.)
         """
-        path = "api/v1/users/shoppingList/recipes"
-        try:
-            await self._request("POST", path, json=items)
-        except McApiError as err:
-            numbers = [str(item["servingSizeId"]) for item in items]
-            if err.status not in (400, 422) or str(err.code) == "20510" or not all(n.isdigit() for n in numbers):
-                raise
-            _LOGGER.warning("Shopping list: text serving sizes refused (%s %s); trying numbers",
-                            err.code, err.message)
-            await self._request("POST", path, json=[
-                {**item, "servingSizeId": int(number)} for item, number in zip(items, numbers)])
+        await self._request("POST", "api/v1/users/shoppingList/recipes",
+                            json={"recipeId": recipe_id, "servingSizeId": serving_size_id})
 
     async def clear_shopping_list(self) -> None:
         await self._request("DELETE", "api/v1/users/shoppingList")

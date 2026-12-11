@@ -56,3 +56,13 @@ def test_catalogue_rows_are_beside_the_headings():
         {"amount": "200", "unit": "g", "systemIngredientId": 46887, "name": "Kokosraspeln"},
         {"amount": "45", "unit": "Stück", "name": "Backoblaten (4 cm Ø)", "ingredientGroupId": 1}]}
     assert ingredients_of(size) == [("200", "g", "Kokosraspeln"), ("45", "Stück", "Backoblaten (4 cm Ø)")]
+
+
+def test_grams_and_kilograms_add_up_and_large_sums_read_in_kilograms():
+    first = plan_local("a", [(1, "A", [("500", "g", "Zwiebeln")]), (2, "B", [("500", "g", "Zwiebeln")])], [])
+    assert [item["summary"] for item in first.add] == ["1 kg Zwiebeln"]
+    # The next recipe adds to the stored grams, whatever unit it uses.
+    more = plan_local("a", [(3, "C", [("0,5", "kg", "Zwiebeln")])], [{"uid": "u", **first.add[0]}])
+    assert [item["summary"] for item in more.update] == ["1,5 kg Zwiebeln"]
+    soup = plan_local("a", [(1, "A", [("1", "l", "Brühe")]), (2, "B", [("200", "ml", "Brühe")])], [])
+    assert [item["summary"] for item in soup.add] == ["1,2 l Brühe"]

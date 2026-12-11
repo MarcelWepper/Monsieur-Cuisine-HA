@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.13.2] – 2026-12-11
+
+### Fixed
+- Adding to the Lidl list: the cloud takes one recipe per request.
+
+### Changed
+- On the Home Assistant list, kilograms and grams (and litres and millilitres) are added
+  together, and sums of 1000 or more read as kg or l.
+
 ## [1.13.1] – 2026-12-11
 
 ### Fixed

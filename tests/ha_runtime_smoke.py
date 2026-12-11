@@ -683,11 +683,11 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         # Chosen recipes go on the shopping list with their serving size; listed ones are skipped.
         size = {"servingSizes": [{"id": 3, "amount": 4}]}
         with patch.object(client, "get_recipe", AsyncMock(return_value=size)), \
-                patch.object(client, "add_shopping_recipes", AsyncMock()) as add, \
+                patch.object(client, "add_shopping_recipe", AsyncMock()) as add, \
                 patch.object(self.runtime["account"], "async_refresh", AsyncMock()), \
                 patch.object(self.runtime["account"], "data", {"shopping": {"shoppingListRecipes": []}}):
             done = await command("shopping_add", recipe_ids=[501, 501, 502])
-        add.assert_awaited_once_with([{"recipeId": 501, "servingSizeId": "3"}, {"recipeId": 502, "servingSizeId": "3"}])
+        self.assertEqual([call.args for call in add.await_args_list], [(501, "3"), (502, "3")])
         self.assertEqual((done["lidl"]["added"], done["lidl"]["failed"], done["lidl"]["skipped"]), (2, 0, 0))
         # Both lists: the Home Assistant list is filled even when the cloud refuses.
         McApiError = sys.modules[type(client).__module__].McApiError
@@ -707,7 +707,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         registry = MagicMock(async_get=MagicMock(return_value=None))
         with patch("homeassistant.helpers.entity_registry.async_get", return_value=registry), \
                 patch.object(client, "get_recipe", AsyncMock(return_value=weighed)), \
-                patch.object(client, "add_shopping_recipes", AsyncMock(side_effect=McApiError(400, 1))), \
+                patch.object(client, "add_shopping_recipe", AsyncMock(side_effect=McApiError(400, 1))), \
                 patch.object(self.runtime["account"], "async_refresh", AsyncMock()), \
                 patch.object(self.runtime["account"], "data", {"shopping": {"shoppingListRecipes": []}}):
             done = await command("shopping_add", recipe_ids=[501, 502], targets=["local", "lidl"], target="todo.einkauf")
