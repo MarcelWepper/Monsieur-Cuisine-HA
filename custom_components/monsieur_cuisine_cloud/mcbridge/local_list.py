@@ -14,8 +14,6 @@ from .payload import plain
 
 MARKER = "monsieur-cuisine-recipe"
 _FIELD = re.compile(rf"^{MARKER}-(?P<name>key|amount|ids):(?P<value>[^\n]*)$", re.MULTILINE)
-# Dictionaries below an "ingredient…" key that are not ingredient rows.
-_NOT_ROWS = ("category", "unit", "id", "position")
 
 
 def _text(value) -> str:
@@ -25,33 +23,29 @@ def _text(value) -> str:
 
 
 def ingredients_of(size: dict) -> list[tuple[str, str, str]]:
-    """(amount, unit, name) of every ingredient row in a serving size."""
-    rows: list[tuple[str, str, str]] = []
+    """(amount, unit, name) of every ingredient row in a serving size.
 
-    def walk(node, inside):
+    Catalogue recipes list them in ``ingredients`` and use ``ingredientGroups`` for
+    headings only; own recipes keep the rows inside the groups.
+    """
+    def rows(node) -> list[tuple[str, str, str]]:
         if isinstance(node, list):
-            for item in node:
-                walk(item, inside)
-            return
+            return [row for item in node for row in rows(item)]
         if not isinstance(node, dict):
-            return
-        nested = [value for key, value in node.items()
-                  if "ingredient" in key.lower() and isinstance(value, (list, dict))
-                  and not any(word in key.lower() for word in _NOT_ROWS)]
-        if inside and ("amount" in node or not nested):
-            name = _text(node.get("name") or node.get("title") or node.get("ingredient"))
-            if name:
-                rows.append((_text(node.get("amount")), _text(node.get("unit")), name))
-            return
-        for value in nested:
-            walk(value, True)
+            return []
+        if "ingredients" in node:
+            return rows(node["ingredients"])
+        if not any(key in node for key in ("amount", "unit", "systemIngredientId", "ingredient")):
+            return []
+        name = _text(node.get("name") or node.get("title") or node.get("ingredient"))
+        return [(_text(node.get("amount")), _text(node.get("unit")), name)] if name else []
 
-    walk({key: value for key, value in (size or {}).items() if key != "steps"}, False)
-    return rows
+    size = size or {}
+    return rows(size.get("ingredients")) or rows(size.get("ingredientGroups"))
 
 
 _AMOUNT = re.compile(r"^(?P<amount>\d+(?:[.,/]\d+)?)\s*(?P<unit>(?:kg|g|ml|cl|l|El|EL|Tl|TL|P\.|Pck\.|Prisen?|Msp\.|Bund|Dosen?|Zehen?)(?=\s))?\s*(?P<name>\S.*)$")
-_STOP = re.compile(r"\s+(?:abwiegen|einwiegen|schälen|waschen|putzen|halbieren|dazugeben|zugeben|hinzugeben|hinzufügen|zufügen|in den|in die|in einen|in einer|zu den|geben)\b|[,;:]|(?<!P)(?<!Msp)(?<!Pck)\.(?:\s|$)")
+_STOP = re.compile(r"\s+(?:abwiegen|einwiegen|schälen|waschen|putzen|halbieren|dazugeben|zugeben|hinzugeben|hinzufügen|zufügen|mit einem|in den|in die|in einen|in einer|zu den|geben)\b|[,;:]|(?<!P)(?<!Msp)(?<!Pck)\.(?:\s|$)")
 
 
 def lines_from_steps(size: dict) -> list[tuple[str, str, str]]:
@@ -71,6 +65,19 @@ def lines_from_steps(size: dict) -> list[tuple[str, str, str]]:
             elif weighed and line:
                 rows.append(("", "", line))
     return rows
+
+
+# How a thing is cut or tempered does not change what to buy.
+_PREPARATION = re.compile(r",\s*(?:in (?:Stücken|Ringen|Scheiben|Würfeln|Streifen)|halbiert|geviertelt|gewürfelt|gehackt|"
+                          r"geschält|gewaschen|kalt|heiß|warm|weich|zimmerwarm|flüssig|frisch)\b", re.IGNORECASE)
+_NOTE = re.compile(r"\s*\((?:für |Größe |Type |\d+\s*(?:g|kg|ml|l)\b)[^)]*\)", re.IGNORECASE)
+_SAME = {"ei": "Eier", "eier": "Eier", "weizenmehl": "Mehl", "zwiebel": "Zwiebeln"}
+
+
+def product(name: str) -> str:
+    """The name of what is bought, so that one product gets one line."""
+    clean = _PREPARATION.sub("", _NOTE.sub("", name)).strip(" ,") or name
+    return _SAME.get(clean.casefold(), clean)
 
 
 def _number(text: str) -> float | None:
@@ -106,6 +113,10 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
     wanted: dict[str, dict] = {}
     for recipe_id, title, rows in recipes:
         for amount, unit, name in rows:
+            # A heading such as "AUSSERDEM" is not something to buy.
+            if not amount and not unit and name.isupper():
+                continue
+            name = product(name)
             number = _number(amount) if amount else None
             # Amounts that are not numbers cannot be added up and stay on their own line.
             kind = unit.casefold() if number is not None else f"{amount} {unit}".strip().casefold()

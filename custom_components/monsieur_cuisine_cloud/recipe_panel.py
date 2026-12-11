@@ -180,7 +180,7 @@ async def _add_recipes(hass, connection, msg, account, runtime) -> dict:
 
 async def _read_recipe(client, recipe_id) -> dict:
     try:
-        return await client.get_recipe(recipe_id)
+        return await client.get_recipe(recipe_id, web=True)
     except McApiError:
         return await client.get_own_recipe(recipe_id)
 
@@ -345,7 +345,7 @@ async def panel_command(hass, connection, msg):
         if msg.get("recipe_id") is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
         try:
-            recipe = await runtime["client"].get_recipe(msg["recipe_id"])
+            recipe = await runtime["client"].get_recipe(msg["recipe_id"], web=True)
         except (McApiError, aiohttp.ClientError, TimeoutError, KeyError) as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable") from err
         connection.send_result(msg["id"], _catalog_view(recipe))

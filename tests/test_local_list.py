@@ -42,3 +42,17 @@ def test_equal_ingredients_add_up_and_a_recipe_counts_once():
 def test_amounts_without_a_number_stay_apart():
     plan = plan_local("a", [(1, "A", [("", "", "Salz"), ("etwas", "", "Öl")]), (2, "B", [("", "", "Salz")])], [])
     assert sorted(item["summary"] for item in plan.add) == ["Salz", "etwas Öl"]
+
+
+def test_one_product_is_one_line_and_headings_are_left_out():
+    plan = plan_local("a", [(1, "A", [("400", "g", "Butter"), ("1", "", "Ei (für den Boden)"), ("", "", "AUSSERDEM")]),
+                            (2, "B", [("210", "g", "Butter, in Stücken"), ("100", "g", "Butter, kalt, in Stücken"),
+                                      ("2", "", "Eier (Größe L)")])], [])
+    assert sorted(item["summary"] for item in plan.add) == ["3 Eier", "710 g Butter"]
+
+
+def test_catalogue_rows_are_beside_the_headings():
+    size = {"ingredientGroups": [{"id": 1, "order": 0, "name": "AUSSERDEM"}], "ingredients": [
+        {"amount": "200", "unit": "g", "systemIngredientId": 46887, "name": "Kokosraspeln"},
+        {"amount": "45", "unit": "Stück", "name": "Backoblaten (4 cm Ø)", "ingredientGroupId": 1}]}
+    assert ingredients_of(size) == [("200", "g", "Kokosraspeln"), ("45", "Stück", "Backoblaten (4 cm Ø)")]

@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.13.1] – 2026-12-11
+
+### Fixed
+- Adding recipes to the Lidl list used an address that does not exist on the cloud host.
+- Lidl's own recipes now come with their real ingredient lists on the Home Assistant list.
+- One product gets one line there, whether a recipe says "Butter" or "Butter, in Stücken".
+
 ## [1.13.0] – 2026-12-11
 
 ### Added

@@ -273,14 +273,18 @@ class McClient:
         self._favorites = (time.monotonic(), rows)
         return rows
 
-    async def get_recipe(self, recipe_id: int) -> dict[str, Any]:
+    async def get_recipe(self, recipe_id: int, web: bool = False) -> dict[str, Any]:
         """Ein Rezept aus dem Katalog samt Schritten.
 
         Muss **api/v2** sein: ``api/v1/recipes/{id}`` liefert ``servingSizes``
         nur mit ``amount`` und ``id``, also ohne Schritte. Die Sprache steuert
         der ``accept-language``-Kopf, den ``_request`` setzt.
+
+        With ``web`` the request says it comes from the website; only then does the
+        cloud fill in the names of the ingredients.
         """
-        return (await self._request("GET", f"api/v2/recipes/{recipe_id}"))["recipe"]
+        extra = {"extra_headers": {"device-type": "web"}} if web else {}
+        return (await self._request("GET", f"api/v2/recipes/{recipe_id}", **extra))["recipe"]
 
     async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
         return (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]
@@ -340,8 +344,23 @@ class McClient:
         await self._request("DELETE", f"api/v1/users/shoppingList/recipes/{int(recipe_item_id)}")
 
     async def add_shopping_recipes(self, items: list[dict[str, int]]) -> None:
-        """Put recipes, each with a serving size, on the shopping list (the website's request)."""
-        await self._request("POST", "api/v2/users/shoppingList/recipes", json=items)
+        """Put recipes, each with a serving size, on the shopping list.
+
+        The website posts to ``api/v2/...``, which this host does not route; ``v1`` is
+        where the other shopping list requests live. The website sends the serving
+        size id as text, so a number is tried only if text is rejected as input.
+        """
+        path = "api/v1/users/shoppingList/recipes"
+        try:
+            await self._request("POST", path, json=items)
+        except McApiError as err:
+            numbers = [str(item["servingSizeId"]) for item in items]
+            if err.status not in (400, 422) or str(err.code) == "20510" or not all(n.isdigit() for n in numbers):
+                raise
+            _LOGGER.warning("Shopping list: text serving sizes refused (%s %s); trying numbers",
+                            err.code, err.message)
+            await self._request("POST", path, json=[
+                {**item, "servingSizeId": int(number)} for item, number in zip(items, numbers)])
 
     async def clear_shopping_list(self) -> None:
         await self._request("DELETE", "api/v1/users/shoppingList")
