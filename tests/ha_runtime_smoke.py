@@ -11,13 +11,13 @@ from unittest import IsolatedAsyncioTestCase, main
 import base64
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
@@ -687,8 +687,32 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                 patch.object(self.runtime["account"], "async_refresh", AsyncMock()), \
                 patch.object(self.runtime["account"], "data", {"shopping": {"shoppingListRecipes": []}}):
             done = await command("shopping_add", recipe_ids=[501, 501, 502])
-        add.assert_awaited_once_with([{"recipeId": 501, "servingSizeId": 3}, {"recipeId": 502, "servingSizeId": 3}])
-        self.assertEqual((done["added"], done["failed"], done["skipped"]), (2, 0, 0))
+        add.assert_awaited_once_with([{"recipeId": 501, "servingSizeId": "3"}, {"recipeId": 502, "servingSizeId": "3"}])
+        self.assertEqual((done["lidl"]["added"], done["lidl"]["failed"], done["lidl"]["skipped"]), (2, 0, 0))
+        # Both lists: the Home Assistant list is filled even when the cloud refuses.
+        McApiError = sys.modules[type(client).__module__].McApiError
+        weighed = {"name": "Suppe", "servingSizes": [{"id": 3, "ingredientGroups": [
+            {"ingredients": [{"amount": "100", "unit": "g", "name": "Linsen"}]}]}]}
+        self.hass.states.async_set("todo.einkauf", "0", {"supported_features": 127})
+        added = []
+
+        async def add_item(call):
+            added.append(call.data["item"])
+
+        async def get_items(call):
+            return {"todo.einkauf": {"items": []}}
+
+        self.hass.services.async_register("todo", "add_item", add_item)
+        self.hass.services.async_register("todo", "get_items", get_items, supports_response=SupportsResponse.ONLY)
+        registry = MagicMock(async_get=MagicMock(return_value=None))
+        with patch("homeassistant.helpers.entity_registry.async_get", return_value=registry), \
+                patch.object(client, "get_recipe", AsyncMock(return_value=weighed)), \
+                patch.object(client, "add_shopping_recipes", AsyncMock(side_effect=McApiError(400, 1))), \
+                patch.object(self.runtime["account"], "async_refresh", AsyncMock()), \
+                patch.object(self.runtime["account"], "data", {"shopping": {"shoppingListRecipes": []}}):
+            done = await command("shopping_add", recipe_ids=[501, 502], targets=["local", "lidl"], target="todo.einkauf")
+        self.assertEqual((added, done["local"]["added"], done["lidl"]["error"]),
+                         (["200 g Linsen"], 1, "shopping_write_failed"))
         # A catalogue recipe can be read with its device settings; nothing is written.
         catalogue = {"id": 5, "name": "Linsen &amp; mehr", "source": "official", "averageRating": 4.4,
                      "servingSizes": [{"id": 1, "amount": 4, "ingredientGroups": [

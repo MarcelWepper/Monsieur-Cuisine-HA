@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.13.0] – 2026-12-11
+
+### Added
+- **Add recipes** on the Shopping tab has two checkboxes: a Home Assistant to-do list, the
+  Lidl list, or both. On the Home Assistant list, equal ingredients are added together and a
+  recipe added twice is not counted twice.
+
+### Fixed
+- Adding recipes to the Lidl list was refused: the serving size id must be sent as text.
+- A refusal by the Lidl cloud no longer stops the Home Assistant list, and its reason is
+  logged.
+
 ## [1.12.0] – 2026-12-11
 
 ### Added

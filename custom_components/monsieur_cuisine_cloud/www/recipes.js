@@ -66,6 +66,11 @@ const words = {
   pickAdd: ["Add to shopping list", "Auf die Einkaufsliste"], onList: ["On the list", "Auf der Liste"],
   pickAdded: ["Recipes added", "Rezepte hinzugefügt"], pickFailed: ["not added", "nicht hinzugefügt"],
   pickNone: ["No recipes found.", "Keine Rezepte gefunden."],
+  toLidl: ["Lidl list (Monsieur Cuisine)", "Lidl-Liste (Monsieur Cuisine)"], openList: ["Open", "Öffnen"],
+  noLocal: ["No to-do list in Home Assistant yet", "Noch keine To-do-Liste in Home Assistant"],
+  localDone: ["entries added or updated", "Einträge ergänzt oder geändert"], lidlDone: ["recipes on the Lidl list", "Rezepte auf der Lidl-Liste"],
+  lidlRefused: ["Lidl did not accept the recipes", "Lidl hat die Rezepte nicht angenommen"],
+  fromSteps: ["recipes read from the cooking steps, please check", "Rezepte aus den Kochschritten gelesen, bitte prüfen"],
   shopping_full: ["The list holds at most 50 recipes.", "Die Liste fasst höchstens 50 Rezepte."],
   shopping_unavailable: ["Shopping list unavailable", "Einkaufsliste nicht verfügbar"],
   account: ["Account", "Konto"], device: ["Smart", "Smart"], choose: ["Choose…", "Auswählen…"],
@@ -614,6 +619,11 @@ class McRecipePanel extends HTMLElement {
         .pickrow .name{flex:1;overflow-wrap:anywhere}
         .pickrow small{color:var(--mc-muted)}
         #pickAdd{width:100%;margin:0 0 12px;min-height:44px}
+        .pickto{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+        .pickto label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;min-width:0}
+        .pickto input{inline-size:22px;block-size:22px;margin:0;flex:none;accent-color:var(--mc-accent)}
+        .pickto select{min-width:0}
+        .pickto a{color:var(--mc-accent);flex:none}
         :host{box-sizing:border-box;padding:0 var(--safe-area-inset-right,env(safe-area-inset-right,0px)) var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) var(--safe-area-inset-left,env(safe-area-inset-left,0px))}
         #message:not(:empty){bottom:calc(14px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
         /* Recipe editor: four steps like the manufacturer's website, then a preview. */
@@ -682,7 +692,11 @@ class McRecipePanel extends HTMLElement {
       <button id="compare" hidden>${this.t("compare")}</button><button id="reviewed" hidden>${this.t("reviewed")}</button></details></section><section id="shoppingPane"><div id="shopping"><h2 class="sr">${this.t("shopping")}</h2>
       <details id="pickBox" hidden><summary><ha-icon icon="mdi:playlist-plus"></ha-icon>${this.t("addRecipes")}</summary>
       <input id="pickFilter" type="search" maxlength="100" aria-label="${this.t("pickFilter")}" placeholder="${this.t("pickFilter")}">
-      <div id="pickItems"></div><button id="pickAdd" type="button" class="pick" disabled>${this.t("pickAdd")}</button></details>
+      <div id="pickItems"></div>
+      <div class="pickto"><label><input id="pickLocal" type="checkbox"><select id="pickList" aria-label="${this.t("copyList")}"></select>
+      <span id="pickNoLocal">${this.t("noLocal")}</span></label><a id="pickOpen" href="/todo">${this.t("openList")}</a></div>
+      <div class="pickto"><label><input id="pickLidl" type="checkbox"> ${this.t("toLidl")}</label></div>
+      <button id="pickAdd" type="button" class="pick" disabled>${this.t("pickAdd")}</button></details>
       <div id="copyBox"><label>${this.t("copyList")} <select id="copyTarget"></select></label>
       <label><input id="copyStaples" type="checkbox"> ${this.t("copyStaples")}</label><button id="copy" type="button" class="pick">${this.t("copyTo")}</button></div>
       <p id="copyNone" hidden>${this.t("copyNone")}</p>
@@ -717,6 +731,11 @@ class McRecipePanel extends HTMLElement {
     this.el("pickBox").addEventListener("toggle", () => { if (this.el("pickBox").open) this.run(() => this.loadPicker()); });
     this.el("pickFilter").oninput = () => this.renderPicker();
     this.el("pickAdd").onclick = () => this.run(() => this.addPicked());
+    for (const id of ["pickLocal", "pickLidl"]) this.el(id).onchange = () => {
+      try { localStorage.setItem("mc." + id, this.el(id).checked ? "1" : "0"); } catch {}
+      this.pickButton();
+    };
+    this.el("pickList").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("pickList").value); } catch {} this.copyTargets(); };
     this.el("clearList").onclick = () => this.confirmTwice(this.el("clearList"), "clearList", () => this.listAction({action:"clear", version:this.listVersion}));
     this.el("copyTarget").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("copyTarget").value); } catch {} };
     this.el("find").onsubmit = e => { e.preventDefault(); this.run(() => this.search(1)); };
@@ -1283,7 +1302,7 @@ class McRecipePanel extends HTMLElement {
     const words = simplify(this.el("pickFilter").value).split(" ").filter(Boolean);
     const rows = this.pickRecipes.filter(recipe => words.every(word => simplify(recipe.title).includes(word))).map(recipe => {
       const row = this.node("label", "pickrow"), box = document.createElement("input"), listed = this.listed?.has(recipe.id);
-      box.type = "checkbox"; box.checked = listed || this.picked.has(recipe.id); box.disabled = listed;
+      box.type = "checkbox"; box.checked = this.picked.has(recipe.id);
       box.onchange = () => { box.checked ? this.picked.add(recipe.id) : this.picked.delete(recipe.id); this.pickButton(); };
       row.append(box);
       if (recipe.image) {
@@ -1299,20 +1318,32 @@ class McRecipePanel extends HTMLElement {
     this.pickButton();
   }
   pickButton() {
-    const count = [...(this.picked || [])].filter(id => !this.listed?.has(id)).length;
-    this.el("pickAdd").disabled = !count;
+    const count = this.picked?.size || 0;
+    this.el("pickAdd").disabled = !count || !this.pickTargets().length;
     this.el("pickAdd").textContent = this.t("pickAdd") + (count ? " (" + count + ")" : "");
   }
+  pickTargets() {
+    return [...(this.el("pickLocal").checked && this.el("pickList").value ? ["local"] : []),
+            ...(this.el("pickLidl").checked ? ["lidl"] : [])];
+  }
   async addPicked() {
-    const account = this.account.id, ids = [...this.picked].filter(id => !this.listed?.has(id)).slice(0, 30);
-    if (!ids.length) return;
-    const result = await this.ws("shopping_add", {account, recipe_ids:ids.map(Number)});
+    const account = this.account.id, ids = [...this.picked].slice(0, 30), targets = this.pickTargets();
+    if (!ids.length || !targets.length) return;
+    const list = this.el("pickList"), name = list.selectedOptions[0]?.textContent || "";
+    const result = await this.ws("shopping_add", {account, recipe_ids:ids.map(Number), targets,
+      ...(targets.includes("local") ? {target:list.value} : {})});
     if (this.account?.id !== account) return;
+    const local = result.local, lidl = result.lidl;
+    const failed = (local?.failed || 0) + (lidl?.failed || 0);
+    const parts = [
+      ...(local ? [name + ": " + (local.added + local.updated) + " " + this.t("localDone")] : []),
+      ...(local?.from_steps ? [local.from_steps + " " + this.t("fromSteps")] : []),
+      ...(lidl ? [lidl.error ? this.t("lidlRefused") : lidl.added + " " + this.t("lidlDone")] : []),
+      ...(failed ? [failed + " " + this.t("pickFailed")] : [])];
     this.picked = new Set();
-    this.el("pickBox").open = false;
+    this.renderPicker();
+    this.message(parts.join(" · "), !failed && !lidl?.error && !local?.from_steps);
     this.el("group").value = "categories";
-    this.message(this.t("pickAdded") + ": " + result.added +
-      (result.failed ? " · " + result.failed + " " + this.t("pickFailed") : ""), !result.failed);
     this.shoppingSnapshot = null;
     await this.updateShopping();
   }
@@ -1990,6 +2021,19 @@ class McRecipePanel extends HTMLElement {
     const select = this.el("copyTarget");
     select.replaceChildren(...lists.map(state => new Option(state.attributes.friendly_name || state.entity_id, state.entity_id)));
     if (lists.some(state => state.entity_id === remembered)) select.value = remembered;
+    const pickList = this.el("pickList");
+    pickList.replaceChildren(...lists.map(state => new Option(state.attributes.friendly_name || state.entity_id, state.entity_id)));
+    pickList.value = select.value;
+    let local = "1", lidl = "1";
+    try { local = localStorage.getItem("mc.pickLocal") || "1"; lidl = localStorage.getItem("mc.pickLidl") || "1"; } catch {}
+    this.el("pickLocal").checked = !!lists.length && local === "1";
+    this.el("pickLidl").checked = lidl === "1";
+    this.el("pickLocal").disabled = !lists.length;
+    pickList.hidden = !lists.length;
+    this.el("pickNoLocal").hidden = !!lists.length;
+    this.el("pickOpen").hidden = !lists.length;
+    this.el("pickOpen").href = "/todo?entity_id=" + encodeURIComponent(pickList.value);
+    this.pickButton();
     this.el("copyBox").hidden = !lists.length;
     this.el("clearList").hidden = !(this.account.write && this.account.list);
     this.el("copyNone").hidden = !!lists.length;

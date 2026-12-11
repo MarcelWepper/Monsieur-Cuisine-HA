@@ -1,5 +1,6 @@
 """Authenticated account discovery, private recipe search and reviewed draft creation."""
 import asyncio
+import logging
 from datetime import timedelta
 from homeassistant.util import dt as dt_util
 from time import monotonic
@@ -18,11 +19,14 @@ from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMA
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
+from .mcbridge.local_list import ingredients_of, lines_from_steps, plan_local
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
 from .wake import wake_switch
+
+_LOGGER = logging.getLogger(__name__)
 
 COMMAND = f"{DOMAIN}/recipes"
 
@@ -101,8 +105,7 @@ def _catalog_view(recipe) -> dict:
     steps = [{"title": plain(step.get("title") or step.get("name")), "text": plain(step.get("description")),
               **{key: step[key] for key in ("mode", "deviceSetting") if step.get(key)}}
              for step in size.get("steps") or []]
-    ingredients = [" ".join(plain(part) for part in (i.get("amount"), i.get("unit"), i.get("name")) if part)
-                   for group in size.get("ingredientGroups") or [] for i in group.get("ingredients") or []]
+    ingredients = [" ".join(part for part in row if part) for row in ingredients_of(size)]
     return {"id": recipe.get("id"), "title": plain(recipe.get("title") or recipe.get("name")),
             "source": recipe.get("source"), "servings": size.get("amount"),
             "serving_unit": plain(size.get("unit") or size.get("servingUnit")),
@@ -133,6 +136,87 @@ def _shopping_view(shopping) -> dict:
     return view
 
 
+def _refused(err) -> None:
+    _LOGGER.warning("The shopping list refused recipes: HTTP %s, code %s, %s %s",
+                    err.status, err.code, err.message, str(err.data or "")[:300])
+
+
+def _may_control(hass, user, entity) -> bool:
+    return user.is_admin or bool(entity and user.permissions.check_entity(entity, POLICY_CONTROL))
+
+
+async def _add_recipes(hass, connection, msg, account, runtime) -> dict:
+    """Add the chosen recipes to the Home Assistant list, the manufacturer's list, or both."""
+    targets, recipe_ids = msg.get("targets") or ["lidl"], list(dict.fromkeys(msg["recipe_ids"]))
+    user, target = connection.user, msg.get("target")
+    # Check every permission before anything is written.
+    if "lidl" in targets and not user.is_admin:
+        own_list = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{account}_shopping_list")
+        if not _may_control(hass, user, own_list):
+            raise Unauthorized
+    if "local" in targets:
+        entry = er.async_get(hass).async_get(target) if target else None
+        state = hass.states.get(target) if target and target.startswith("todo.") else None
+        # Items need to be created, changed and described (to-do feature bits 1, 4 and 64).
+        if (state is None or (entry and entry.platform == DOMAIN)
+                or int(state.attributes.get("supported_features") or 0) & 69 != 69):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        if not _may_control(hass, user, target):
+            raise Unauthorized
+    result = {}
+    # The Home Assistant list first: it must not depend on the cloud accepting anything.
+    if "local" in targets:
+        result["local"] = await _add_to_local(hass, connection.context(msg), account,
+                                              runtime["client"], recipe_ids, target)
+    if "lidl" in targets:
+        try:
+            result["lidl"] = await _add_to_shopping(hass, runtime, recipe_ids)
+        except HomeAssistantError as err:
+            if "local" not in result:
+                raise
+            result["lidl"] = {"error": err.translation_key or "shopping_write_failed"}
+    return result
+
+
+async def _read_recipe(client, recipe_id) -> dict:
+    try:
+        return await client.get_recipe(recipe_id)
+    except McApiError:
+        return await client.get_own_recipe(recipe_id)
+
+
+async def _add_to_local(hass, context, account, client, recipe_ids, target) -> dict:
+    recipes, failed, from_steps = [], 0, 0
+    for rid in recipe_ids:
+        try:
+            recipe = await _read_recipe(client, rid)
+            size = portionsgroesse_waehlen(recipe, None) or {}
+            rows = ingredients_of(size)
+            if not rows:
+                _LOGGER.warning("No ingredient list in recipe %s; serving size fields: %s", rid, sorted(size))
+                rows = lines_from_steps(size)
+                from_steps += bool(rows)
+            if not rows:
+                failed += 1
+                continue
+            recipes.append((rid, " ".join(plain(recipe.get("title") or recipe.get("name") or str(rid)).split()), rows))
+        except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError, AttributeError):
+            failed += 1
+    listing = await hass.services.async_call("todo", "get_items", {"entity_id": target},
+                                             blocking=True, return_response=True, context=context)
+    plan = plan_local(account, recipes, (listing or {}).get(target, {}).get("items", []))
+    for item in plan.update:
+        await hass.services.async_call("todo", "update_item", {
+            "entity_id": target, "item": item["uid"], "rename": item["summary"],
+            "description": item["description"]}, blocking=True, context=context)
+    for item in plan.add:
+        await hass.services.async_call("todo", "add_item", {
+            "entity_id": target, "item": item["summary"], "description": item["description"]},
+            blocking=True, context=context)
+    return {"added": len(plan.add), "updated": len(plan.update), "unchanged": plan.unchanged,
+            "recipes": len(recipes), "failed": failed, "from_steps": from_steps}
+
+
 async def _add_to_shopping(hass, runtime, recipe_ids) -> dict:
     """Put the chosen recipes on the manufacturer's list; recipes already there are left alone."""
     client = runtime["client"]
@@ -145,17 +229,16 @@ async def _add_to_shopping(hass, runtime, recipe_ids) -> dict:
     items, failed = [], 0
     for rid in wanted:
         try:
-            try:
-                recipe = await client.get_recipe(rid)
-            except McApiError:
-                recipe = await client.get_own_recipe(rid)
-            items.append({"recipeId": rid, "servingSizeId": portionsgroesse_waehlen(recipe, None)["id"]})
+            recipe = await _read_recipe(client, rid)
+            # The cloud takes the serving size id as text only, as the website sends it.
+            items.append({"recipeId": rid, "servingSizeId": str(portionsgroesse_waehlen(recipe, None)["id"])})
         except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError):
             failed += 1
     if items:
         try:
             await client.add_shopping_recipes(items)
         except McApiError as err:
+            _refused(err)
             key = "shopping_full" if str(err.code) == "20510" else "shopping_write_failed"
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
         except (aiohttp.ClientError, TimeoutError) as err:
@@ -181,6 +264,8 @@ def _journal(hass, entry_id):
                                      "recipe_new", "recipe_create",
                                      "recipe_delete", "catalog_get", "shopping_add")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
+    vol.Optional("targets", default=["lidl"]): vol.All([vol.In(("lidl", "local"))], vol.Length(min=1, max=2)),
+    vol.Optional("target"): str,
     vol.Optional("new_cover", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
@@ -215,17 +300,17 @@ async def panel_command(hass, connection, msg):
             or not account_allowed(hass, user, account, POLICY_READ)):
         raise Unauthorized
     runtime = loaded[account]
-    if action in ("remove_recipe", "clear", "shopping_add"):
+    if action == "shopping_add":
+        if not msg.get("recipe_ids"):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        connection.send_result(msg["id"], await _add_recipes(hass, connection, msg, account, runtime))
+        return
+    if action in ("remove_recipe", "clear"):
         # Writing the manufacturer list needs control of the account's shopping list entity.
         if not user.is_admin:
             entity = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{account}_shopping_list")
             if not (entity and user.permissions.check_entity(entity, POLICY_CONTROL)):
                 raise Unauthorized
-        if action == "shopping_add":
-            if not msg.get("recipe_ids"):
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
-            connection.send_result(msg["id"], await _add_to_shopping(hass, runtime, msg["recipe_ids"]))
-            return
         client = runtime["client"]
         # Compare with the list as it is now, not with a cache up to two minutes old.
         await runtime["account"].async_refresh()

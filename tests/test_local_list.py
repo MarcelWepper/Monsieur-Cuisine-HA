@@ -1,0 +1,44 @@
+"""Recipes to a Home Assistant to-do list."""
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine_cloud"))
+
+from mcbridge.local_list import ingredients_of, lines_from_steps, plan_local  # noqa: E402
+
+
+def test_rows_of_groups_nested_names_and_no_steps():
+    size = {"ingredientGroups": [{"name": "Teig", "ingredients": [
+        {"amount": "250", "unit": "g", "name": "Butter &amp; mehr", "ingredientCategory": {"name": "Kühlregal"}},
+        {"amount": 2, "unit": {"name": "El"}, "ingredient": {"name": "Zucker"}}]}],
+        "steps": [{"ingredients": [{"name": "nicht doppelt"}]}]}
+    assert ingredients_of(size) == [("250", "g", "Butter & mehr"), ("2", "El", "Zucker")]
+
+
+def test_rows_from_steps_when_there_is_no_list():
+    size = {"steps": [
+        {"description": "1000 g mehligkochende Kartoffeln abwiegen, schälen und in den Mixbehälter geben.",
+         "deviceSetting": {"mode": "scale"}},
+        {"description": "2 Tl Zitronensaft und 1 P. Vanillezucker (8 g) dazugeben."},
+        {"description": "50 walnussgroße Stücke vom Teig abstechen."}]}
+    assert lines_from_steps(size) == [("1000", "g", "mehligkochende Kartoffeln"), ("2", "Tl", "Zitronensaft"),
+                                      ("1", "P.", "Vanillezucker (8 g)")]
+
+
+def test_equal_ingredients_add_up_and_a_recipe_counts_once():
+    first = plan_local("a", [(1, "Kuchen", [("250", "g", "Butter")]), (2, "Kekse", [("200", "g", "butter")])], [])
+    assert [item["summary"] for item in first.add] == ["450 g Butter"]
+    existing = [{"uid": "u", "status": "needs_action", **first.add[0]}]
+    again = plan_local("a", [(1, "Kuchen", [("250", "g", "Butter")])], existing)
+    assert (again.add, again.update, again.unchanged) == ([], [], 1)
+    more = plan_local("a", [(3, "Brot", [("50", "g", "Butter")])], existing)
+    assert [(item["uid"], item["summary"]) for item in more.update] == [("u", "500 g Butter")]
+    assert more.update[0]["description"].startswith("Kuchen · Kekse · Brot\n")
+    # A ticked-off line is history: the recipe goes on the list again.
+    done = plan_local("a", [(1, "Kuchen", [("250", "g", "Butter")])], [{**existing[0], "status": "completed"}])
+    assert [item["summary"] for item in done.add] == ["250 g Butter"]
+
+
+def test_amounts_without_a_number_stay_apart():
+    plan = plan_local("a", [(1, "A", [("", "", "Salz"), ("etwas", "", "Öl")]), (2, "B", [("", "", "Salz")])], [])
+    assert sorted(item["summary"] for item in plan.add) == ["Salz", "etwas Öl"]

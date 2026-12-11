@@ -28,7 +28,7 @@
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
-On the **Shopping** tab, **Add recipes** puts the recipes you tick on the shopping list of your account, which then shows what to buy, sorted by aisle.
+On the **Shopping** tab, **Add recipes** puts the ingredients of the recipes you tick on a Home Assistant to-do list, on the shopping list of your Lidl account, or both. On the to-do list, equal ingredients are added together.
 
 **Delete recipe** removes one of your own recipes after a second tap. As on the website, it goes to the manufacturer's trash.
 
