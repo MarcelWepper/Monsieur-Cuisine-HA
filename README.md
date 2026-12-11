@@ -86,12 +86,24 @@ The integration reads status and account data, imports recipes into your account
 
 ### Open a recipe on the Smart
 
-1. Open **Settings → Devices & services → Monsieur Cuisine → Configure** in Home Assistant on your phone. On the Smart, open **Settings → Connections**. Select **Scan the QR code with your phone** in HA and photograph the current code with its white border in view. If you have already copied the current QR text on your phone, choose **Enter QR text** on the same page.
+1. Open **Settings → Devices & services → Monsieur Cuisine → Configure → Pair the Smart** in Home Assistant on your phone. On the Smart, open **Settings → Connections**. Select **Scan the QR code with your phone** in HA and photograph the current code with its white border in view. If you have already copied the current QR text on your phone, choose **Enter QR text** on the same page.
 2. In **Developer Tools → Actions**, choose **Open on Monsieur Cuisine Smart**. Enter the catalogue recipe ID or the `recipe-id` from the saved detail page under **My Recipes**. Select the account or Smart if you have several.
 3. Select **Connect to Home Assistant if needed** when you want HA to use the active connection. The Smart supports one active controller. Switching can end the current phone connection. Pairing is retained. HA waits for the Smart to identify HA as the connected controller before requesting the recipe.
 4. Choose **Open** or **Deny** before the countdown on the Smart expires. **Recipe request** reports the appliance's reply, or **No matching reply** when Home Assistant's observation window ends. The live cooking state updates when you enter the cooking guide.
 
 For a favourite recipe, add a **Button** card to your dashboard. Set its tap action to **Perform action**, choose **Open on Monsieur Cuisine Smart** and enter the catalogue recipe ID once. Give the button the recipe's name. With Home Assistant actively connected, one tap asks the Smart to open that recipe. [Home Assistant button card](https://www.home-assistant.io/dashboards/button/)
+
+### Wake a sleeping Smart automatically (optional)
+
+A Smart in standby cannot receive recipes. If it is plugged into a smart plug with a power meter, turn on **Settings → Devices & services → Monsieur Cuisine → Configure → Wake the Smart automatically** and choose that plug. The same question is the last step of a new setup.
+
+**Open on Smart** then switches the plug off for 20 seconds, back on, and sends the recipe once the Smart is online, which takes about 2 minutes. This happens only when all of these are true:
+
+- the connection checkbox is ticked and the cloud cannot reach the Smart,
+- the plug's power sensor reads below 10 W (asleep is under 1 W, awake without a programme about 6 W),
+- the account has exactly one Smart.
+
+Without a power reading the plug is left alone.
 
 ## Example
 
@@ -167,7 +179,7 @@ status arrives; pairing is also needed to open recipes on the Smart.
 1. On the Smart: **Settings → Connections**. A QR code appears (it expires
    after a short time).
 2. In Home Assistant: **Settings → Devices & services → Monsieur Cuisine Cloud →
-   Configure**.
+   Configure → Pair the Smart**.
 3. Open the scan link and **take a photo** of the QR code (works on a phone),
    **scan it live** (needs HTTPS), or paste the QR text. The Smart confirms the
    pairing through the cloud.

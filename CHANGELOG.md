@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.9.0] – 2026-12-11
+
+### Added
+- Optional automatic wake-up: if the Smart sits on a smart plug with a power meter, **Open on
+  Smart** can switch that plug off and on when the Smart is asleep. It is offered as the last
+  setup step and under **Configure**, and only acts while the plug draws less than 10 W.
+
+### Changed
+- **Configure** now opens a menu: pair the Smart, or wake it automatically.
+
 ## [1.8.2] – 2026-12-11
 
 ### Fixed

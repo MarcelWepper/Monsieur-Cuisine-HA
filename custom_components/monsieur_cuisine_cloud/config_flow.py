@@ -43,6 +43,7 @@ from .const import (
     START_PATH,
     CLOUD_LANGUAGES,
     CONF_REGION,
+    CONF_WAKE_SWITCH,
     LEGACY_REGION,
     LOGIN_LANGUAGES,
     REGION_LABELS,
@@ -56,6 +57,7 @@ from .const import (
     DOMAIN,
 )
 from .http import ensure_views
+from .wake import wake_options, wake_problem, wake_schema
 from .paste import CONF_PASTE, code_from_paste, decode_state
 from .mcbridge.auth import (
     McAuthError,
@@ -103,6 +105,8 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         self._reauth_entry: ConfigEntry | None = None
         # Link to the Lidl sign-in for the paste route, built once per dialog.
         self._manual_url: str | None = None
+        # Title and data of a new entry, held while the last step is shown.
+        self._new_entry: tuple[str, dict[str, Any]] | None = None
 
     def _helper_instructions(self) -> dict[str, str]:
         try:
@@ -371,10 +375,21 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
 
         await self.async_set_unique_id(uid)
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
-            title=user.get("displayName") or "Monsieur Cuisine",
-            data=data,
-        )
+        self._new_entry = (user.get("displayName") or "Monsieur Cuisine", data)
+        return await self.async_step_wake()
+
+    # --- Last step: wake a sleeping Smart through its plug -------------------
+    async def async_step_wake(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Optional setting; it can be changed later under Configure."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            problem = wake_problem(self.hass, user_input)
+            if problem is None:
+                title, data = self._new_entry
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=title, data=data, options=wake_options(user_input))
+            errors[CONF_WAKE_SWITCH] = problem
+        return self.async_show_form(step_id="wake", data_schema=wake_schema(user_input or {}), errors=errors)
 
     # --- Aufräumen -----------------------------------------------------------
     def async_remove(self) -> None:

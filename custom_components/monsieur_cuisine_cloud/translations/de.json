@@ -40,6 +40,14 @@
         "data_description": {
           "redirect": "Die Adresse, die mit lidl-com.monsieur-cuisine.Companion:// beginnt, die ganze Konsolen-Zeile oder nur der Code."
         }
+      },
+      "wake": {
+        "title": "Smart automatisch wecken",
+        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn der Smart nicht erreichbar ist und die Steckdose weniger als 10 W misst. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
+        "data": {
+          "wake_smart": "Smart automatisch wecken",
+          "wake_switch": "Steckdose des Smart"
+        }
       }
     },
     "abort": {
@@ -53,7 +61,9 @@
     },
     "error": {
       "paste_invalid": "Kein Anmelde-Code gefunden. Füge die Adresse ein, die mit lidl-com.monsieur-cuisine.Companion:// beginnt und code= enthält.",
-      "paste_other_attempt": "Diese Adresse gehört zu einem früheren Anmeldeversuch. Öffne die Lidl-Anmeldung aus diesem Dialog erneut."
+      "paste_other_attempt": "Diese Adresse gehört zu einem früheren Anmeldeversuch. Öffne die Lidl-Anmeldung aus diesem Dialog erneut.",
+      "wake_no_switch": "Bitte die Steckdose wählen.",
+      "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft."
     }
   },
   "entity": {
@@ -393,18 +403,35 @@
   },
   "options": {
     "step": {
-      "init": {
+      "pair": {
         "title": "Monsieur Cuisine Smart koppeln",
         "description": "Öffne am Smart **Einstellungen → Verbindungen**. [QR-Code mit dem Handy scannen]({scan_link}). Wenn du den QR-Text bereits kopiert hast, kannst du ihn unten einfügen.",
         "data": {
           "smart_pairing_qr": "Text des aktuellen QR-Codes"
+        }
+      },
+      "init": {
+        "title": "Monsieur Cuisine",
+        "menu_options": {
+          "pair": "Smart koppeln",
+          "wake": "Smart automatisch wecken"
+        }
+      },
+      "wake": {
+        "title": "Smart automatisch wecken",
+        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn der Smart nicht erreichbar ist und die Steckdose weniger als 10 W misst. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
+        "data": {
+          "wake_smart": "Smart automatisch wecken",
+          "wake_switch": "Steckdose des Smart"
         }
       }
     },
     "error": {
       "invalid_qr": "Der Code ist unlesbar. Scanne den aktuellen Code auf dem Smart.",
       "pair_rejected": "Der Dienst hat die Kopplung abgelehnt. Prüfe das Lidl-Konto und scanne einen frischen Code.",
-      "pair_unconfirmed": "Die Kopplung konnte nicht bestätigt werden. Prüfe das Gerät und das gewählte Konto."
+      "pair_unconfirmed": "Die Kopplung konnte nicht bestätigt werden. Prüfe das Gerät und das gewählte Konto.",
+      "wake_no_switch": "Bitte die Steckdose wählen.",
+      "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft."
     },
     "abort": {
       "account_unavailable": "Das Konto wurde neu geladen oder ist offline. Öffne die Einrichtung erneut."
@@ -415,7 +442,7 @@
       "message": "Wähle einen Monsieur Cuisine Smart in diesem Konto."
     },
     "pair_first": {
-      "message": "Kopple diesen Smart unter Einstellungen → Geräte & Dienste → Monsieur Cuisine → Konfigurieren."
+      "message": "Kopple diesen Smart unter Einstellungen → Geräte & Dienste → Monsieur Cuisine → Konfigurieren → Smart koppeln."
     },
     "catalogue_unavailable": {
       "message": "Das Rezept konnte nicht geöffnet werden. Prüfe die Rezept-ID und ob dein eigenes Rezept im gewählten Konto als Privat gespeichert ist."

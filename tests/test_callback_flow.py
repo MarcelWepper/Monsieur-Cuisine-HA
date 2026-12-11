@@ -29,6 +29,7 @@ class FlowResultType(Enum):
     ABORT = "abort"
     EXTERNAL_STEP = "external"
     EXTERNAL_STEP_DONE = "external_done"
+    FORM = "form"
 
 
 class UnknownFlow(Exception):
@@ -362,3 +363,20 @@ def test_missing_code_uses_the_selected_language_without_advancing_the_flow():
     assert response.status == 400
     assert "No sign-in code received" in response.text
     assert manager.calls == []
+
+
+def test_unanswered_wake_step_is_finished_with_waking_off():
+    """The dialog is gone: the callback must not leave the sign-in unsaved."""
+    class Gone(FakeFlowManager):
+        async def async_configure(self, flow_id, user_input=None):
+            self.calls.append(user_input)
+            if user_input and user_input.get("code"):
+                return {"type": FlowResultType.EXTERNAL_STEP_DONE, "step_id": "finish"}
+            if user_input is None:
+                return {"type": FlowResultType.FORM, "step_id": "wake"}
+            return {"type": FlowResultType.CREATE_ENTRY, "title": "MC"}
+
+    manager = Gone(None)
+    response = _get({"code": "CODE123", "state": _state()}, manager)
+    assert manager.calls[-1] == {CONST["CONF_WAKE"]: False}
+    assert response.status == 200

@@ -225,15 +225,15 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         flow = SmartOptionsFlow(self.entry)
         flow.hass = self.hass
         flow.handler = self.entry.entry_id
-        form = await flow.async_step_init()
+        form = await flow.async_step_pair()
         self.assertIn("flow_id=", form["description_placeholders"]["scan_link"])
         code = {"deviceID": "another-device", "aesKey": base64.b64encode(bytes(range(16))).decode(),
                 "iv": base64.b64encode(bytes(16)).decode(), "cipherText": "fixture-display-record"}
-        invalid = await flow.async_step_init({PAIR_QR_FIELD: json.dumps(code)})
+        invalid = await flow.async_step_pair({PAIR_QR_FIELD: json.dumps(code)})
         self.assertTrue(invalid["errors"])
         self.assertFalse(self.device_calls)
         code["deviceID"] = "test-smart"
-        paired = await flow.async_step_init({PAIR_QR_FIELD: json.dumps(code)})
+        paired = await flow.async_step_pair({PAIR_QR_FIELD: json.dumps(code)})
         self.assertEqual(paired["type"], "create_entry")
         private_data = self.hass.config_entries.async_update_entry.call_args.kwargs["data"]
         self.assertEqual(private_data[CONF_SMART_PAIRINGS]["test-smart"]["companion_id"], "fixture")

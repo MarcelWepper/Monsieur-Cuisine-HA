@@ -152,7 +152,11 @@ async def test_sign_in_by_pasting_the_address(hass: HomeAssistant, hass_client_n
     with patch("custom_components.monsieur_cuisine_cloud.config_flow.login_with_code", login):
         result = await flow.async_configure(result["flow_id"], {"redirect": console})
         await hass.async_block_till_done()
+        assert result["type"] is FlowResultType.FORM and result["step_id"] == "wake"
+        result = await flow.async_configure(result["flow_id"], {"wake_smart": False})
+        await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].options["wake_smart"] is False
     assert result["title"] == "Marcel"
     assert login.await_args.args[1] == CODE
     assert result["result"].data["region"] == "DE"

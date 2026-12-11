@@ -40,6 +40,14 @@
         "data_description": {
           "redirect": "The address starting with lidl-com.monsieur-cuisine.Companion://, the whole Console line, or just the code."
         }
+      },
+      "wake": {
+        "title": "Wake the Smart automatically",
+        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only while the Smart cannot be reached and the plug draws less than 10 W. Leave this off if you have no such plug; you can change it later under **Configure**.",
+        "data": {
+          "wake_smart": "Wake the Smart automatically",
+          "wake_switch": "Smart plug of the Smart"
+        }
       }
     },
     "abort": {
@@ -53,7 +61,9 @@
     },
     "error": {
       "paste_invalid": "No sign-in code found. Paste the address that starts with lidl-com.monsieur-cuisine.Companion:// and contains code=.",
-      "paste_other_attempt": "This address belongs to an earlier sign-in attempt. Open the Lidl sign-in link in this dialog again."
+      "paste_other_attempt": "This address belongs to an earlier sign-in attempt. Open the Lidl sign-in link in this dialog again.",
+      "wake_no_switch": "Choose the plug.",
+      "wake_no_power": "This plug has no power sensor, so Home Assistant could not tell whether a programme is running."
     }
   },
   "entity": {
@@ -393,18 +403,35 @@
   },
   "options": {
     "step": {
-      "init": {
+      "pair": {
         "title": "Pair Monsieur Cuisine Smart",
         "description": "On the Smart, open **Settings → Connections**. [Scan the QR code with your phone]({scan_link}). If you already copied the QR text, paste it below.",
         "data": {
           "smart_pairing_qr": "Current QR code text"
+        }
+      },
+      "init": {
+        "title": "Monsieur Cuisine",
+        "menu_options": {
+          "pair": "Pair the Smart",
+          "wake": "Wake the Smart automatically"
+        }
+      },
+      "wake": {
+        "title": "Wake the Smart automatically",
+        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only while the Smart cannot be reached and the plug draws less than 10 W. Leave this off if you have no such plug; you can change it later under **Configure**.",
+        "data": {
+          "wake_smart": "Wake the Smart automatically",
+          "wake_switch": "Smart plug of the Smart"
         }
       }
     },
     "error": {
       "invalid_qr": "Unreadable code. Scan the current code on the Smart.",
       "pair_rejected": "The service declined pairing. Check the Lidl account and scan a fresh code.",
-      "pair_unconfirmed": "Pairing could not be confirmed. Check the appliance and the selected account."
+      "pair_unconfirmed": "Pairing could not be confirmed. Check the appliance and the selected account.",
+      "wake_no_switch": "Choose the plug.",
+      "wake_no_power": "This plug has no power sensor, so Home Assistant could not tell whether a programme is running."
     },
     "abort": {
       "account_unavailable": "The account reloaded or is offline. Reopen configuration."
@@ -415,7 +442,7 @@
       "message": "Choose a Monsieur Cuisine Smart from this account."
     },
     "pair_first": {
-      "message": "Pair this Smart under Settings → Devices & services → Monsieur Cuisine → Configure."
+      "message": "Pair this Smart under Settings → Devices & services → Monsieur Cuisine → Configure → Pair the Smart."
     },
     "catalogue_unavailable": {
       "message": "This recipe could not be opened. Check the recipe ID and that a personal recipe is saved as Private in the selected account."

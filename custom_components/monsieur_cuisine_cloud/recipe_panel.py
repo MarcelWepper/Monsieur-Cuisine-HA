@@ -21,6 +21,7 @@ from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
+from .wake import wake_switch
 
 COMMAND = f"{DOMAIN}/recipes"
 
@@ -148,7 +149,8 @@ async def panel_command(hass, connection, msg):
         accounts = [{"id": entry.entry_id, "name": entry.title, "region": entry.data.get(CONF_REGION),
                      "write": account_allowed(hass, user, entry.entry_id, POLICY_CONTROL),
                      "list": er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping_list"),
-                     "devices": _devices(hass, user, entry, loaded[entry.entry_id])}
+                     "devices": _devices(hass, user, entry, loaded[entry.entry_id]),
+                     "wake": wake_switch(entry) is not None}
                     for entry in hass.config_entries.async_entries(DOMAIN)
                     if entry.entry_id in loaded and account_allowed(hass, user, entry.entry_id, POLICY_READ)]
         connection.send_result(msg["id"], accounts)

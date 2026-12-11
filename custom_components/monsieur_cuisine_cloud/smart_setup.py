@@ -6,10 +6,11 @@ import voluptuous as vol
 from homeassistant.config_entries import OptionsFlow
 from homeassistant.helpers import selector
 
-from .const import CONF_COMPANION_APP_ID, CONF_SMART_PAIRINGS, DOMAIN, PAIR_PANEL, PAIR_QR_FIELD
+from .const import CONF_COMPANION_APP_ID, CONF_SMART_PAIRINGS, CONF_WAKE_SWITCH, DOMAIN, PAIR_PANEL, PAIR_QR_FIELD
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
+from .wake import wake_options, wake_problem, wake_schema
 
 
 async def register_pairing_panel(hass) -> None:
@@ -43,6 +44,23 @@ class SmartOptionsFlow(OptionsFlow):
         self._account = entry
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["pair", "wake"])
+
+    async def async_step_wake(self, user_input=None):
+        entry = self._account
+        errors = {}
+        if user_input is not None:
+            problem = wake_problem(self.hass, user_input)
+            if problem is None:
+                return self.async_create_entry(title="", data={**entry.options, **wake_options(user_input)})
+            errors[CONF_WAKE_SWITCH] = problem
+        return self.async_show_form(
+            step_id="wake",
+            data_schema=wake_schema(entry.options if user_input is None else user_input),
+            errors=errors,
+        )
+
+    async def async_step_pair(self, user_input=None):
         entry = self._account
         runtime = loaded_runtimes(self.hass).get(entry.entry_id)
         if not runtime:
@@ -74,7 +92,7 @@ class SmartOptionsFlow(OptionsFlow):
                     sync_pairing_issues(self.hass, entry, (runtime["coordinator"].data or {}).get("devices"))
                     return self.async_create_entry(title="", data=dict(entry.options))
         return self.async_show_form(
-            step_id="init",
+            step_id="pair",
             data_schema=vol.Schema({
                 vol.Required(PAIR_QR_FIELD): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)

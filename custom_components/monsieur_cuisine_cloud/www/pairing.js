@@ -266,7 +266,10 @@ class SmartPairingPanel extends HTMLElement {
       if (!flow && entries.length === 1) {
         flow = await this._hass.callApi("POST", "config/config_entries/options/flow", { handler: entries[0].entry_id });
       }
-      if (flow?.type !== "form" || flow.step_id !== "init" ||
+      if (flow?.type === "menu") {
+        flow = await this._hass.callApi("POST", "config/config_entries/options/flow/" + flow.flow_id, { next_step_id: "pair" });
+      }
+      if (flow?.type !== "form" || flow.step_id !== "pair" ||
           !entries.some((entry) => entry.entry_id === flow.handler) ||
           !flow.data_schema?.some((field) => field.name === "smart_pairing_qr")) {
         throw new Error("No matching pairing dialog");

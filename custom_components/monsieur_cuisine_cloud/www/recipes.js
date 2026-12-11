@@ -68,6 +68,7 @@ const words = {
   switch: ["Allow HA to take over an active phone connection", "HA darf eine aktive Handyverbindung übernehmen"],
   link: ["Recipe link", "Rezeptlink"], preview: ["Preview", "Vorschau"], save: ["Save as draft", "Als Entwurf speichern"],
   connecting: ["Checking the connection to the Smart…", "Verbindung zum Smart wird geprüft…"],
+  connectingWake: ["Connecting to the Smart… If it is asleep, it is woken first; that takes about 2 minutes.", "Verbindung zum Smart… Schläft er, wird er zuerst geweckt; das dauert etwa 2 Minuten."],
   awaiting_confirmation: ["Confirm on the Smart", "Bitte am Smart bestätigen"],
   accepted: ["Accepted on Smart", "Am Smart bestätigt"], declined: ["Declined on Smart", "Am Smart abgelehnt"],
   no_reply: ["No reply from Smart", "Keine Antwort vom Smart"], delivery_unknown: ["Delivery unknown", "Versand ungeklärt"],
@@ -1923,7 +1924,7 @@ class McRecipePanel extends HTMLElement {
       const same = String(r.id) === String(s.recipe_id);
       const active = a && a.device === d.id && a.id === r.id;
       if (active && same && s.started && a.started === s.started) msg = this.t(words[state.state] ? state.state : "unknown");
-      else if (active && a.waiting) msg = this.t("connecting");
+      else if (active && a.waiting) msg = this.t(this.account.wake && this.el("switch").checked ? "connectingWake" : "connecting");
       else if (active && a.started && (!s.started || s.started === a.previous)) msg = this.t(a.result);
       else if (pending || (same && s.started)) msg = this.t(pending ? "current" : "stale") + ": " + s.title + " · " + this.t(words[state.state] ? state.state : "unknown");
     }

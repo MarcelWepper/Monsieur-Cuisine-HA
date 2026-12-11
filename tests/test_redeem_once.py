@@ -65,9 +65,9 @@ class FakeConfigFlow:
     def async_abort(self, *, reason):
         return {"type": "abort", "reason": reason}
 
-    def async_create_entry(self, *, title, data):
+    def async_create_entry(self, *, title, data, options=None):
         FakeConfigFlow.angelegt.append(self.unique_id)
-        return {"type": "create_entry", "title": title, "data": data}
+        return {"type": "create_entry", "title": title, "data": data, "options": options}
 
     async def async_set_unique_id(self, unique_id):
         self.unique_id = unique_id
@@ -126,6 +126,8 @@ def _load_config_flow():
     sys.modules["mcpkg"] = pkg
     _stub("mcpkg.const", **{k: v for k, v in const_ns.items() if not k.startswith("__")})
     _stub("mcpkg.http", ensure_views=lambda hass: None)
+    _stub("mcpkg.wake", wake_schema=lambda current: None, wake_problem=lambda hass, data: None,
+          wake_options=lambda data: dict(data))
     paste_ns = {"__name__": "mcpkg.paste"}
     exec(compile((COMPONENT / "paste.py").read_text(), "paste.py", "exec"), paste_ns)
     _stub("mcpkg.paste", **{k: v for k, v in paste_ns.items() if not k.startswith("__")})
@@ -140,6 +142,7 @@ def _load_config_flow():
     source = (COMPONENT / "config_flow.py").read_text()
     source = (source.replace("from .const import", "from mcpkg.const import")
                     .replace("from .http import", "from mcpkg.http import")
+                    .replace("from .wake import", "from mcpkg.wake import")
                     .replace("from .paste import", "from mcpkg.paste import")
                     .replace("from .mcbridge.auth import", "from mcpkg.auth import"))
     ns = {}
@@ -218,7 +221,8 @@ def test_finish_macht_keinen_netzverkehr_und_legt_eintrag_an():
         await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
         vorher = len(ZAEHLER.aufrufe)
-        ergebnis = await flow.async_step_finish()
+        assert (await flow.async_step_finish())["step_id"] == "wake"
+        ergebnis = await flow.async_step_wake({"wake_smart": False})
         return ergebnis, vorher, len(ZAEHLER.aufrufe)
 
     ergebnis, vorher, nachher = asyncio.run(ablauf())
@@ -239,9 +243,11 @@ def test_finish_zweimal_ergibt_genau_einen_eintrag():
         await flow.async_step_user({})
         await flow.async_step_login()  # browser-helper route
         await flow.async_step_login({"code": "CODE123"})
-        erst = await flow.async_step_finish()
+        await flow.async_step_finish()
+        await flow.async_step_finish()
+        erst = await flow.async_step_wake({"wake_smart": False})
         try:
-            zweit = await flow.async_step_finish()
+            zweit = await flow.async_step_wake({"wake_smart": False})
         except AbortFlow as err:
             zweit = {"type": "abort", "reason": err.reason}
         return flow, erst, zweit

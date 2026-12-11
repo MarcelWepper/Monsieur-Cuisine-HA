@@ -43,8 +43,8 @@ class FakeConfigFlow:
     def async_abort(self, *, reason):
         return {"type": "abort", "reason": reason}
 
-    def async_create_entry(self, *, title, data):
-        return {"type": "create_entry", "title": title, "data": data}
+    def async_create_entry(self, *, title, data, options=None):
+        return {"type": "create_entry", "title": title, "data": data, "options": options}
 
     async def async_set_unique_id(self, unique_id):
         self.unique_id = unique_id
@@ -96,6 +96,8 @@ def _load_config_flow():
     sys.modules["mcpkg3"] = pkg
     _stub("mcpkg3.const", **{k: v for k, v in const_ns.items() if not k.startswith("__")})
     _stub("mcpkg3.http", ensure_views=lambda hass: None)
+    _stub("mcpkg3.wake", wake_schema=lambda current: None, wake_problem=lambda hass, data: None,
+          wake_options=lambda data: dict(data))
     paste_ns = {"__name__": "mcpkg3.paste"}
     exec(compile((COMPONENT / "paste.py").read_text(), "paste.py", "exec"), paste_ns)
     _stub("mcpkg3.paste", **{k: v for k, v in paste_ns.items() if not k.startswith("__")})
@@ -109,6 +111,7 @@ def _load_config_flow():
     source = (COMPONENT / "config_flow.py").read_text()
     source = (source.replace("from .const import", "from mcpkg3.const import")
                     .replace("from .http import", "from mcpkg3.http import")
+                    .replace("from .wake import", "from mcpkg3.wake import")
                     .replace("from .paste import", "from mcpkg3.paste import")
                     .replace("from .mcbridge.auth import", "from mcpkg3.auth import"))
     ns = {}

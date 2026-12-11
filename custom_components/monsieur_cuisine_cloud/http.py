@@ -25,6 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 
 from .const import (
+    CONF_WAKE,
     CALLBACK_PATH,
     DATA_FLOW_FINISHING,
     DATA_FLOW_STARTS,
@@ -225,6 +226,13 @@ class McCallbackView(HomeAssistantView):
                 return _page(language, "failed")
             _LOGGER.debug("MC-Callback: finish -> %s reason=%s",
                           result.get("type"), result.get("reason"))
+            # No dialog is left to answer the optional last step: finish with it off.
+            if result.get("type") is FlowResultType.FORM and result.get("step_id") == "wake":
+                try:
+                    result = await hass.config_entries.flow.async_configure(flow_id, {CONF_WAKE: False})
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("MC-Callback: finish fehlgeschlagen: %s", err)
+                    return _page(language, "failed")
 
         # Ergebnis ehrlich zurückmelden – aber „war schon da" ist kein Fehler.
         if result.get("type") is FlowResultType.ABORT:
