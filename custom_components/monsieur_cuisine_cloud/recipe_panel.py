@@ -129,7 +129,40 @@ def _shopping_view(shopping) -> dict:
                 for name, items in groups]
     view = {"categories": serialize(categories, True), "recipes": serialize(recipes, False)}
     view["version"] = hashlib.sha256(json.dumps(view, sort_keys=True).encode()).hexdigest()[:16]
+    view["listed"] = [(entry.get("recipe") or {}).get("id") for entry in (shopping or {}).get("shoppingListRecipes") or []]
     return view
+
+
+async def _add_to_shopping(hass, runtime, recipe_ids) -> dict:
+    """Put the chosen recipes on the manufacturer's list; recipes already there are left alone."""
+    client = runtime["client"]
+    await runtime["account"].async_refresh()
+    current = (runtime["account"].data or {}).get("shopping")
+    if current is None:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_unavailable")
+    listed = {(entry.get("recipe") or {}).get("id") for entry in current.get("shoppingListRecipes") or []}
+    wanted = [rid for rid in dict.fromkeys(recipe_ids) if rid not in listed]
+    items, failed = [], 0
+    for rid in wanted:
+        try:
+            try:
+                recipe = await client.get_recipe(rid)
+            except McApiError:
+                recipe = await client.get_own_recipe(rid)
+            items.append({"recipeId": rid, "servingSizeId": portionsgroesse_waehlen(recipe, None)["id"]})
+        except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError):
+            failed += 1
+    if items:
+        try:
+            await client.add_shopping_recipes(items)
+        except McApiError as err:
+            key = "shopping_full" if str(err.code) == "20510" else "shopping_write_failed"
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_write_failed") from err
+        finally:
+            await runtime["account"].async_refresh()
+    return {"added": len(items), "failed": failed, "skipped": len(set(recipe_ids)) - len(wanted)}
 
 
 def _journal(hass, entry_id):
@@ -146,7 +179,8 @@ def _journal(hass, entry_id):
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
                                      "recipe_new", "recipe_create",
-                                     "recipe_delete", "catalog_get")),
+                                     "recipe_delete", "catalog_get", "shopping_add")),
+    vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
     vol.Optional("new_cover", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
@@ -181,11 +215,17 @@ async def panel_command(hass, connection, msg):
             or not account_allowed(hass, user, account, POLICY_READ)):
         raise Unauthorized
     runtime = loaded[account]
-    if action in ("remove_recipe", "clear"):
+    if action in ("remove_recipe", "clear", "shopping_add"):
         # Writing the manufacturer list needs control of the account's shopping list entity.
-        entity = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{account}_shopping_list")
-        if not user.is_admin and not (entity and user.permissions.check_entity(entity, POLICY_CONTROL)):
-            raise Unauthorized
+        if not user.is_admin:
+            entity = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{account}_shopping_list")
+            if not (entity and user.permissions.check_entity(entity, POLICY_CONTROL)):
+                raise Unauthorized
+        if action == "shopping_add":
+            if not msg.get("recipe_ids"):
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+            connection.send_result(msg["id"], await _add_to_shopping(hass, runtime, msg["recipe_ids"]))
+            return
         client = runtime["client"]
         # Compare with the list as it is now, not with a cache up to two minutes old.
         await runtime["account"].async_refresh()

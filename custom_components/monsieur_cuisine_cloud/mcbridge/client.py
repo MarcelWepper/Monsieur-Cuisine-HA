@@ -339,6 +339,10 @@ class McClient:
     async def remove_shopping_recipe(self, recipe_item_id: int) -> None:
         await self._request("DELETE", f"api/v1/users/shoppingList/recipes/{int(recipe_item_id)}")
 
+    async def add_shopping_recipes(self, items: list[dict[str, int]]) -> None:
+        """Put recipes, each with a serving size, on the shopping list (the website's request)."""
+        await self._request("POST", "api/v2/users/shoppingList/recipes", json=items)
+
     async def clear_shopping_list(self) -> None:
         await self._request("DELETE", "api/v1/users/shoppingList")
 

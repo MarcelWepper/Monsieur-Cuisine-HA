@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.12.0] – 2026-12-11
+
+### Added
+- **Add recipes** on the Shopping tab: tick own recipes and favourites and put them on the
+  manufacturer's shopping list, which then shows what to buy by aisle.
+
 ## [1.11.0] – 2026-12-11
 
 ### Added

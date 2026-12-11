@@ -563,6 +563,9 @@
     },
     "recipe_delete_failed": {
       "message": "Das Rezept wurde nicht gelöscht. Bitte Meine Rezepte prüfen und erneut versuchen."
+    },
+    "shopping_full": {
+      "message": "Die Einkaufsliste fasst höchstens 50 Rezepte. Bitte zuerst einige entfernen."
     }
   },
   "issues": {

@@ -563,6 +563,9 @@
     },
     "recipe_delete_failed": {
       "message": "The recipe was not deleted. Check My Recipes and try again."
+    },
+    "shopping_full": {
+      "message": "The shopping list holds at most 50 recipes. Remove some first."
     }
   },
   "issues": {

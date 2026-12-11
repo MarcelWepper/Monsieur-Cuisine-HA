@@ -680,6 +680,15 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual((sent["title"], sent["status"], sent["thumbnail"]["landscapeMediaId"]), ("Käse", "private-publish", 7))
         step = sent["servingSizes"][0]["steps"][0]["mode"]["deviceSettings"][0]
         self.assertEqual((step["temperature"], step["speed"], step["time"], step["clockwise"]), (90, 2, 60, False))
+        # Chosen recipes go on the shopping list with their serving size; listed ones are skipped.
+        size = {"servingSizes": [{"id": 3, "amount": 4}]}
+        with patch.object(client, "get_recipe", AsyncMock(return_value=size)), \
+                patch.object(client, "add_shopping_recipes", AsyncMock()) as add, \
+                patch.object(self.runtime["account"], "async_refresh", AsyncMock()), \
+                patch.object(self.runtime["account"], "data", {"shopping": {"shoppingListRecipes": []}}):
+            done = await command("shopping_add", recipe_ids=[501, 501, 502])
+        add.assert_awaited_once_with([{"recipeId": 501, "servingSizeId": 3}, {"recipeId": 502, "servingSizeId": 3}])
+        self.assertEqual((done["added"], done["failed"], done["skipped"]), (2, 0, 0))
         # A catalogue recipe can be read with its device settings; nothing is written.
         catalogue = {"id": 5, "name": "Linsen &amp; mehr", "source": "official", "averageRating": 4.4,
                      "servingSizes": [{"id": 1, "amount": 4, "ingredientGroups": [
