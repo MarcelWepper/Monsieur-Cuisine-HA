@@ -28,7 +28,11 @@ async def _setup(hass, config_entry):
 async def test_agents_can_pick_the_recipe_tools(hass: HomeAssistant, config_entry, mock_cloud) -> None:
     await _setup(hass, config_entry)
     api_id = f"{DOMAIN}-{config_entry.entry_id}"
-    assert api_id in [api.id for api in llm.async_get_apis(hass)]
+    apis = {api.id: api for api in llm.async_get_apis(hass)}
+    assert api_id in apis
+    # Home Assistant 2026.12+ adds dataclass slots such as requires_admin on llm.API.
+    for field in getattr(llm.API, "__dataclass_fields__", ()):
+        assert hasattr(apis[api_id], field)
 
     instance = await llm.async_get_api(hass, api_id, _context())
     names = {tool.name for tool in instance.tools}

@@ -331,7 +331,10 @@ class McRecipePanel extends HTMLElement {
         .chat-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
         .chat-bar label{min-width:0}.chat-bar select{width:100%}.chat-bar button{margin:0}
         .plan-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin:0 0 14px}
-        .plan-bar label{min-width:0;margin:0}.plan-bar select,.plan-bar input{width:100%}.plan-bar button{margin:0}
+        .plan-bar label{display:grid;gap:4px;min-width:0;margin:0;font-size:14px;font-weight:600;color:var(--mc-muted)}
+        .plan-bar select,.plan-bar input{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:16px;font-weight:500;color:var(--mc-text)}
+        .plan-bar input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+        .plan-bar button{margin:0}
         @media(max-width:560px){.plan-bar{grid-template-columns:minmax(0,1fr)}}
         .plan-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
         .plan-edit input[type=date]{width:auto;min-height:44px;flex:1 1 9rem}
@@ -975,6 +978,49 @@ class McRecipePanel extends HTMLElement {
     this.chat = null;
     await this.loadChats(false);
   }
+  renderPlanRecipes(items) {
+    const recipePick = this.el("planRecipe");
+    const prev = recipePick.value;
+    const ownItems = items.filter(item => item.id && (!item.source || item.source === "own"));
+    const sourceItems = ownItems.length ? ownItems : items.filter(item => item.id);
+    const lang = this.ha?.language;
+    const byTitle = (a, b) => (a.title || "").localeCompare(b.title || "", lang, {sensitivity:"base"});
+    const byName = (a, b) => this.listTitle(a).localeCompare(this.listTitle(b), lang, {sensitivity:"base"});
+    const customLists = (this.lists || []).filter(list => list.id !== 0).sort(byName);
+    const groups = [];
+    const placed = new Set();
+    for (const list of customLists) {
+      const members = sourceItems
+        .filter(item => item.translation_id != null && this.memberships.get(String(item.translation_id))?.has(list.id))
+        .sort(byTitle);
+      if (!members.length) continue;
+      for (const item of members) placed.add(item.id);
+      groups.push([this.listTitle(list), members]);
+    }
+    const favList = (this.lists || []).find(list => list.id === 0);
+    if (favList) {
+      const favOnly = sourceItems
+        .filter(item => !placed.has(item.id) && item.translation_id != null && this.memberships.get(String(item.translation_id))?.has(0))
+        .sort(byTitle);
+      if (favOnly.length) {
+        for (const item of favOnly) placed.add(item.id);
+        groups.push([this.listTitle(favList), favOnly]);
+      }
+    }
+    const rest = sourceItems.filter(item => !placed.has(item.id)).sort(byTitle);
+    if (groups.length) {
+      if (rest.length) groups.push([this.t("mine"), rest]);
+      recipePick.replaceChildren(...groups.map(([label, list]) => {
+        const group = document.createElement("optgroup");
+        group.label = label;
+        group.append(...list.map(item => new Option(item.title, String(item.id))));
+        return group;
+      }));
+    } else {
+      recipePick.replaceChildren(...rest.map(item => new Option(item.title, String(item.id))));
+    }
+    if (prev && Array.from(recipePick.options).some(opt => opt.value === prev)) recipePick.value = prev;
+  }
   async addPlanned() {
     const recipeId = Number(this.el("planRecipe").value);
     const day = this.el("planDate").value;
@@ -999,15 +1045,10 @@ class McRecipePanel extends HTMLElement {
         this.ws("planner", {account}),
         this.ws("shopping", {account}).catch(() => null),
         this.account?.write ? this.ws("search", {account, query:""}).catch(() => null) : Promise.resolve(null),
+        this.account?.write && !this.lists.length ? this.refreshLists().catch(() => false) : Promise.resolve(true),
       ]);
       if (this.planRequest !== request || this.account?.id !== account) return;
-      if (this.account?.write && own?.items) {
-        const prev = recipePick.value;
-        const ownItems = own.items.filter(item => item.id && (!item.source || item.source === "own"));
-        const sourceItems = ownItems.length ? ownItems : own.items.filter(item => item.id);
-        recipePick.replaceChildren(...sourceItems.map(item => new Option(item.title, String(item.id))));
-        if (prev && Array.from(recipePick.options).some(opt => opt.value === prev)) recipePick.value = prev;
-      }
+      if (this.account?.write && own?.items) this.renderPlanRecipes(own.items);
       days.replaceChildren();
       if (!rows.length) { days.append(this.emptyBox("calendar-blank-outline", this.t("planEmpty"))); return; }
       const ingredients = new Map((shopping?.recipes || []).map(group => [simplify(group.name), group.items]));
@@ -2311,4 +2352,4 @@ class McRecipePanel extends HTMLElement {
     } finally { if (generation === this.generation) await this.search(1); }
   }
 }
-customElements.define("mc-recipe-panel", McRecipePanel);
+if (!customElements.get("mc-recipe-panel")) customElements.define("mc-recipe-panel", McRecipePanel);

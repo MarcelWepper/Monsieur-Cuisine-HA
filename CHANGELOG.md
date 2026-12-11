@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.15.1] – 2026-12-11
+
+- **AI tools on Home Assistant 2026.12+:** initialise `MonsieurCuisineAPI` via `llm.API.__init__` so
+  new `llm.API` dataclass fields (such as `requires_admin`) are populated and conversation agents
+  don't fail with `AttributeError`.
+- **Panel (Planner & iOS):** group the planner recipe picker by recipe lists (and favourites /
+  remaining own recipes) in alphabetical order; keep the planner date picker inside the viewport on
+  narrow iOS screens; and guard `customElements.define("mc-recipe-panel", ...)` against duplicate
+  registration on hot reload.
+
 ## [1.15.0] – 2026-12-11
 
 - **AI assistants.** The integration offers its recipe tools to any conversation agent (Google Gemini,

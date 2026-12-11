@@ -133,11 +133,26 @@ for (const language of ["en", "de"]) {
         callWS: async req => {
           calls.push(req);
           if (req.action === "accounts") return [{id: "A", name: "DE", write: true, devices: []}];
-          if (req.action === "search") return {items: [{id: 42, title: "Tomatensuppe", source: "own"}], total: 1};
+          if (req.action === "lists") return [
+            {id: 0, name: "default", count: 2, covers: []},
+            {id: 20, name: "Schnelles Mittagessen", count: 2, covers: []},
+            {id: 10, name: "Abends & Mitnehmen", count: 1, covers: []},
+          ];
+          if (req.action === "list_memberships") return {
+            "101": [20], "102": [20], "103": [10], "104": [0],
+          };
+          if (req.action === "search") return {items: [
+            {id: 42, title: "Tomatensuppe", translation_id: 101, source: "own"},
+            {id: 43, title: "Bolognese", translation_id: 102, source: "own"},
+            {id: 44, title: "Curry", translation_id: 103, source: "own"},
+            {id: 45, title: "Apfelkuchen", translation_id: 104, source: "own"},
+            {id: 46, title: "Zwiebelsuppe", translation_id: 105, source: "own"},
+          ], total: 5};
           if (req.action === "shopping") return {categories: [], recipes: [], version: "v1"};
           if (req.action === "planner") return [...window.planned];
           if (req.action === "planner_add") {
-            window.planned.push({entry_id: 91, id: req.recipe_id, title: "Tomatensuppe", day: req.day, duration: 25});
+            const titles = {42: "Tomatensuppe", 43: "Bolognese", 44: "Curry", 45: "Apfelkuchen", 46: "Zwiebelsuppe"};
+            window.planned.push({entry_id: 91, id: req.recipe_id, title: titles[req.recipe_id] || "Tomatensuppe", day: req.day, duration: 25});
             return {done: true};
           }
           if (req.action === "planner_remove") {
@@ -150,8 +165,35 @@ for (const language of ["en", "de"]) {
     }, language);
     const el = id => page.locator("#" + id);
 
-    // Form is visible even when planner is empty.
+    // Form is visible even when planner is empty, with recipe list groups sorted alphabetically.
     await el("planForm").waitFor();
+    const groups = await el("planRecipe").evaluate(sel =>
+      Array.from(sel.querySelectorAll("optgroup"), g => ({
+        label: g.label,
+        items: Array.from(g.querySelectorAll("option"), o => o.textContent),
+      }))
+    );
+    assert.deepEqual(groups, [
+      {label: "Abends & Mitnehmen", items: ["Curry"]},
+      {label: "Schnelles Mittagessen", items: ["Bolognese", "Tomatensuppe"]},
+      {label: de ? "Favoriten" : "Favourites", items: ["Apfelkuchen"]},
+      {label: de ? "Meine Rezepte" : "My recipes", items: ["Zwiebelsuppe"]},
+    ]);
+    // Mobile viewport check: recipe select, date input and add button must not overflow 390px width.
+    const overflow = await page.evaluate(() => {
+      const root = document.querySelector("mc-recipe-panel").shadowRoot;
+      const vw = window.innerWidth;
+      const boxes = ["planRecipe", "planDate", "planAdd"].map(id => {
+        const r = root.getElementById(id).getBoundingClientRect();
+        return {id, left: r.left, right: r.right, vw};
+      });
+      return {scrollWidth: document.documentElement.scrollWidth, vw, boxes};
+    });
+    assert.ok(overflow.scrollWidth <= overflow.vw, `Page overflows viewport: ${JSON.stringify(overflow)}`);
+    for (const box of overflow.boxes) {
+      assert.ok(box.right <= box.vw + 1, `Control ${box.id} overflows viewport: ${JSON.stringify(box)}`);
+    }
+    await el("planRecipe").selectOption("42");
     assert.equal(await el("planRecipe").inputValue(), "42");
     const targetDay = await page.evaluate(() => window.planDay);
     await el("planDate").fill(targetDay);

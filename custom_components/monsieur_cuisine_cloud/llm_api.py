@@ -324,9 +324,7 @@ class MonsieurCuisineAPI(llm.API):
     """The tools of one Monsieur Cuisine account."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str, name: str) -> None:
-        self.hass = hass
-        self.id = f"{DOMAIN}-{entry_id}"
-        self.name = name
+        super().__init__(hass=hass, id=f"{DOMAIN}-{entry_id}", name=name)
         self.entry_id = entry_id
 
     async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
