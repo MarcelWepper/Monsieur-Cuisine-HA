@@ -161,3 +161,69 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
         else:
             plan.update.append({"uid": item["uid"], "summary": summary, "description": description})
     return plan
+
+
+def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], existing: list[dict],
+                 ledger: dict) -> tuple[LocalPlan, dict]:
+    """The same for lists that show the description as the amount, such as Bring!.
+
+    The item is the plain product name ("Mehl") and the description only the amount
+    ("1,08 kg"), so that the app recognises the product. What was counted is kept in
+    ``ledger`` (product → unit → total and recipe ids) instead of the description; the
+    returned ledger replaces it. A product ticked off or removed in the app starts afresh.
+    """
+    open_items = {(item.get("summary") or "").strip().casefold(): item for item in existing
+                  if item.get("status") != "completed"}
+    wanted: dict[str, dict] = {}
+    for recipe_id, _title, rows in recipes:
+        for amount, unit, name in rows:
+            if not amount and not unit and name.isupper():
+                continue
+            name = product(name)
+            number = _number(amount) if amount else None
+            if number is not None and unit.casefold() in _LARGE:
+                number, unit = number * 1000, _LARGE[unit.casefold()]
+            kind = unit.casefold() if number is not None else f"{amount} {unit}".strip().casefold()
+            entry = wanted.setdefault(name.casefold(), {"name": name, "kinds": {}})
+            part = entry["kinds"].setdefault(kind, {"unit": unit, "text": f"{amount} {unit}".strip(), "parts": {}})
+            known = part["parts"].get(recipe_id, 0.0 if number is not None else None)
+            part["parts"][recipe_id] = None if number is None else known + number
+
+    plan, new_ledger = LocalPlan(), {}
+    for name_key, entry in sorted(wanted.items(), key=lambda pair: (
+            AISLE_ORDER.index(aisle(None, pair[1]["name"])), pair[0])):
+        item = open_items.get(name_key)
+        counted = (ledger.get(name_key) or {}) if item else {}
+        kinds = {kind: dict(value) for kind, value in (counted.get("kinds") or {}).items()}
+        changed = False
+        for kind, part in entry["kinds"].items():
+            done = kinds.setdefault(kind, {"unit": part["unit"], "text": part["text"], "total": None, "ids": []})
+            new = {rid: number for rid, number in part["parts"].items() if rid not in done["ids"]}
+            if not new:
+                continue
+            changed = True
+            numbers = [number for number in new.values() if number is not None]
+            if numbers:
+                done["total"] = (done.get("total") or 0) + sum(numbers)
+            elif not done.get("total"):
+                # Amounts that are not numbers ("etwas") are listed once per recipe.
+                done["text"] = " + ".join(filter(None, [done["text"] if done["ids"] else "", *[part["text"]] * len(new)]))
+            done["ids"] = [*done["ids"], *new]
+        # Something typed in the app by hand stays in front of what the recipes add.
+        manual = counted.get("manual", (item.get("description") or "").strip() if item and not counted else "")
+        new_ledger[name_key] = {"kinds": kinds, "manual": manual}
+        if not changed:
+            plan.unchanged += 1
+            continue
+        shown = [" ".join(filter(None, _shown(value["total"], value["unit"]))) if value.get("total") is not None
+                 else value["text"] for value in kinds.values()]
+        description = " + ".join(filter(None, [manual, *shown]))
+        if item is None:
+            plan.add.append({"summary": entry["name"], "description": description})
+        else:
+            plan.update.append({"uid": item["uid"], "summary": item["summary"], "description": description})
+    # Products still open in the app keep their count for the next recipe.
+    for name_key, value in ledger.items():
+        if name_key not in new_ledger and name_key in open_items:
+            new_ledger[name_key] = value
+    return plan, new_ledger

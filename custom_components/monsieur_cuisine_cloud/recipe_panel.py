@@ -19,7 +19,7 @@ from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMA
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
-from .mcbridge.local_list import ingredients_of, lines_from_steps, plan_local
+from .mcbridge.local_list import ingredients_of, lines_from_steps, plan_compact, plan_local
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
 from .mcbridge.translator import split_amounts
@@ -142,6 +142,10 @@ def _refused(err) -> None:
                     err.status, err.code, err.message, str(err.data or "")[:300])
 
 
+# To-do platforms whose apps show an item's description as its amount.
+COMPACT_LISTS = {"bring"}
+
+
 def _may_control(hass, user, entity) -> bool:
     return user.is_admin or bool(entity and user.permissions.check_entity(entity, POLICY_CONTROL))
 
@@ -205,7 +209,16 @@ async def _add_to_local(hass, context, account, client, recipe_ids, target) -> d
             failed += 1
     listing = await hass.services.async_call("todo", "get_items", {"entity_id": target},
                                              blocking=True, return_response=True, context=context)
-    plan = plan_local(account, recipes, (listing or {}).get(target, {}).get("items", []))
+    items = (listing or {}).get(target, {}).get("items", [])
+    entry = er.async_get(hass).async_get(target)
+    ledger_store = None
+    if entry and entry.platform in COMPACT_LISTS:
+        # Shopping apps show the description as the amount: plain names, bookkeeping kept here.
+        ledger_store = Store(hass, 1, f"{DOMAIN}.shopping_ledger")
+        ledgers = await ledger_store.async_load() or {}
+        plan, ledgers[target] = plan_compact(recipes, items, ledgers.get(target) or {})
+    else:
+        plan = plan_local(account, recipes, items)
     for item in plan.update:
         await hass.services.async_call("todo", "update_item", {
             "entity_id": target, "item": item["uid"], "rename": item["summary"],
@@ -214,6 +227,8 @@ async def _add_to_local(hass, context, account, client, recipe_ids, target) -> d
         await hass.services.async_call("todo", "add_item", {
             "entity_id": target, "item": item["summary"], "description": item["description"]},
             blocking=True, context=context)
+    if ledger_store is not None:
+        await ledger_store.async_save(ledgers)
     return {"added": len(plan.add), "updated": len(plan.update), "unchanged": plan.unchanged,
             "recipes": len(recipes), "failed": failed, "from_steps": from_steps}
 

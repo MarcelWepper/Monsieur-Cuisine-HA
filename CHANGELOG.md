@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.14.1] – 2026-12-11
+
+- Adding recipes to a Bring! list (and other shopping apps that show the description as the
+  amount): the item is the plain product name ("Mehl") and the description only the amount
+  ("1,08 kg"), so the app recognises the product. What was counted is kept in Home Assistant's
+  storage; a product ticked off in the app starts afresh, and amounts typed by hand stay.
+
 ## [1.14.0] – 2026-12-11
 
 - New actions for agents, scripts and MCP servers: `search_recipes`, `get_recipe`, `save_recipe`,

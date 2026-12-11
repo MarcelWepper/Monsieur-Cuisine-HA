@@ -66,3 +66,35 @@ def test_grams_and_kilograms_add_up_and_large_sums_read_in_kilograms():
     assert [item["summary"] for item in more.update] == ["1,5 kg Zwiebeln"]
     soup = plan_local("a", [(1, "A", [("1", "l", "Brühe")]), (2, "B", [("200", "ml", "Brühe")])], [])
     assert [item["summary"] for item in soup.add] == ["1,2 l Brühe"]
+
+
+def test_compact_plan_uses_plain_names_and_keeps_the_count_outside():
+    from mcbridge.local_list import plan_compact
+    soup = (1, "Suppe", [("500", "g", "Zwiebeln, halbiert"), ("2", "", "Zwiebel"), ("1", "Tl", "Salz")])
+    cake = (2, "Kuchen", [("700", "g", "Weizenmehl"), ("1", "", "Ei")])
+    plan, ledger = plan_compact([soup, cake], [], {})
+    added = {item["summary"]: item["description"] for item in plan.add}
+    assert added["Zwiebeln"] == "500 g + 2"
+    assert added["Mehl"] == "700 g" and added["Eier"] == "1" and added["Salz"] == "1 Tl"
+
+    # The app lists them now; another recipe adds up, the same recipe again changes nothing.
+    existing = [{"uid": f"u{n}", "summary": name, "description": text, "status": "needs_action"}
+                for n, (name, text) in enumerate(added.items())]
+    bread = (3, "Brot", [("500", "g", "Mehl")])
+    plan, ledger = plan_compact([bread, cake], existing, ledger)
+    assert [(item["summary"], item["description"]) for item in plan.update] == [("Mehl", "1,2 kg")]
+    assert plan.unchanged == 1 and not plan.add
+
+    # Ticked off in the app: it starts afresh.
+    ticked = [{**item, "status": "completed"} if item["summary"] == "Mehl" else item for item in existing]
+    plan, _ = plan_compact([bread], ticked, ledger)
+    assert [(item["summary"], item["description"]) for item in plan.add] == [("Mehl", "500 g")]
+
+
+def test_compact_plan_keeps_what_was_typed_by_hand():
+    from mcbridge.local_list import plan_compact
+    by_hand = [{"uid": "m", "summary": "Milch", "description": "1 Packung", "status": "needs_action"}]
+    plan, ledger = plan_compact([(4, "Soße", [("300", "g", "Milch")])], by_hand, {})
+    assert plan.update == [{"uid": "m", "summary": "Milch", "description": "1 Packung + 300 g"}]
+    plan, _ = plan_compact([(5, "Brei", [("200", "g", "Milch")])], by_hand, ledger)
+    assert plan.update[0]["description"] == "1 Packung + 500 g"

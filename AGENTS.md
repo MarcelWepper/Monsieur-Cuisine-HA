@@ -114,6 +114,8 @@ from `config_flow.py` must also be stubbed or loaded there.
 - **Actions for agents (1.14.0, `recipe_services.py`).** Each action builds a panel message and runs
   `recipe_panel.run_command` with a stand-in connection, so panel and actions share one code path.
   Calls without a user (automations) count as admin, like the integration's other actions.
+- **Bring! lists (1.14.1).** `COMPACT_LISTS` in `recipe_panel.py`: for these platforms `plan_compact`
+  writes plain names and amounts and keeps the count in the store `monsieur_cuisine_cloud.shopping_ledger`.
 - **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
   `payload.plain()` wherever it is read.
 - **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.
