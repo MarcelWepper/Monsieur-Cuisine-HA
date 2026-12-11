@@ -5,6 +5,7 @@ Format verifiziert am 11.10.2026 über die Website
 """
 from __future__ import annotations
 
+from html import unescape
 from typing import Any
 
 from .models import (
@@ -21,6 +22,11 @@ STATUS_DRAFT = "draft"
 STATUS_PRIVATE = "private-publish"  # "Privat" – verlangt ein Rezeptbild
 
 _NUTRIENT_UNITS = {"calories": "kCal", "protein": "g", "carbohydrate": "g", "fat": "g"}
+
+
+def plain(value) -> str:
+    """The cloud stores text HTML-escaped (a typed "&" comes back as "&amp;")."""
+    return unescape(str(value or ""))
 
 
 def _step_payload(step: Step) -> dict[str, Any]:
@@ -113,10 +119,10 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
     ss = (data.get("servingSizes") or [{}])[0]
     r = Recipe(
         language=data.get("languageLocale") or "de-DE",
-        title=data.get("title") or data.get("name") or "",
-        description=data.get("description") or "",
+        title=plain(data.get("title") or data.get("name")),
+        description=plain(data.get("description")),
         servings=ss.get("amount") or 0,
-        serving_unit=ss.get("unit") or "",
+        serving_unit=plain(ss.get("unit")),
         preparation_min=ss.get("preparationTime") or 0,
         ready_in_min=ss.get("readyInTime") or 0,
         category_ids=[c["id"] for c in data.get("categories") or []],
@@ -125,8 +131,8 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
     )
     for g in ss.get("ingredientGroups") or []:
         r.groups.append(IngredientGroup(
-            name=g.get("name") or "",
-            ingredients=[Ingredient(name=i.get("name") or "", amount=str(i.get("amount") or ""), unit=i.get("unit") or "")
+            name=plain(g.get("name")),
+            ingredients=[Ingredient(name=plain(i.get("name")), amount=plain(i.get("amount")), unit=plain(i.get("unit")))
                          for i in g.get("ingredients") or []],
         ))
     for s in ss.get("steps") or []:
@@ -140,5 +146,5 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
                 setting = MachineSetting(mode=mode.get("type") or "customized", time_s=ds.get("time") or 0,
                                          speed=ds.get("speed") or 0, temperature=ds.get("temperature") or 0,
                                          clockwise=ds.get("clockwise", True))
-        r.steps.append(Step(title=s.get("title") or "", description=s.get("description") or "", setting=setting))
+        r.steps.append(Step(title=plain(s.get("title")), description=plain(s.get("description")), setting=setting))
     return r

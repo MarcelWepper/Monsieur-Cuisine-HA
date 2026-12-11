@@ -85,15 +85,22 @@ from `config_flow.py` must also be stubbed or loaded there.
   one chip per list (`role=checkbox`, `aria-checked`; never `aria-pressed`, which marks the search
   result rows). Own recipes get **Change photo** (panel command `cover`: read the own recipe,
   `recipe_from_api` → `build_payload`, upload both sizes, `update_recipe`).
-- **Change photo is not yet verified live** (v1.3.0). Marcel tests it on his phone.
+- **Change photo** works (confirmed by Marcel on the phone). 1.5.1 refuses recipes that a rewrite
+  would simplify (`rewrite_would_lose`).
+- **Smart screen.** Only `private-publish` recipes show under "Meine Rezepte", never drafts.
+  Covers need the bundled font for umlauts (`mcbridge/fonts/`).
+- **Recipe editor (1.7.0, `recipe_edit.py`).** Panel commands `recipe_get` / `recipe_save`;
+  round trip verified live on 2026-12-11.
+- **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
+  `payload.plain()` wherever it is read.
+- **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.
 
 ## Open work, roughly in order
 
 1. **HACS default store.** Application PR https://github.com/hacs/default/pull/16144 is open
    (opened 2026-12-10, approved by Marcel). The failing "Require Pull Request labels" check is
    normal until a HACS maintainer labels it. Answer reviewer questions; don't request reviews.
-2. **Live check of Change photo** (if Marcel reports a problem: read the HA log for
-   `recipe_save_failed`).
+2. **Nicer generated covers** (offered to Marcel, not yet decided). Leave own photos untouched.
 3. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances without a
    reload, icon translations, stale devices, strict typing, config-flow coverage in the HA harness,
    and the protocol code as a PyPI library.

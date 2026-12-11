@@ -18,7 +18,7 @@ from .const import CONF_COMPANION_APP_ID, CONF_REGION, CONF_SMART_PAIRINGS, DOMA
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
-from .mcbridge.payload import STATUS_PRIVATE, build_payload, recipe_from_api
+from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
 
@@ -88,7 +88,7 @@ def _summary(recipe, source='own'):
     return {"source": source, "duration": recipe.get("duration"),
             "serving": size.get("amount") if isinstance(size, dict) else None,
             "unit": size.get("servingUnit") if isinstance(size, dict) else None,
-            "id": recipe.get("id"), "title": recipe.get("title") or recipe.get("name"),
+            "id": recipe.get("id"), "title": plain(recipe.get("title") or recipe.get("name")),
             "image": image, "web_url": recipe.get("url"), "translation_id": recipe.get("translationId"),
             "status": recipe.get("status")}
 
@@ -249,7 +249,7 @@ async def panel_command(hass, connection, msg):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="planner_unavailable")
         result = sorted([{**_summary(row.get("recipe") or {}, "planner"),
                           "day": str(row["plannedTime"])[:10],
-                          "title": (row.get("recipe") or {}).get("name") or ""}
+                          "title": plain((row.get("recipe") or {}).get("name"))}
                          for row in planner if row.get("plannedTime")], key=lambda item: item["day"])
     elif action == "shopping":
         if not can_read_list:
@@ -409,7 +409,7 @@ async def _replace_cover(hass, client, msg):
             return {"image": _summary(stored)["image"], "status": stored.get("status")}
         if images is None:
             # No picture sent: draw the title cover again (repairs covers without umlauts).
-            images = await hass.async_add_executor_job(default_cover, stored.get("title") or "")
+            images = await hass.async_add_executor_job(default_cover, plain(stored.get("title")))
         # The same round trip the private save uses: read, rebuild, write with the new images.
         payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
         for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
@@ -430,7 +430,7 @@ async def _list_command(hass, user, account, client, msg):
         raise Unauthorized
     try:
         if action == "lists":
-            return [{"id": row.get("id"), "name": row.get("name"), "count": row.get("recipeCount") or 0,
+            return [{"id": row.get("id"), "name": plain(row.get("name")), "count": row.get("recipeCount") or 0,
                      "covers": [url for url in row.get("coverPhoto") or []
                                 if isinstance(url, str) and url.startswith("https://")][:4]}
                     for row in await client.list_custom_lists() if row.get("id") is not None]

@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.7.1] – 2026-12-11
+
+### Fixed
+- Recipe and list names no longer show `&amp;` or other HTML codes. The Lidl cloud stores typed
+  text escaped; it is now decoded when read.
+
 ## [1.7.0] – 2026-12-11
 
 ### Added
