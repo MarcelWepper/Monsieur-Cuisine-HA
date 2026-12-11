@@ -510,7 +510,8 @@ class McRecipePanel extends HTMLElement {
         #open:enabled:hover,#save:enabled:hover,#privateSave:enabled:hover,.pick:enabled:hover,#find button:enabled:hover,#import button:enabled:hover{
           background:var(--mc-accent-strong)}
         #photoTools:has(#privateSave:enabled)~#save:enabled{color:var(--mc-text)}
-        button,a.button,label.button{border-radius:999px}
+        /* No colour fade on buttons: hover and selection answer at once. */
+        button,a.button,label.button{border-radius:999px;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
 
         /* One-line search. */
         #find{flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 4px 4px 6px;border-radius:999px;background:var(--mc-surface);
