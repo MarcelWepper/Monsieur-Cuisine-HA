@@ -661,6 +661,25 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                 patch.object(client, "update_recipe", AsyncMock()) as update, self.assertRaises(HomeAssistantError):
             await command("cover", recipe_id=3)
         update.assert_not_awaited()
+        # The editor: read the fields, change them, and the pictures and status stay.
+        full_stored = {**draft, "status": "private-publish", "title": "Kaese", "servingSizes": [{
+            "id": 9, "amount": 2, "unit": "Portionen", "preparationTime": 5, "readyInTime": 20,
+            "ingredientGroups": [{"id": 4, "name": "Zutaten", "ingredients": [{"name": "Kaese", "amount": "100", "unit": "g"}]}],
+            "steps": [{"title": "Mixen", "description": "Alles mixen.", "mode": {"type": "customized", "modeSetting": None,
+                       "deviceSettings": [{"order": 0, "temperature": 90, "speed": 2, "time": 60, "clockwise": False}]}}]}]}
+        with patch.object(client, "get_own_recipe", AsyncMock(return_value=full_stored)), \
+                patch.object(client, "update_recipe", AsyncMock()) as update:
+            view = await command("recipe_get", recipe_id=3)
+            self.assertEqual((view["title"], view["editable"], view["steps"][0]["setting"]["temperature"]),
+                             ("Kaese", True, 90))
+            changed_view = {key: view[key] for key in ("title", "description", "servings", "serving_unit",
+                                                       "preparation_min", "ready_in_min", "groups", "steps")}
+            changed_view["title"] = "Käse"
+            await command("recipe_save", recipe_id=3, recipe=changed_view)
+        sent = update.await_args.args[1]
+        self.assertEqual((sent["title"], sent["status"], sent["thumbnail"]["landscapeMediaId"]), ("Käse", "private-publish", 7))
+        step = sent["servingSizes"][0]["steps"][0]["mode"]["deviceSettings"][0]
+        self.assertEqual((step["temperature"], step["speed"], step["time"], step["clockwise"]), (90, 2, 60, False))
         groups = await command("shopping")
         self.assertEqual(groups["recipes"][0]["name"], "Classic lángos")
         url = str(self.server.make_url("/soup"))

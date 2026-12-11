@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.7.0] – 2026-12-11
+
+### Added
+- **Edit** your own recipes in the panel: title, portions, times, ingredients and steps with
+  their appliance settings, optionally with a new title cover. Recipes with details the editor
+  could not keep (several portion sizes, programme settings, step ingredients) are refused.
+
 ## [1.6.0] – 2026-12-11
 
 ### Changed

@@ -55,8 +55,12 @@ for (const language of ["en", "de"]) {
           if (req.action === "remove_recipe" || req.action === "clear") return {done:true};
           if (req.action === "lists") return [{id:0,name:"default",count:1,covers:[]},{id:7,name:"Soups",count:0,covers:["https://fixture.invalid/soup"]}];
           if (req.action === "list_memberships") return {"50":[0]};
+          if (req.action === "recipe_get") return {editable:true,status:"private-publish",title:"Weekly soup",description:"",servings:2,serving_unit:"bowls",
+            preparation_min:5,ready_in_min:30,groups:[{name:"",ingredients:[{amount:"1",unit:"",name:"onion"}]}],
+            steps:[{title:"Cook",description:"Cook it.",setting:{mode:"customized",time_s:90,temperature:100,speed:1,clockwise:true,weight:0}}]};
+          if (req.action === "recipe_save") return {done:true};
           if (req.action === "list_recipes") return req.list_id === 0
-            ? {items:[{id:5,title:"Weekly soup",duration:30,translation_id:50,lists:[0],source:"favorite"}],total:1,has_more:false}
+            ? {items:[{id:5,title:"Weekly soup",duration:30,translation_id:50,lists:[0],source:"favorite",status:"private-publish"}],total:1,has_more:false}
             : {items:[],total:0,has_more:false};
           if (req.action === "list_add" || req.action === "list_remove") return {done:true, translation_id:req.translation_id ?? 30 + req.recipe_id};
           if (req.action?.startsWith("list_")) return {done:true};
@@ -325,6 +329,19 @@ for (const language of ["en", "de"]) {
     assert.equal(await el("listTiles").locator(".tile").count(), 3);
     assert.match(await el("listTitle").textContent(), /Favourites|Favoriten/);
     assert.equal(await el("renameList").isHidden(), true);
+    // Editing an own recipe: change the title and a time, save, and return to the list.
+    await el("listItems").locator("button.edit").first().click();
+    await el("editor").locator('input[data-key="title"]').first().fill("Better soup");
+    await el("editor").locator('input[data-key="min"]').fill("2");
+    assert.equal(await el("content").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await el("editSave").click();
+    await page.waitForFunction(() => !panel.busy && calls.some(req => req.action === "recipe_save"));
+    assert.deepEqual(await page.evaluate(() => { const r = calls.find(req => req.action === "recipe_save");
+      return [r.recipe_id, r.recipe.title, r.recipe.steps[0].setting.time_s, r.recipe.groups[0].ingredients[0].name, r.new_cover]; }),
+      [5, "Better soup", 150, "onion", false]);
+    assert.equal(await el("editor").isVisible(), false);
+    await el("listItems").locator("h3", {hasText:"Weekly soup"}).waitFor();
     const removeFromList = el("listItems").locator("button.remove").first();
     await removeFromList.click();
     assert.equal(await page.evaluate(() => calls.some(req => req.action === "list_remove")), false);

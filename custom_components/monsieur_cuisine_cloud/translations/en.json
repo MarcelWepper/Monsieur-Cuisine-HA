@@ -527,6 +527,9 @@
     },
     "photo_would_lose_data": {
       "message": "This recipe has extra portion sizes or step details that would be lost. Change its photo in the Monsieur Cuisine app."
+    },
+    "edit_would_lose_data": {
+      "message": "This recipe has extra portion sizes or step details that would be lost. Edit it in the Monsieur Cuisine app."
     }
   },
   "issues": {

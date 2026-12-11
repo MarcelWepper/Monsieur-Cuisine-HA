@@ -19,6 +19,7 @@ from .mcbridge.account import aisle, search_key, shopping_groups, planner_window
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, recipe_from_api
+from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
 
 COMMAND = f"{DOMAIN}/recipes"
@@ -124,7 +125,8 @@ def _journal(hass, entry_id):
     vol.Required("type"): COMMAND,
     vol.Required("action"): vol.In(("accounts", "language_check", "shopping", "planner", "search", "preview", "save", "recover",
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
-                                     "list_create", "list_rename", "list_delete", "list_memberships", "cover")),
+                                     "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save")),
+    vol.Optional("new_cover", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
     vol.Optional("recipe_id"): int, vol.Optional("translation_id"): int,
     vol.Optional("name"): vol.All(str, vol.Length(min=1, max=100)),
@@ -184,6 +186,13 @@ async def panel_command(hass, connection, msg):
         finally:
             await runtime["account"].async_refresh()
         connection.send_result(msg["id"], {"done": True})
+        return
+    if action in ("recipe_get", "recipe_save"):
+        if not account_allowed(hass, user, account, POLICY_CONTROL):
+            raise Unauthorized
+        connection.send_result(msg["id"], await edit_command(hass, runtime["client"], msg))
+        if action == "recipe_save":
+            await runtime["coordinator"].async_request_refresh()
         return
     if action == "cover":
         if not account_allowed(hass, user, account, POLICY_CONTROL):
@@ -367,24 +376,6 @@ async def panel_command(hass, connection, msg):
     connection.send_result(msg["id"], result)
 
 
-def _rewrite_would_lose(stored) -> bool:
-    """Saving a photo rewrites the whole recipe; refuse when that would drop parts of it.
-
-    Recipes from the manufacturer's editor can hold more than we rebuild: several portion
-    sizes, several settings in one step, or ingredients attached to a step.
-    """
-    sizes = stored.get("servingSizes") or []
-    if len(sizes) > 1:
-        return True
-    return any(step.get("ingredients") or len((step.get("mode") or {}).get("deviceSettings") or []) > 1
-               for size in sizes for step in size.get("steps") or [])
-
-
-def _media_id(image):
-    image = image or {}
-    return (image.get("landscapeMedia") or {}).get("id") or image.get("landscapeMediaId")
-
-
 async def _replace_cover(hass, client, msg):
     """Give an own recipe a new photo: upload both sizes and save the recipe with them."""
     cover = msg.get("private_cover")
@@ -400,18 +391,18 @@ async def _replace_cover(hass, client, msg):
     recipe_id = int(msg["recipe_id"])
     try:
         stored = await client.get_own_recipe(recipe_id)
-        if _rewrite_would_lose(stored):
+        if rewrite_would_lose(stored):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="photo_would_lose_data")
         # The Smart shows only private recipes, never drafts. A new photo, or "publish", makes it private.
         size = (stored.get("servingSizes") or [{}])[0]
         if (size.get("preparationTime") or 0) < 1 or (size.get("readyInTime") or 0) < 1:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_times_required")
-        kept = {field: _media_id(stored.get(field)) for field in ("detailsImage", "thumbnail")}
+        kept = {field: media_id(stored.get(field)) for field in ("detailsImage", "thumbnail")}
         publish_only = images is None and msg.get("private") and all(kept.values())
         if publish_only:
             payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
-            for field, media_id in kept.items():
-                payload[field] = {"landscapeMediaId": media_id, "portraitMediaId": None,
+            for field, image_id in kept.items():
+                payload[field] = {"landscapeMediaId": image_id, "portraitMediaId": None,
                                   "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False}
             await client.update_recipe(recipe_id, payload)
             stored = await client.get_own_recipe(recipe_id)
@@ -422,8 +413,8 @@ async def _replace_cover(hass, client, msg):
         # The same round trip the private save uses: read, rebuild, write with the new images.
         payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
         for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
-            media_id = await client.upload_cover(images[role], role)
-            payload[field] = {"landscapeMediaId": media_id, "portraitMediaId": None,
+            image_id = await client.upload_cover(images[role], role)
+            payload[field] = {"landscapeMediaId": image_id, "portraitMediaId": None,
                               "portraitIsAiGenerated": ai_generated, "landscapeIsAiGenerated": ai_generated}
         await client.update_recipe(recipe_id, payload)
         stored = await client.get_own_recipe(recipe_id)

@@ -24,6 +24,18 @@ const words = {
   addToList: ["Add to list", "Zur Liste hinzufügen"], addedToList: ["Saved to", "Gespeichert in"],
   removedFromList: ["Removed from", "Entfernt aus"], all: ["All", "Alle"], listFilter: ["Show list", "Liste anzeigen"], changePhoto: ["Change photo", "Foto ändern"],
   photoChanged: ["New photo saved", "Neues Foto gespeichert"], toSmart: ["Put on the Smart", "Auf den Smart bringen"], cook: ["Cook", "Kochen"],
+  editOwn: ["Edit", "Bearbeiten"], editTitle: ["Edit recipe", "Rezept bearbeiten"], recipeName: ["Title", "Titel"],
+  portions: ["Portions", "Portionen"], unitName: ["Unit", "Einheit"], prepMin: ["Preparation (min)", "Vorbereitung (Min.)"],
+  totalMin: ["Total (min)", "Gesamt (Min.)"], steps: ["Steps", "Schritte"], step: ["Step", "Schritt"],
+  amount: ["Amount", "Menge"], ingredient: ["Ingredient", "Zutat"], addIngredient: ["Ingredient", "Zutat"],
+  addStep: ["Step", "Schritt"], stepTitle: ["Heading", "Überschrift"], instruction: ["Instruction", "Anleitung"],
+  addSetting: ["Appliance setting", "Geräteeinstellung"], dropSetting: ["Remove setting", "Einstellung entfernen"],
+  minutes: ["Min.", "Min."], seconds: ["Sec.", "Sek."], speed: ["Speed", "Stufe"], grams: ["Grams", "Gramm"],
+  reverse: ["Reverse", "Linkslauf"], moveUp: ["Move up", "Nach oben"], groupName: ["Group", "Gruppe"],
+  newCover: ["Draw a new cover with the title (replaces the picture)", "Neues Titelbild mit dem Titel zeichnen (ersetzt das Bild)"],
+  edited: ["Recipe saved", "Rezept gespeichert"], mode_customized: ["Manual", "Manuell"], mode_scale: ["Scale", "Waage"],
+  mode_roasting: ["Roast", "Anbraten"],
+  edit_would_lose_data: ["This recipe has extra portion sizes or step details that would be lost. Edit it in the Monsieur Cuisine app.", "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Bearbeite es in der Monsieur-Cuisine-App."],
   onSmart: ["Now in My Recipes on the Smart", "Jetzt unter Meine Rezepte auf dem Smart"],
   photo_would_lose_data: ["This recipe has extra portion sizes or step details that would be lost. Change its photo in the Monsieur Cuisine app.", "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Ändere das Foto in der Monsieur-Cuisine-App."], saveTo: ["Save to", "Speichern in"], inLists: ["Lists", "Listen"],
   recipeOne: ["recipe", "Rezept"], recipeMany: ["recipes", "Rezepte"], remove: ["Remove", "Entfernen"],
@@ -369,7 +381,7 @@ class McRecipePanel extends HTMLElement {
         /* The native file input lies over the button: on iPhone a hidden input clicked by script is unreliable. */
         .file-btn{position:relative;overflow:hidden;cursor:pointer;margin:0}
         .file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0;width:100%;height:100%}
-        #photoBox{flex:1 1 100%;display:flex}
+        #photoBox{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px}
         .chips{display:flex;flex-wrap:wrap;gap:8px}
         .chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:4px 14px;border-radius:999px;font-size:14px;
           --mdc-icon-size:18px;background:transparent;border:1px solid var(--mc-border-strong)}
@@ -505,7 +517,7 @@ class McRecipePanel extends HTMLElement {
         #views button[aria-current=page]{border-color:transparent;background:color-mix(in srgb,var(--mc-text) 3%,var(--mc-surface))}
         @media(prefers-color-scheme:dark){#views button[aria-current=page]{background:color-mix(in srgb,var(--mc-text) 14%,var(--mc-surface))}}
         #content section{padding:0;margin:0 0 14px;background:none;border:0;box-shadow:none;border-radius:0}
-        #open:enabled,#save:enabled,#privateSave:enabled,.pick:enabled,#find button:enabled,#import button:enabled{
+        #open:enabled,#save:enabled,#privateSave:enabled,.pick:enabled,#find button:enabled,#import button:enabled,#editor .primary:enabled{
           border:1px solid var(--mc-accent);background:var(--mc-accent);color:#fff}
         #open:enabled:hover,#save:enabled:hover,#privateSave:enabled:hover,.pick:enabled:hover,#find button:enabled:hover,#import button:enabled:hover{
           background:var(--mc-accent-strong)}
@@ -536,7 +548,7 @@ class McRecipePanel extends HTMLElement {
         .rcard .meta{font-size:12.5px}
         .rcard .actions{gap:6px}
         .rcard .actions .pick{flex:1 1 100%;min-height:40px}
-        .rcard .actions>.icon-link,.rcard .actions>.remove{flex:1 1 0;min-width:0;min-height:40px;padding:0;gap:0}
+        .rcard .actions>.edit,.rcard .actions>.icon-link,.rcard .actions>.remove{flex:1 1 0;min-width:0;min-height:40px;padding:0;gap:0}
         .rcard .actions .txt{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
         .rcard .actions>.remove[data-armed]{flex:1 1 100%;padding:6px 10px;font-size:13px}
         .rcard details{background:none;border:0}
@@ -561,6 +573,28 @@ class McRecipePanel extends HTMLElement {
         .list-bar{margin:4px 0}
         .list-bar h3{font-size:1.1rem}
         .list-bar button{min-height:36px;padding:4px 12px;font-size:13px}
+
+        /* Recipe editor. */
+        #editor{display:grid;gap:12px;padding-bottom:8px}
+        #editor h2{margin:0;font-size:1.25rem;position:static}
+        #editor h3{margin:8px 0 0;font-size:1.05rem}
+        #editor label{display:grid;gap:4px;margin:0;min-width:0;font-size:13px;font-weight:600;color:var(--mc-muted)}
+        #editor input:not([type=checkbox]),#editor textarea{width:100%;min-width:0;margin:0;font-size:16px;font-weight:400;color:var(--mc-text);
+          background:var(--mc-surface);border:1px solid var(--mc-border-strong);border-radius:12px}
+        #editor textarea{resize:vertical}
+        #editor .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        #editor .check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+        #editor .check input{inline-size:20px;block-size:20px;margin:0;flex:none;accent-color:var(--mc-accent)}
+        #editor .ing{display:grid;grid-template-columns:4.2rem 4.2rem minmax(0,1fr) 40px;gap:6px;align-items:center}
+        #editor .ing input{padding:8px}
+        #editor .box{display:grid;gap:8px;padding:12px;border-radius:16px;background:var(--mc-surface);border:1px solid var(--mc-border);box-shadow:var(--mc-shadow)}
+        #editor .head{display:flex;align-items:center;gap:6px}
+        #editor .head strong{flex:1}
+        #editor .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+        #editor .mini{width:40px;min-width:40px;min-height:40px;height:40px;padding:0;margin:0}
+        #editor .add{justify-self:start;margin:0;min-height:40px}
+        #editor .bar{display:flex;gap:10px;justify-content:flex-end;position:sticky;bottom:0;z-index:2;padding:10px 0;background:var(--mc-bg)}
+        #editor .bar button{margin:0}
       </style>
       <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
@@ -592,7 +626,7 @@ class McRecipePanel extends HTMLElement {
       <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
-      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div></fieldset><output id="message" aria-live="polite"></output></main>`;
+      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section></div><form id="editor" hidden novalidate></form></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
     this.el("device").onchange = () => { this.attempt = null;
@@ -675,6 +709,7 @@ class McRecipePanel extends HTMLElement {
   }
   show(page, reload = false) {
     const content = this.el("content"), previous = content.dataset.view;
+    if (previous !== page) this.closeEditor();
     if (previous === page && !reload) return;
     const scroll = this.scrollContainer();
     if (previous !== page) this.positions[previous] = scroll.scrollTop;
@@ -892,6 +927,7 @@ class McRecipePanel extends HTMLElement {
     this.el("days").replaceChildren();
     this.shoppingSnapshot = null;
     this.el("groups").replaceChildren();
+    this.closeEditor();
     this.lists = []; this.memberships = new Map(); this.listId = 0; this.filterList = null;
     this.renderFilter();
     this.el("listForm").hidden = true;
@@ -1025,8 +1061,9 @@ class McRecipePanel extends HTMLElement {
         this.renderSaveChips();
         const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
         const publish = this.publishButton(recipe, () => this.search(this.page, false));
-        photo.replaceChildren(...[publish, change].filter(Boolean));
-        photo.hidden = !change && !publish;
+        const editing = this.editButton(recipe, () => this.search(this.page, false));
+        photo.replaceChildren(...[publish, editing, change].filter(Boolean));
+        photo.hidden = !change && !publish && !editing;
         this.status();
       };
       items.append(button);
@@ -1321,7 +1358,10 @@ class McRecipePanel extends HTMLElement {
     }
     const photo = this.photoButton(recipe, () => this.loadListRecipes(this.listPage));
     const publish = this.publishButton(recipe, () => this.loadListRecipes(this.listPage));
-    if (publish) actions.append(publish);
+    const editing = this.editButton(recipe, () => this.loadListRecipes(this.listPage));
+    // A draft cannot be cooked yet: its main button puts it on the Smart.
+    if (publish) { actions.querySelector(".pick")?.remove(); actions.prepend(publish); }
+    if (editing) actions.append(editing);
     if (photo) actions.append(photo);
     if (this.account.write && recipe.translation_id != null) {
       const remove = this.node("button", "ghost danger remove");
@@ -1403,6 +1443,148 @@ class McRecipePanel extends HTMLElement {
       if (done) await done();
     });
     return button;
+  }
+  editButton(recipe, done) {
+    const own = recipe.source === "own" || /^(private|draft)/.test(String(recipe.status || ""));
+    if (!own || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
+    const button = this.node("button", "ghost icon-link edit");
+    button.type = "button"; button.title = this.t("editOwn");
+    button.append(this.icon("pencil-outline"), this.node("span", "txt", this.t("editOwn")));
+    button.onclick = () => this.run(() => this.openEditor(recipe, done));
+    return button;
+  }
+  async openEditor(recipe, done) {
+    const data = await this.ws("recipe_get", {account:this.account.id, recipe_id:Number(recipe.id)});
+    if (!data.editable) { this.message(this.t("edit_would_lose_data")); return; }
+    if (!data.groups.length) data.groups = [{name:"", ingredients:[]}];
+    this.editing = {id:Number(recipe.id), data, done, original:data.title, newCover:false, scroll:this.scrollContainer().scrollTop};
+    this.renderEditor();
+    this.el("content").hidden = this.el("views").hidden = true;
+    this.el("editor").hidden = false;
+    this.scrollContainer().scrollTop = 0;
+  }
+  closeEditor() {
+    if (!this.editing) return;
+    const {scroll} = this.editing;
+    this.editing = null;
+    this.el("editor").hidden = true;
+    this.el("editor").replaceChildren();
+    this.el("content").hidden = this.el("views").hidden = !this.account;
+    this.scrollContainer().scrollTop = scroll;
+  }
+  // One labelled input bound to a property; numbers stay numbers.
+  field(label, target, key, {type = "text", rows = 0, max} = {}) {
+    const wrap = this.node("label", "", label), input = document.createElement(rows ? "textarea" : "input");
+    if (rows) input.rows = rows; else input.type = type;
+    if (type === "number") { input.min = "0"; input.inputMode = "numeric"; }
+    if (max) input.maxLength = max;
+    input.value = target[key] ?? "";
+    input.dataset.key = key;
+    input.oninput = () => { target[key] = type === "number" ? Number(input.value || 0) : input.value; };
+    wrap.append(input);
+    return wrap;
+  }
+  smallButton(icon, label, action) {
+    const button = this.node("button", "ghost mini");
+    button.type = "button"; button.title = label; button.setAttribute("aria-label", label);
+    button.append(this.icon(icon));
+    button.onclick = action;
+    return button;
+  }
+  addButton(label, action) {
+    const button = this.node("button", "ghost add");
+    button.type = "button";
+    button.append(this.icon("plus"), label);
+    button.onclick = () => { action(); this.renderEditor(); };
+    return button;
+  }
+  renderEditor() {
+    const form = this.el("editor"), {data} = this.editing;
+    const row = (...children) => { const box = this.node("div", "two"); box.append(...children); return box; };
+    const title = this.field(this.t("recipeName"), data, "title", {max:80});
+    const cover = this.node("label", "check"), check = document.createElement("input");
+    check.type = "checkbox"; check.id = "newCover"; check.checked = this.editing.newCover;
+    check.onchange = () => { this.editing.newCover = check.checked; };
+    cover.append(check, this.t("newCover"));
+    const nodes = [this.node("h2", "", this.t("editTitle")), title,
+      row(this.field(this.t("portions"), data, "servings", {type:"number"}), this.field(this.t("unitName"), data, "serving_unit")),
+      row(this.field(this.t("prepMin"), data, "preparation_min", {type:"number"}), this.field(this.t("totalMin"), data, "ready_in_min", {type:"number"})),
+      cover, this.node("h3", "", this.t("ingredients"))];
+    data.groups.forEach(group => {
+      const box = this.node("div", "box");
+      if (data.groups.length > 1) box.append(this.field(this.t("groupName"), group, "name"));
+      group.ingredients.forEach((item, index) => {
+        const line = this.node("div", "ing");
+        for (const [key, label] of [["amount", this.t("amount")], ["unit", this.t("unitName")], ["name", this.t("ingredient")]]) {
+          const input = document.createElement("input");
+          input.value = item[key] ?? ""; input.placeholder = label; input.dataset.key = key; input.setAttribute("aria-label", label);
+          input.oninput = () => { item[key] = input.value; };
+          line.append(input);
+        }
+        line.append(this.smallButton("close", this.t("remove"), () => { group.ingredients.splice(index, 1); this.renderEditor(); }));
+        box.append(line);
+      });
+      box.append(this.addButton(this.t("addIngredient"), () => group.ingredients.push({amount:"", unit:"", name:""})));
+      nodes.push(box);
+    });
+    nodes.push(this.node("h3", "", this.t("steps")));
+    data.steps.forEach((step, index) => {
+      const box = this.node("div", "box step"), head = this.node("div", "head");
+      head.append(this.node("strong", "", this.t("step") + " " + (index + 1)));
+      if (index) head.append(this.smallButton("arrow-up", this.t("moveUp"), () => {
+        data.steps.splice(index - 1, 0, data.steps.splice(index, 1)[0]); this.renderEditor();
+      }));
+      head.append(this.smallButton("trash-can-outline", this.t("remove"), () => { data.steps.splice(index, 1); this.renderEditor(); }));
+      box.append(head, this.field(this.t("stepTitle"), step, "title"), this.field(this.t("instruction"), step, "description", {rows:3}));
+      if (step.setting) box.append(...this.settingFields(step));
+      else box.append(this.addButton(this.t("addSetting"), () => {
+        step.setting = {mode:"customized", time_s:60, temperature:0, speed:1, clockwise:true, weight:0};
+      }));
+      nodes.push(box);
+    });
+    nodes.push(this.addButton(this.t("addStep"), () => data.steps.push({title:"", description:"", setting:null})));
+    const bar = this.node("div", "bar"), cancel = this.node("button", "ghost", this.t("cancel")), save = this.node("button", "primary", this.t("saveList"));
+    cancel.type = "button"; cancel.id = "editCancel"; cancel.onclick = () => this.closeEditor();
+    save.type = "submit"; save.id = "editSave";
+    bar.append(cancel, save);
+    form.onsubmit = event => { event.preventDefault(); this.run(() => this.saveEditor()); };
+    form.replaceChildren(...nodes, bar);
+  }
+  settingFields(step) {
+    const setting = step.setting, nums = this.node("div", "nums");
+    const name = words["mode_" + setting.mode] ? this.t("mode_" + setting.mode) : setting.mode;
+    if (setting.mode === "scale") {
+      nums.append(this.field(this.t("grams"), setting, "weight", {type:"number"}));
+    } else {
+      const time = {min:Math.floor(setting.time_s / 60), sec:setting.time_s % 60};
+      const minutes = this.field(this.t("minutes"), time, "min", {type:"number"}), seconds = this.field(this.t("seconds"), time, "sec", {type:"number"});
+      for (const wrap of [minutes, seconds]) wrap.addEventListener("input", () => { setting.time_s = time.min * 60 + time.sec; });
+      nums.append(minutes, seconds, this.field("°C", setting, "temperature", {type:"number"}));
+      if (setting.mode !== "roasting") nums.append(this.field(this.t("speed"), setting, "speed", {type:"number"}));
+    }
+    const head = this.node("div", "head");
+    head.append(this.node("strong", "", name));
+    if (setting.mode === "customized") {
+      const wrap = this.node("label", "check"), input = document.createElement("input");
+      input.type = "checkbox"; input.checked = !setting.clockwise;
+      input.onchange = () => { setting.clockwise = !input.checked; };
+      wrap.append(input, this.t("reverse"));
+      head.append(wrap);
+    }
+    head.append(this.smallButton("close", this.t("dropSetting"), () => { step.setting = null; this.renderEditor(); }));
+    return [head, nums];
+  }
+  async saveEditor() {
+    const {id, data, done, newCover} = this.editing;
+    const recipe = {title:data.title.trim(), description:data.description || "", servings:Number(data.servings),
+      serving_unit:data.serving_unit, preparation_min:Number(data.preparation_min), ready_in_min:Number(data.ready_in_min),
+      groups:data.groups.map(group => ({name:group.name, ingredients:group.ingredients.filter(item => item.name.trim())
+        .map(item => ({amount:String(item.amount ?? ""), unit:item.unit || "", name:item.name.trim()}))})),
+      steps:data.steps.map(step => ({title:step.title, description:step.description, setting:step.setting}))};
+    await this.ws("recipe_save", {account:this.account.id, recipe_id:id, recipe, new_cover:newCover});
+    this.closeEditor();
+    this.message(this.t("edited") + ": " + recipe.title, true);
+    if (done) await done();
   }
   renderSaveChips() {
     const recipe = this.selected, box = this.el("saveBox");

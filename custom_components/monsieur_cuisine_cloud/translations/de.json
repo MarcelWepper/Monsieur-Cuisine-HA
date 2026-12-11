@@ -527,6 +527,9 @@
     },
     "photo_would_lose_data": {
       "message": "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Ändere das Foto in der Monsieur-Cuisine-App."
+    },
+    "edit_would_lose_data": {
+      "message": "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Bearbeite es in der Monsieur-Cuisine-App."
     }
   },
   "issues": {
