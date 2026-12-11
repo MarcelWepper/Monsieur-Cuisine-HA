@@ -116,6 +116,8 @@ from `config_flow.py` must also be stubbed or loaded there.
   Calls without a user (automations) count as admin, like the integration's other actions.
 - **Bring! lists (1.14.1).** `COMPACT_LISTS` in `recipe_panel.py`: for these platforms `plan_compact`
   writes plain names and amounts and keeps the count in the store `monsieur_cuisine_cloud.shopping_ledger`.
+  `bring_name` maps to Bring!'s article names (`mcbridge/bring_articles_de.json`, from
+  web.getbring.com/locale/articles.de-DE.json); only those land in a section. Aliases in `_BRING_ALIAS`.
 - **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
   `payload.plain()` wherever it is read.
 - **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.

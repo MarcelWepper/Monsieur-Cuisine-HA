@@ -98,3 +98,26 @@ def test_compact_plan_keeps_what_was_typed_by_hand():
     assert plan.update == [{"uid": "m", "summary": "Milch", "description": "1 Packung + 300 g"}]
     plan, _ = plan_compact([(5, "Brei", [("200", "g", "Milch")])], by_hand, ledger)
     assert plan.update[0]["description"] == "1 Packung + 500 g"
+
+
+def test_bring_names_put_ingredients_into_supermarket_sections():
+    from mcbridge.local_list import bring_name
+    cases = {"Babyspinat": "Spinat", "blanchierte Mandeln": "Mandeln", "Eigelb": "Eier", "Eiweiß (Größe M)": "Eier",
+             "Hackfleisch oder Veggie-Hack": "Hackfleisch", "Knoblauchzehen": "Knoblauch", "Orzo (Kritharaki)": "Nudeln",
+             "Oregano, getrocknet": "Oregano", "Pfeffer, schwarz, gemahlen": "Pfeffer", "Pflanzenöl": "Öl",
+             "Gemüsebrühe": "Brühe", "Kartoffeln, mehligkochend": "Kartoffeln", "stückige Tomaten": "Dosentomaten",
+             "Vanillepuddingpulver": "Pudding", "Zitronensaft": "Zitrone", "Magerquark": "Quark",
+             "Möhren, in Scheiben": "Karotten", "italienische Kräuter": "Kräuter", "Schupfnudeln": "Schupfnudeln",
+             "Backoblaten (4 cm Ø)": "Backoblaten", "Kokosraspeln": "Kokosraspeln", "Olivenöl": "Olivenöl"}
+    assert {name: bring_name(name) for name in cases} == cases
+
+
+def test_compact_plan_keeps_the_recipe_wording_next_to_the_amount():
+    from mcbridge.local_list import plan_compact
+    cookies = (1, "Kipferl", [("4", "Stück", "Eigelb (Größe M)"), ("2", "Stück", "Eier (Größe L)"),
+                              ("200", "g", "Babyspinat"), ("400", "g", "Hackfleisch oder Veggie-Hack")])
+    plan, _ = plan_compact([cookies], [], {})
+    added = {item["summary"]: item["description"] for item in plan.add}
+    assert added == {"Eier": "4 Eigelb + 2", "Spinat": "200 g Babyspinat",
+                     "Hackfleisch": "400 g Hackfleisch oder Veggie-Hack"}
+

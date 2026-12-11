@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.14.2] – 2026-12-11
+
+- Bring! lists: ingredients get Bring!'s article names (Babyspinat → Spinat, Gemüsebrühe → Brühe,
+  Orzo → Nudeln, Eigelb → Eier), so the app sorts them into supermarket sections instead of "Eigene
+  Artikel". The recipe's own wording stays next to the amount ("200 g Babyspinat"). The article list
+  is vendored from Bring!'s public German catalogue; nothing is fetched at runtime.
+
 ## [1.14.1] – 2026-12-11
 
 - Adding recipes to a Bring! list (and other shopping apps that show the description as the

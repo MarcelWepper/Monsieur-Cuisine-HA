@@ -7,6 +7,8 @@ so adding a recipe twice does not double the amount.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
+from pathlib import Path
 import re
 
 from .account import AISLE_ORDER, aisle
@@ -163,6 +165,44 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
     return plan
 
 
+# Bring!'s German article names (public list web.getbring.com/locale/articles.de-DE.json, read
+# 2026-12-11), lower-case name → shown name. Only these land in a supermarket section.
+_BRING = json.loads((Path(__file__).parent / "bring_articles_de.json").read_text(encoding="utf-8"))
+# Recipe words that are a different Bring! article (checked live on 2026-12-11).
+_BRING_ALIAS = {
+    "eigelb": "Eier", "eiweiß": "Eier", "eiweiss": "Eier", "ei": "Eier",
+    "knoblauchzehe": "Knoblauch", "knoblauchzehen": "Knoblauch",
+    "orzo": "Nudeln", "kritharaki": "Nudeln", "penne": "Nudeln", "fusilli": "Nudeln", "farfalle": "Nudeln",
+    "rigatoni": "Nudeln", "makkaroni": "Nudeln", "tagliatelle": "Nudeln", "bandnudeln": "Nudeln",
+    "stückige tomaten": "Dosentomaten", "passierte tomaten": "Dosentomaten", "gehackte tomaten": "Dosentomaten",
+    "geschälte tomaten": "Dosentomaten",
+    "vanillepuddingpulver": "Pudding", "puddingpulver": "Pudding",
+    "zitronensaft": "Zitrone", "limettensaft": "Limetten",
+    "pflanzenöl": "Öl", "rapsöl": "Öl", "sonnenblumenöl": "Öl", "speiseöl": "Öl",
+    "möhren": "Karotten", "möhre": "Karotten",
+    "blanchierte mandeln": "Mandeln", "gemahlene mandeln": "Mandeln",
+    # Chilled, not dry pasta: keep it apart.
+    "schupfnudeln": "Schupfnudeln",
+}
+
+
+def bring_name(name: str) -> str:
+    """The Bring! article for an ingredient, or its plain name when Bring! has none."""
+    base = re.sub(r"\s*\([^)]*\)", "", product(name)).split(",")[0]
+    base = re.split(r"\s+oder\s+", base)[0].strip() or name
+    key = base.casefold()
+    if key in _BRING_ALIAS:
+        return _BRING_ALIAS[key]
+    if key in _BRING:
+        return _BRING[key]
+    # German compounds name their kind last: Babyspinat → Spinat, Gemüsebrühe → Brühe.
+    suffixes = [known for known in _BRING if len(known) >= 4 and " " not in known and key.endswith(known)]
+    if suffixes:
+        return _BRING[max(suffixes, key=len)]
+    last = key.split()[-1]
+    return _BRING.get(last) or _BRING_ALIAS.get(last) or base
+
+
 def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], existing: list[dict],
                  ledger: dict) -> tuple[LocalPlan, dict]:
     """The same for lists that show the description as the amount, such as Bring!.
@@ -179,13 +219,19 @@ def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], exi
         for amount, unit, name in rows:
             if not amount and not unit and name.isupper():
                 continue
-            name = product(name)
+            detail, name = product(name), bring_name(name)
+            # What the recipe called it stays next to the amount when Bring! names it differently.
+            detail = "" if detail.casefold() == name.casefold() else detail
             number = _number(amount) if amount else None
             if number is not None and unit.casefold() in _LARGE:
                 number, unit = number * 1000, _LARGE[unit.casefold()]
+            if unit.casefold() == "stück":
+                unit = ""
             kind = unit.casefold() if number is not None else f"{amount} {unit}".strip().casefold()
+            kind = f"{kind}|{detail.casefold()}"
             entry = wanted.setdefault(name.casefold(), {"name": name, "kinds": {}})
-            part = entry["kinds"].setdefault(kind, {"unit": unit, "text": f"{amount} {unit}".strip(), "parts": {}})
+            part = entry["kinds"].setdefault(kind, {"unit": unit, "detail": detail,
+                                                    "text": f"{amount} {unit}".strip(), "parts": {}})
             known = part["parts"].get(recipe_id, 0.0 if number is not None else None)
             part["parts"][recipe_id] = None if number is None else known + number
 
@@ -197,7 +243,8 @@ def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], exi
         kinds = {kind: dict(value) for kind, value in (counted.get("kinds") or {}).items()}
         changed = False
         for kind, part in entry["kinds"].items():
-            done = kinds.setdefault(kind, {"unit": part["unit"], "text": part["text"], "total": None, "ids": []})
+            done = kinds.setdefault(kind, {"unit": part["unit"], "detail": part["detail"], "text": part["text"],
+                                           "total": None, "ids": []})
             new = {rid: number for rid, number in part["parts"].items() if rid not in done["ids"]}
             if not new:
                 continue
@@ -215,8 +262,9 @@ def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], exi
         if not changed:
             plan.unchanged += 1
             continue
-        shown = [" ".join(filter(None, _shown(value["total"], value["unit"]))) if value.get("total") is not None
-                 else value["text"] for value in kinds.values()]
+        shown = [" ".join(filter(None, [*(_shown(value["total"], value["unit"]) if value.get("total") is not None
+                                          else [value["text"]]), value.get("detail", "")]))
+                 for value in kinds.values()]
         description = " + ".join(filter(None, [manual, *shown]))
         if item is None:
             plan.add.append({"summary": entry["name"], "description": description})
