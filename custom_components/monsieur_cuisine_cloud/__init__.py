@@ -81,6 +81,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Actions are registered once for the integration, not per account; they
     # raise a translated error while no account is loaded.
     _register_services(hass)
+    from .recipe_services import register as register_recipe_services
+    register_recipe_services(hass)
     return True
 
 SEND_SCHEMA = vol.Schema(
@@ -471,7 +473,7 @@ def _register_services(hass: HomeAssistant) -> None:
                     images = {key: jpeg_bytes(cover[key]) for key in ("details", "thumbnail")}
                     ai_generated = cover["ai_generated"]
                 else:
-                    images = await hass.async_add_executor_job(default_cover, recipe.title)
+                    images = await hass.async_add_executor_job(default_cover)
                     ai_generated = False
                 for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
                     media_id = await client.upload_cover(images[role], role)

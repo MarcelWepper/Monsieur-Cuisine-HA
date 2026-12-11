@@ -16,7 +16,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McLiveEntity
-from .mcbridge.steps import schritt_info
+from .mcbridge.steps import schritt_info, step_overview
 
 # Data comes from coordinators; no per-entity update limit needed.
 PARALLEL_UPDATES = 0
@@ -133,6 +133,8 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["prepare", "start", "running", "pause", "weighing", "preheating",
                      "step_done", "step_stop", "stop", "recipe_stop", "finished"]
+    # The whole recipe is only for the card; keep it out of the history database.
+    _unrecorded_attributes = frozenset({"all_steps"})
 
     def __init__(self, live, device_id: str) -> None:
         super().__init__(live, device_id, "kitchen_status")
@@ -152,6 +154,7 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
             "recipe": st.recipe_name, "step": st.step_index or None,
             "steps": step.get("schritte_gesamt", st.total_step_index),
             "instruction": step.get("text"),
+            "all_steps": step_overview(self.coordinator.recipes.get(self._device_id), st.serving_size_id) or None,
             "remaining_seconds": st.remaining_seconds if active and st.is_countdown is True else None,
             "elapsed_seconds": st.elapsed_seconds if active and st.is_countdown is False else None,
             "direction": {"links": "left", "rechts": "right"}.get(st.direction),

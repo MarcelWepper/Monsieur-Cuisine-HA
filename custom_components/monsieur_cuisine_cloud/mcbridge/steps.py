@@ -20,6 +20,7 @@ Drei Dinge, die man dabei falsch machen kann:
 """
 from __future__ import annotations
 
+from html import unescape
 from typing import Any
 
 
@@ -54,8 +55,8 @@ def schritte_lesen(rezept: dict[str, Any],
 
 
 def schritt_text(schritt: dict[str, Any]) -> str | None:
-    """Text eines Schritts – ``description``, sonst ``name``."""
-    for feld in ("description", "name"):
+    """Text eines Schritts – ``description``, sonst ``name`` oder ``title``."""
+    for feld in ("description", "name", "title"):
         wert = schritt.get(feld)
         if isinstance(wert, str) and wert.strip():
             return " ".join(wert.split())
@@ -81,6 +82,27 @@ def schritt_suchen(schritte: list[dict[str, Any]],
     if 1 <= step_index <= len(schritte):
         return schritte[step_index - 1]
     return None
+
+
+def step_overview(rezept: dict[str, Any] | None, serving_size_id: int | None) -> list[dict[str, Any]]:
+    """Every step with its text and machine setting, to read ahead or back while cooking.
+
+    Catalogue recipes carry ``deviceSetting``, own recipes ``mode``.
+    """
+    out = []
+    for schritt in schritte_lesen(rezept or {}, serving_size_id):
+        catalogue = schritt.get("deviceSetting") if isinstance(schritt.get("deviceSetting"), dict) else {}
+        own = schritt.get("mode") if isinstance(schritt.get("mode"), dict) else {}
+        values = next(iter(catalogue.get("settings") or own.get("deviceSettings") or []), {})
+        mode = catalogue.get("mode") or own.get("type")
+        entry = {"text": unescape(schritt_text(schritt) or "")}
+        if mode:
+            entry["mode"] = mode
+            entry.update({key: values[key] for key in ("time", "temperature", "speed", "weight") if values.get(key)})
+            if catalogue.get("reverse") or values.get("clockwise") is False:
+                entry["reverse"] = True
+        out.append(entry)
+    return out
 
 
 def schritt_info(rezept: dict[str, Any] | None, serving_size_id: int | None,

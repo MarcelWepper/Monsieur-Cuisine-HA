@@ -97,6 +97,19 @@ The integration reads status and account data, imports recipes into your account
 
 For a favourite recipe, add a **Button** card to your dashboard. Set its tap action to **Perform action**, choose **Open on Monsieur Cuisine Smart** and enter the catalogue recipe ID once. Give the button the recipe's name. With Home Assistant actively connected, one tap asks the Smart to open that recipe. [Home Assistant button card](https://www.home-assistant.io/dashboards/button/)
 
+### Recipes, shopping list and planner as actions
+
+For scripts, automations and AI agents (for example through an MCP server for Home Assistant), the recipe panel's functions are also actions that return data:
+
+| Action | What it does |
+|---|---|
+| `search_recipes` | Finds own recipes by title; `include_catalog` adds catalogue, community and favourites |
+| `get_recipe` | Reads a recipe with ingredients and steps (`catalog: true` for catalogue recipes) |
+| `save_recipe` | Creates an own recipe, or replaces one with `recipe_id`, in the form `get_recipe` returns |
+| `delete_recipe`, `repair_recipe` | Trash an own recipe; give it the plain cover and amounts in their own steps |
+| `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list` | Manufacturer list and, with `targets: [local]`, a Home Assistant to-do list |
+| `get_weekly_planner` | The planned recipes (read-only) |
+
 ### Wake a sleeping Smart automatically (optional)
 
 A Smart in standby cannot receive recipes. If it is plugged into a smart plug with a power meter, turn on **Settings → Devices & services → Monsieur Cuisine → Configure → Wake the Smart automatically** and choose that plug. The same question is the last step of a new setup.
@@ -284,8 +297,7 @@ The `mcbridge` library has no dependency on Home Assistant.
   #7 by @giuseppe-falco (MC Compact live status),
   #8, #9 and #10 by @Cryptoom (region-aware sign-in, Smart pairing and recipe
   panel, editable shopping list).
-- **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`); Noto Sans Bold, subset, for
-  generated covers (SIL OFL 1.1, see `mcbridge/fonts/OFL.txt`).
+- **Vendored:** jsQR 1.4.0 (Apache-2.0, see `www/jsQR-LICENSE.txt`).
 - **Icon:** chef hat and cloud from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0).
 - **Maintained by** [@MarcelWepper](https://github.com/MarcelWepper).
 

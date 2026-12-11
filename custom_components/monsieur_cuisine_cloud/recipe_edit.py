@@ -161,7 +161,7 @@ async def _create(hass, client, msg):
     if private or images:
         try:
             if images is None:
-                images = await hass.async_add_executor_job(default_cover, recipe.title)
+                images = await hass.async_add_executor_job(default_cover)
             stored = await client.get_own_recipe(recipe_id)
             payload = build_payload(recipe, status=STATUS_PRIVATE if private else STATUS_DRAFT, existing=stored)
             _attach(payload, await _upload(client, images))
@@ -241,7 +241,7 @@ async def edit_command(hass, client, msg):
         images = {field: media_id(stored.get(field)) for field in ("detailsImage", "thumbnail")}
         replaced = bool(chosen or msg.get("new_cover") or (msg.get("private") and not all(images.values())))
         if replaced:
-            images = await _upload(client, chosen or await hass.async_add_executor_job(default_cover, recipe.title))
+            images = await _upload(client, chosen or await hass.async_add_executor_job(default_cover))
         old = stored.get("detailsImage") or {}
         _attach(payload, images, False if replaced else bool(old.get("landscapeIsAiGenerated")))
         await client.update_recipe(recipe_id, payload)

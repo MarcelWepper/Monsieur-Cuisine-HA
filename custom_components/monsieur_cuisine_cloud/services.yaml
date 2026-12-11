@@ -192,3 +192,141 @@ remove_recipes_from_list:
       selector:
         config_entry:
           integration: monsieur_cuisine_cloud
+
+search_recipes:
+  fields:
+    query:
+      example: Suppe
+      selector:
+        text:
+    include_catalog:
+      default: false
+      selector:
+        boolean:
+    page:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+get_recipe:
+  fields:
+    recipe_id:
+      required: true
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    catalog:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+save_recipe:
+  fields:
+    recipe:
+      required: true
+      selector:
+        object:
+    recipe_id:
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    private:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+delete_recipe:
+  fields:
+    recipe_id:
+      required: true
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+repair_recipe:
+  fields:
+    recipe_id:
+      required: true
+      example: 10467332
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+get_shopping_list:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+add_to_shopping_list:
+  fields:
+    recipe_ids:
+      required: true
+      example: "[10467332, 10467336]"
+      selector:
+        object:
+    targets:
+      default: [lidl]
+      selector:
+        select:
+          multiple: true
+          options:
+            - lidl
+            - local
+    target:
+      selector:
+        entity:
+          domain: todo
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+clear_shopping_list:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
+
+get_weekly_planner:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud

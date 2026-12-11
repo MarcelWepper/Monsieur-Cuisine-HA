@@ -164,3 +164,19 @@ def test_info_ohne_rezept_ist_leer():
 def test_info_bei_unpassendem_schritt_nur_gesamtzahl():
     info = schritt_info(REZEPT, 1, 99)
     assert info == {"schritte_gesamt": 8}
+
+
+def test_step_overview_reads_catalogue_and_own_recipes():
+    from mcbridge.steps import step_overview
+    catalogue = {"servingSizes": [{"id": 1, "steps": [
+        {"step": 1, "description": "1 Tl Salz &amp; Pfeffer dazugeben."},
+        {"step": 2, "name": "Manuelles Kochen", "deviceSetting": {"mode": "customized", "reverse": True,
+            "settings": [{"speed": 3, "time": 20, "temperature": 0, "weight": None}]}}]}]}
+    assert step_overview(catalogue, 1) == [
+        {"text": "1 Tl Salz & Pfeffer dazugeben."},
+        {"text": "Manuelles Kochen", "mode": "customized", "time": 20, "speed": 3, "reverse": True}]
+    own = {"servingSizes": [{"steps": [{"title": "Anbraten", "description": "",
+        "mode": {"type": "roasting", "deviceSettings": [{"temperature": 130, "time": 300}]}}]}]}
+    assert step_overview(own, None) == [{"text": "Anbraten", "mode": "roasting", "time": 300, "temperature": 130}]
+    assert step_overview(None, None) == []
+

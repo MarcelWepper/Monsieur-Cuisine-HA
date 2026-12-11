@@ -37,9 +37,11 @@ def test_step_split_kneading():
         "Mandeln, Mandelmehl, Ei, 25 g Erythrit, Backpulver und Salz in den Mixtopf geben, Messbecher "
         "einsetzen und 30 Sek./Stufe 5 verkneten. Teig mit feuchten Händen in die Form drücken, ca. 2 cm "
         "Rand hochziehen.", w)
-    assert steps[0].setting and steps[0].setting.time_s == 30 and steps[0].setting.speed == 5
-    assert steps[0].title == "Verkneten"
-    assert steps[1].setting is None and "Form drücken" in steps[1].description
+    # The amount is read in its own step; the programme step follows without text.
+    assert steps[0].setting is None and "25 g Erythrit" in steps[0].description
+    assert steps[1].setting and steps[1].setting.time_s == 30 and steps[1].setting.speed == 5
+    assert (steps[1].title, steps[1].description) == ("Verkneten", "")
+    assert steps[2].setting is None and "Form drücken" in steps[2].description
 
 
 def test_two_chains_in_step():
@@ -96,7 +98,16 @@ def test_title_from_first_sentence():
 
 def test_machine_title_before_dash():
     steps = translate_step("250 g Erythrit in den Mixtopf geben und 10 Sek./Stufe 10 fein pulverisieren – so löst er sich.", [])
-    assert steps[0].title == "Fein pulverisieren"
+    assert [(s.setting is None, s.title) for s in steps][1] == (False, "Fein pulverisieren")
+
+
+def test_spoon_amounts_get_their_own_step_before_the_programme():
+    steps = translate_step("1 TL Salz und 1 Prise Pfeffer zugeben, Messbecher einsetzen und 13 Min./100 °C/Stufe 1 kochen.", [])
+    assert steps[0].setting is None and "1 TL Salz" in steps[0].description
+    assert steps[1].setting.time_s == 780 and not steps[1].description
+    roast = translate_step("2 EL Öl zugeben und mit der Anbraten-Taste 5 Minuten bei 130 °C anbraten.", [])
+    assert [(s.title, s.setting and s.setting.mode) for s in roast][1] == ("Anbraten", "roasting")
+    assert len(translate_step("Messbecher einsetzen und 3 Min./90 °C/Stufe 2 cremig rühren.", [])) == 1
 
 
 def test_cyprus_recipe_from_html_to_preview_and_payload():
@@ -277,3 +288,16 @@ def test_browning_with_one_time_and_temperature_becomes_a_roast_step():
     german = from_schema_org({"name": "Suppe", "recipeYield": "2", "recipeIngredient": ["50 g Speck"],
         "recipeInstructions": ["Mit der Anbraten-Taste 3 Minuten bei 130 °C anbraten."]}, language="de-DE")
     assert german.steps[0].setting.describe("de-DE") == "Anbraten / 3 Min. / 130 °C"
+
+
+def test_split_amounts_repairs_a_stored_recipe_only_once():
+    from mcbridge.models import MachineSetting, Step
+    from mcbridge.translator import split_amounts
+    stored = [Step("Suppe kochen", "1 TL Salz zugeben, Messbecher einsetzen und kochen.",
+                   MachineSetting(mode="customized", time_s=780, speed=1)),
+              Step("Käse einwiegen", "250 g Käse einwiegen.", MachineSetting(mode="scale", weight=250))]
+    once = split_amounts(stored)
+    assert [(s.title, s.description[:4], s.setting and s.setting.mode) for s in once] == [
+        ("1 TL Salz zugeben", "1 TL", None), ("Suppe kochen", "", "customized"), ("Käse einwiegen", "250 ", "scale")]
+    assert split_amounts(once) == once
+

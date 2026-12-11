@@ -399,6 +399,148 @@
           "description": "Required when more than one account is loaded."
         }
       }
+    },
+    "search_recipes": {
+      "name": "Search recipes",
+      "description": "Searches your own recipes (and the shopping list and planner) by title; optionally the Monsieur Cuisine catalogue and favourites too. An empty query lists all own recipes.",
+      "fields": {
+        "query": {
+          "name": "Query",
+          "description": "Words in the title."
+        },
+        "include_catalog": {
+          "name": "Include catalogue",
+          "description": "Also search the official and community recipes and your favourites."
+        },
+        "page": {
+          "name": "Page",
+          "description": "1-based page of 30 results."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "get_recipe": {
+      "name": "Get recipe",
+      "description": "Returns a recipe with ingredients and steps. Own recipes come in the editable form that save_recipe accepts.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID from search_recipes."
+        },
+        "catalog": {
+          "name": "Catalogue recipe",
+          "description": "Read a catalogue or community recipe instead of an own one."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "save_recipe": {
+      "name": "Save recipe",
+      "description": "Creates an own recipe, or replaces one when recipe_id is given. Takes the form that get_recipe returns (title, servings, times, groups, steps).",
+      "fields": {
+        "recipe": {
+          "name": "Recipe",
+          "description": "Recipe in the form get_recipe returns."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "Own recipe to replace; leave empty to create a new one."
+        },
+        "private": {
+          "name": "Show on the Smart",
+          "description": "Save as private recipe so the Smart lists it under My recipes."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Delete recipe",
+      "description": "Moves an own recipe to the trash.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "Own recipe to delete."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "repair_recipe": {
+      "name": "Repair recipe",
+      "description": "Gives an own recipe the plain generated cover and moves amounts out of programme steps into their own step.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "Own recipe to repair."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "get_shopping_list": {
+      "name": "Get shopping list",
+      "description": "Returns the Monsieur Cuisine shopping list grouped by aisle, with its recipes.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "add_to_shopping_list": {
+      "name": "Add recipes to shopping list",
+      "description": "Adds the ingredients of recipes to the Monsieur Cuisine list, a Home Assistant to-do list, or both. Same ingredients are added up.",
+      "fields": {
+        "recipe_ids": {
+          "name": "Recipe IDs",
+          "description": "Up to 30 recipes."
+        },
+        "targets": {
+          "name": "Lists",
+          "description": "lidl, local or both. Own recipes only work on local."
+        },
+        "target": {
+          "name": "To-do list",
+          "description": "Home Assistant to-do list for local."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "clear_shopping_list": {
+      "name": "Clear shopping list",
+      "description": "Removes everything from the Monsieur Cuisine shopping list.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "get_weekly_planner": {
+      "name": "Get weekly planner",
+      "description": "Returns the recipes planned in the Monsieur Cuisine weekly planner.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
     }
   },
   "options": {

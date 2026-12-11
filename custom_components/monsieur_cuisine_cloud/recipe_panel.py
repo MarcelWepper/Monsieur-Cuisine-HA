@@ -22,6 +22,7 @@ from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.local_list import ingredients_of, lines_from_steps, plan_local
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
+from .mcbridge.translator import split_amounts
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import loaded_runtimes
 from .wake import wake_switch
@@ -267,8 +268,8 @@ def _journal(hass, entry_id):
     return journals[entry_id]
 
 
-@websocket_api.websocket_command({
-    vol.Required("type"): COMMAND,
+# The panel's fields; the Home Assistant actions in recipe_services.py reuse them.
+PANEL_FIELDS = {
     vol.Required("action"): vol.In(("accounts", "language_check", "shopping", "planner", "search", "preview", "save", "recover",
                                      "remove_recipe", "clear", "lists", "list_recipes", "list_add", "list_remove",
                                      "list_create", "list_rename", "list_delete", "list_memberships", "cover", "recipe_get", "recipe_save",
@@ -288,9 +289,17 @@ def _journal(hass, entry_id):
     vol.Optional("private", default=False): bool,
     vol.Optional("private_cover"): dict, vol.Optional("recipe"): dict,
     vol.Optional("url"): str, vol.Optional("token"): str,
-})
+}
+
+
+@websocket_api.websocket_command({vol.Required("type"): COMMAND, **PANEL_FIELDS})
 @websocket_api.async_response
 async def panel_command(hass, connection, msg):
+    await run_command(hass, connection, msg)
+
+
+async def run_command(hass, connection, msg):
+    """One panel command; the result goes to ``connection.send_result``."""
     action = msg["action"]
     user = connection.user
     loaded = loaded_runtimes(hass)
@@ -572,11 +581,14 @@ async def _replace_cover(hass, client, msg):
             await client.update_recipe(recipe_id, payload)
             stored = await client.get_own_recipe(recipe_id)
             return {"image": _summary(stored)["image"], "status": stored.get("status")}
+        recipe = recipe_from_api(stored)
         if images is None:
-            # No picture sent: draw the title cover again (repairs covers without umlauts).
-            images = await hass.async_add_executor_job(default_cover, plain(stored.get("title")))
+            # No picture sent: repair a generated recipe, with the plain cover and the amounts
+            # in steps that the Smart shows.
+            images = await hass.async_add_executor_job(default_cover)
+            recipe.steps = split_amounts(recipe.steps)
         # The same round trip the private save uses: read, rebuild, write with the new images.
-        payload = build_payload(recipe_from_api(stored), status=STATUS_PRIVATE, existing=stored)
+        payload = build_payload(recipe, status=STATUS_PRIVATE, existing=stored)
         for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail")):
             image_id = await client.upload_cover(images[role], role)
             payload[field] = {"landscapeMediaId": image_id, "portraitMediaId": None,

@@ -399,6 +399,148 @@
           "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
+    },
+    "search_recipes": {
+      "name": "Rezepte suchen",
+      "description": "Sucht eigene Rezepte (und die auf Einkaufsliste und Wochenplan) nach Titel, auf Wunsch auch im Monsieur-Cuisine-Katalog und den Favoriten. Ohne Suchtext alle eigenen Rezepte.",
+      "fields": {
+        "query": {
+          "name": "Suchtext",
+          "description": "Wörter im Titel."
+        },
+        "include_catalog": {
+          "name": "Katalog einbeziehen",
+          "description": "Auch offizielle und Community-Rezepte und die Favoriten durchsuchen."
+        },
+        "page": {
+          "name": "Seite",
+          "description": "Seite mit 30 Treffern, ab 1."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "get_recipe": {
+      "name": "Rezept abrufen",
+      "description": "Liefert ein Rezept mit Zutaten und Schritten. Eigene Rezepte kommen in der Form, die save_recipe annimmt.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID aus search_recipes."
+        },
+        "catalog": {
+          "name": "Katalogrezept",
+          "description": "Ein Katalog- oder Community-Rezept statt eines eigenen lesen."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "save_recipe": {
+      "name": "Rezept speichern",
+      "description": "Legt ein eigenes Rezept an oder ersetzt eines, wenn recipe_id angegeben ist. Nimmt die Form, die get_recipe liefert.",
+      "fields": {
+        "recipe": {
+          "name": "Rezept",
+          "description": "Rezept in der Form von get_recipe."
+        },
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "Eigenes Rezept, das ersetzt wird; leer für ein neues."
+        },
+        "private": {
+          "name": "Auf dem Smart zeigen",
+          "description": "Privat speichern, damit der Smart es unter Meine Rezepte zeigt."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Rezept löschen",
+      "description": "Legt ein eigenes Rezept in den Papierkorb.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "Eigenes Rezept, das gelöscht wird."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "repair_recipe": {
+      "name": "Rezept reparieren",
+      "description": "Gibt einem eigenen Rezept das schlichte Titelbild und zieht Mengen aus Programmschritten in einen eigenen Schritt.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "Eigenes Rezept, das repariert wird."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "get_shopping_list": {
+      "name": "Einkaufsliste abrufen",
+      "description": "Liefert die Monsieur-Cuisine-Einkaufsliste nach Gängen sortiert, mit ihren Rezepten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "add_to_shopping_list": {
+      "name": "Rezepte auf die Einkaufsliste",
+      "description": "Setzt die Zutaten von Rezepten auf die Monsieur-Cuisine-Liste, eine Home-Assistant-To-do-Liste oder beide. Gleiche Zutaten werden zusammengezählt.",
+      "fields": {
+        "recipe_ids": {
+          "name": "Rezept-IDs",
+          "description": "Bis zu 30 Rezepte."
+        },
+        "targets": {
+          "name": "Listen",
+          "description": "lidl, local oder beide. Eigene Rezepte gehen nur auf local."
+        },
+        "target": {
+          "name": "To-do-Liste",
+          "description": "Home-Assistant-To-do-Liste für local."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "clear_shopping_list": {
+      "name": "Einkaufsliste leeren",
+      "description": "Entfernt alles von der Monsieur-Cuisine-Einkaufsliste.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
+    },
+    "get_weekly_planner": {
+      "name": "Wochenplan abrufen",
+      "description": "Liefert die Rezepte im Monsieur-Cuisine-Wochenplan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {

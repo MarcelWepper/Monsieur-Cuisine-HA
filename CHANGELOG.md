@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.14.0] – 2026-12-11
+
+- New actions for agents, scripts and MCP servers: `search_recipes`, `get_recipe`, `save_recipe`,
+  `delete_recipe`, `repair_recipe`, `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list`
+  and `get_weekly_planner`. They run the sidebar panel's own commands.
+- Kitchen status: arrows show the previous and next step with its time, temperature and speed.
+- Imported recipes: an instruction that names an amount (such as "1 TL Salz") gets its own step
+  before the programme, because the Smart shows no text while a programme step is open.
+- Generated covers are plain dark without a title, so the Smart's step text stays readable.
+- Sending `cover` without a picture repairs a stored recipe: plain cover and amounts in their own
+  steps.
+
 ## [1.13.2] – 2026-12-11
 
 ### Fixed

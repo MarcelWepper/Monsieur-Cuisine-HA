@@ -88,7 +88,9 @@ from `config_flow.py` must also be stubbed or loaded there.
 - **Change photo** works (confirmed by Marcel on the phone). 1.5.1 refuses recipes that a rewrite
   would simplify (`rewrite_would_lose`).
 - **Smart screen.** Only `private-publish` recipes show under "Meine Rezepte", never drafts.
-  Covers need the bundled font for umlauts (`mcbridge/fonts/`).
+- **Smart step screen (1.14.0, from Marcel's report on 2026-12-11).** A programme step shows only
+  its settings, not its text, and the cover lies behind the step text. So amounts go into their own
+  text step before the programme (as Lidl's recipes do), and generated covers carry no title.
 - **Recipe editor (1.7.0, `recipe_edit.py`).** Panel commands `recipe_get` / `recipe_save`;
   round trip verified live on 2026-12-11.
 - **Recipe wizard (1.8.0).** Mirrors the website's four steps. `recipe_create` stores a draft
@@ -100,6 +102,18 @@ from `config_flow.py` must also be stubbed or loaded there.
   (seen twice on 2026-12-11). Asleep it draws under 1 W, awake about 6 W. The cloud keeps
   reporting a sleeping Smart as connected for about 15 minutes and accepts CONNECT meanwhile,
   so only the plug reading may decide (1.9.1). Marcel's plug can report small changes late.
+- **Shopping list, adding recipes (1.13.2, verified live 2026-12-11).** `POST
+  api/v1/users/shoppingList/recipes` with **one** object `{recipeId, servingSizeId}` per request,
+  the serving size id as text. The website's `api/v2/...` array is not routed on `mc-api`.
+  **Own recipes are refused** ("Recipe serving size not found"); the website has no button for
+  them either. Free items go to `api/v1/users/shoppingList/customItems` (`{name, amount}`, not
+  tried).
+- **Ingredient names.** Catalogue recipes name their ingredients only for requests with
+  `device-type: web`; the rows are in `servingSizes[].ingredients`, `ingredientGroups` holds
+  headings.
+- **Actions for agents (1.14.0, `recipe_services.py`).** Each action builds a panel message and runs
+  `recipe_panel.run_command` with a stand-in connection, so panel and actions share one code path.
+  Calls without a user (automations) count as admin, like the integration's other actions.
 - **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
   `payload.plain()` wherever it is read.
 - **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.

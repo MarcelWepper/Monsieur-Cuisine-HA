@@ -363,3 +363,30 @@ async def test_recipe_list_services(hass: HomeAssistant, config_entry, mock_clou
             blocking=True, return_response=True,
         )
         assert [item["id"] for item in deleted["lists"]] == [0]
+
+
+async def test_recipe_actions_run_the_panel_commands(hass: HomeAssistant, config_entry, mock_cloud) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    assert await async_setup_component(hass, "http", {})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    for name in ("search_recipes", "get_recipe", "save_recipe", "delete_recipe", "repair_recipe",
+                 "get_shopping_list", "add_to_shopping_list", "clear_shopping_list", "get_weekly_planner"):
+        assert hass.services.has_service(DOMAIN, name)
+
+    base = "custom_components.monsieur_cuisine_cloud.mcbridge.client.McClient"
+    own = {"total": 1, "recipes": [{"id": 7, "title": "Käse-Lauch-Suppe", "status": "private-publish"}]}
+    with patch(f"{base}.list_own_recipes", AsyncMock(return_value=own)):
+        found = await hass.services.async_call(DOMAIN, "search_recipes", {"query": "lauch"},
+                                               blocking=True, return_response=True)
+    assert [item["id"] for item in found["items"]] == [7]
+
+    shopping = await hass.services.async_call(DOMAIN, "get_shopping_list", {}, blocking=True, return_response=True)
+    assert "version" in shopping
+
+    with patch(f"{base}.clear_shopping_list", AsyncMock()) as clear:
+        assert await hass.services.async_call(DOMAIN, "clear_shopping_list", {}, blocking=True,
+                                              return_response=True) == {"done": True}
+    clear.assert_awaited_once()

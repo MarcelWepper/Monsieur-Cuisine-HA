@@ -21,6 +21,19 @@ function formatDuration(seconds) {
   return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
 }
 
+// "13:00 · 100 °C · Stufe 1 · Linkslauf" for a step of the recipe.
+function settingText(step, de) {
+  if (!step?.mode) return "";
+  if (step.mode === "scale") return (de ? "Waage " : "Scale ") + (step.weight ? step.weight + " g" : "");
+  return [
+    step.mode === "roasting" ? (de ? "Anbraten" : "Roast") : "",
+    step.time ? formatDuration(step.time) + " min" : "",
+    step.temperature ? step.temperature + " °C" : "",
+    step.speed ? (de ? "Stufe " : "Speed ") + step.speed : "",
+    step.reverse ? (de ? "Linkslauf" : "Reverse") : "",
+  ].filter(Boolean).join(" · ");
+}
+
 class McKitchenView extends HTMLElement {
   constructor() {
     super();
@@ -47,7 +60,17 @@ class McKitchenView extends HTMLElement {
         #recipe{font-size:1.15rem;font-weight:700;margin:4px 0 6px;line-height:1.3}
         #step{display:inline-block;margin:2px 8px 6px 0;padding:3px 10px;border-radius:999px;font-size:.88rem;font-weight:600;
           background:color-mix(in srgb,var(--primary-text-color,CanvasText) 8%,var(--card-background-color,Canvas))}
-        #instruction{margin:6px 0;line-height:1.45;color:color-mix(in srgb,var(--primary-text-color,CanvasText) 90%,transparent)}
+        #pager{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+        #pager #step{margin:0}
+        #pager button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:14px;cursor:pointer;
+          color:var(--primary-text-color,CanvasText);--mdc-icon-size:28px;
+          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 8%,var(--card-background-color,Canvas));
+          border:1px solid color-mix(in srgb,var(--primary-text-color,CanvasText) 14%,transparent)}
+        #pager button:disabled{opacity:.3;cursor:default}
+        #now{min-height:44px;padding:0 14px;margin:0 0 4px;border-radius:12px;cursor:pointer;font:inherit;font-weight:600;
+          color:var(--primary-text-color,CanvasText);background:none;border:1px dashed color-mix(in srgb,var(--primary-color,Highlight) 60%,transparent)}
+        #setting{font-weight:700;margin:4px 0}
+        #instruction{margin:6px 0;font-size:1.1rem;line-height:1.45;color:color-mix(in srgb,var(--primary-text-color,CanvasText) 90%,transparent)}
         #timer{display:inline-flex;align-items:center;margin:8px 0 4px;padding:6px 14px;border-radius:12px;font-size:1.05rem;font-weight:700;
           font-variant-numeric:tabular-nums;
           background:color-mix(in srgb,var(--primary-color,Highlight) 18%,var(--card-background-color,Canvas));
@@ -75,12 +98,29 @@ class McKitchenView extends HTMLElement {
       </style>
       <section hidden>
         <div class="top"><span class="badge-icon"><ha-icon id="icon" icon="mdi:pot-steam-outline"></ha-icon></span><span class="dot"></span><h2></h2><strong></strong></div>
-        <p id="recipe"></p><p id="step"></p><p id="instruction"></p><p id="timer"></p><small id="last"></small>
+        <p id="recipe"></p>
+        <div id="pager"><button id="back" type="button"><ha-icon icon="mdi:chevron-left"></ha-icon></button><p id="step"></p><button id="next" type="button"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>
+        <p id="instruction"></p><p id="setting"></p><button id="now" type="button"></button><p id="timer"></p><small id="last"></small>
       </section>
 `;
+    const root = this.shadowRoot;
+    root.getElementById("back").onclick = () => this.browse(-1);
+    root.getElementById("next").onclick = () => this.browse(1);
+    root.getElementById("now").onclick = () => this.browse(0);
+  }
+
+  // Reading another step changes nothing on the Smart. 0 goes back to its current step.
+  browse(direction) {
+    const attrs = this.previous?.state?.attributes || {};
+    const shown = this.shown ?? attrs.step;
+    const target = direction ? shown + direction : attrs.step;
+    this.shown = target === attrs.step ? null : target;
+    this.previous = null;
+    this.view = this.args;
   }
 
   set view({hass, entity, diagnostic}) {
+    this.args = {hass, entity, diagnostic};
     const state = hass.states[entity];
     const lastDeviceUpdate = state?.attributes?.last_usable_at || hass.states[diagnostic]?.attributes?.last_usable_at;
     const language = hass.language || "en";
@@ -108,9 +148,24 @@ class McKitchenView extends HTMLElement {
       element.textContent = value || "";
     };
     show("recipe", attrs.recipe);
+    // A new step or recipe on the Smart brings the card back to it.
+    const position = attrs.recipe + "/" + attrs.step;
+    if (position !== this.position) { this.position = position; this.shown = null; }
+    const all = attrs.all_steps || [];
+    const number = this.shown ?? attrs.step;
     const total = attrs.steps != null ? (de ? " von " : " of ") + attrs.steps : "";
-    show("step", attrs.step != null ? (de ? "Schritt " : "Step ") + attrs.step + total : "");
-    show("instruction", attrs.instruction);
+    show("step", number != null ? (de ? "Schritt " : "Step ") + number + total : "");
+    show("instruction", this.shown == null ? attrs.instruction || all[number - 1]?.text : all[number - 1]?.text);
+    show("setting", settingText(all[number - 1], de));
+    root.getElementById("pager").hidden = number == null;
+    for (const [id, label, off] of [["back", de ? "Schritt davor" : "Previous step", number <= 1],
+        ["next", de ? "Nächster Schritt" : "Next step", number >= all.length]]) {
+      const button = root.getElementById(id);
+      button.hidden = !all.length;
+      button.disabled = off;
+      button.setAttribute("aria-label", label);
+    }
+    show("now", this.shown == null ? "" : (de ? "Zurück zu Schritt " : "Back to step ") + attrs.step);
     let timer = "";
     if (Number.isFinite(attrs.remaining_seconds) && attrs.remaining_seconds >= 0) {
       timer = (de ? "Restzeit " : "Remaining ") + formatDuration(attrs.remaining_seconds);

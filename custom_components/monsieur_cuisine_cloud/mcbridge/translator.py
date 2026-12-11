@@ -234,6 +234,34 @@ def _chunks(text: str, limit: int = MAX_DESCRIPTION) -> list[str]:
 
 # --- Schritte --------------------------------------------------------------
 
+# While a programme step is open the Smart shows only its settings, not its text.
+_AMOUNT_WORDS = re.compile(r"\d|\b(?:EL|TL|Prisen?|Msp|tbsp|tsp|pinch(?:es)?)\b", re.I)
+
+
+def _names_amount(desc: str) -> bool:
+    """True when the text holds a quantity besides the programme's own values."""
+    return bool(_AMOUNT_WORDS.search(re.sub(rf"{_TIME}|{_TEMP}|{_SPEED}", "", desc, flags=re.I)))
+
+
+def _machine_steps(desc: str, settings: list[tuple[str, MachineSetting]]) -> list[Step]:
+    """Programme steps for one instruction; one that names an amount is read in a text step first."""
+    if _names_amount(desc):
+        return ([Step(title=make_title(c), description=c) for c in _chunks(desc)]
+                + [Step(title=title, setting=setting) for title, setting in settings])
+    steps = [Step(title=title, description=desc[:MAX_DESCRIPTION], setting=setting) for title, setting in settings]
+    return steps + [Step(title=make_title(c), description=c) for c in _chunks(desc[MAX_DESCRIPTION:])]
+
+def split_amounts(steps: list[Step]) -> list[Step]:
+    """Move the amounts of stored programme steps into their own step; safe to run twice."""
+    out: list[Step] = []
+    for step in steps:
+        if step.setting and step.setting.mode != "scale" and _names_amount(step.description):
+            out.extend(_machine_steps(step.description, [(step.title, step.setting)]))
+        else:
+            out.append(step)
+    return out
+
+
 def translate_step(text: str, warnings: list[str], *, language: str = "de-DE") -> list[Step]:
     """Zerlegt einen Rezeptschritt in Text- und Maschinenschritte."""
     steps: list[Step] = []
@@ -254,8 +282,8 @@ def translate_step(text: str, warnings: list[str], *, language: str = "de-DE") -
         if roast:
             flush()
             desc = _clean(sentence)
-            steps.append(Step(title=make_title(desc), description=desc[:MAX_DESCRIPTION], setting=roast))
-            steps.extend(Step(title=make_title(c), description=c) for c in _chunks(desc[MAX_DESCRIPTION:]))
+            name = "Roast" if language.startswith("en") else "Anbraten"
+            steps.extend(_machine_steps(desc, [(name if _names_amount(desc) else make_title(desc), roast)]))
             continue
         # An incomplete English setting can lose a temperature, time or direction.
         # Keep the original instruction if we cannot represent it faithfully.
@@ -279,7 +307,7 @@ def translate_step(text: str, warnings: list[str], *, language: str = "de-DE") -
                 settings.append((m, st))
         if not settings:
             last = steps[-1] if steps and not pending else None
-            if last and last.setting and _HINT.match(sentence) \
+            if last and last.setting and last.description and _HINT.match(sentence) \
                     and len(last.description) + 1 + len(sentence) <= MAX_DESCRIPTION:
                 # Hinweis gehört zum vorherigen Maschinenschritt
                 last.description = f"{last.description} {sentence}".strip()
@@ -299,12 +327,10 @@ def translate_step(text: str, warnings: list[str], *, language: str = "de-DE") -
         for m, _ in settings:
             rest = rest.replace(m.group(), "")
         desc = _clean(rest)
-        for _, st in settings:
-            title = machine_title(desc, language)
-            # Retain the source wording for English instructions, including connectors.
-            description = _clean(sentence) if language.startswith("en") else desc
-            steps.append(Step(title=title, description=description[:MAX_DESCRIPTION], setting=st))
-        steps.extend(Step(title=make_title(c), description=c) for c in _chunks(description[MAX_DESCRIPTION:]))
+        title = machine_title(desc, language)
+        # Retain the source wording for English instructions, including connectors.
+        description = _clean(sentence) if language.startswith("en") else desc
+        steps.extend(_machine_steps(description, [(title, st) for _, st in settings]))
     flush()
     return steps
 
