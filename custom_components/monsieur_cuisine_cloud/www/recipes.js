@@ -517,7 +517,15 @@ class McRecipePanel extends HTMLElement {
         :host{--mc-accent:#e4572e;--mc-accent-strong:#c9431d;--primary-color:#e4572e;
           --mc-border:color-mix(in srgb,var(--mc-text) 8%,transparent);
           --mc-shadow:0 1px 2px rgb(0 0 0/.04),0 8px 24px -12px rgb(0 0 0/.18)}
-        header{background:color-mix(in srgb,var(--mc-bg) 88%,transparent);backdrop-filter:blur(14px);color:var(--mc-text);
+        /* Warm kitchen colours over the theme's own background, so light and dark both keep contrast.
+           Fixed sizes keep the glow at the top however long the page gets. */
+        :host{min-height:100vh;min-height:100dvh;background:
+          radial-gradient(620px 460px at 0% 0%,color-mix(in srgb,#ffa23a 34%,transparent),transparent 72%),
+          radial-gradient(560px 520px at 100% 90px,color-mix(in srgb,#e4572e 24%,transparent),transparent 72%),
+          radial-gradient(640px 560px at 12% 640px,color-mix(in srgb,#f2c14e 20%,transparent),transparent 72%),
+          radial-gradient(620px 560px at 100% 100%,color-mix(in srgb,#4caf7d 20%,transparent),transparent 72%),
+          color-mix(in srgb,#f08a3c 6%,var(--mc-bg))}
+        header{background:color-mix(in srgb,var(--mc-bg) 55%,transparent);backdrop-filter:blur(14px);color:var(--mc-text);
           box-shadow:none;border-bottom:1px solid var(--mc-border);padding:8px 12px}
         .brand-icon{background:linear-gradient(135deg,#f0663f,#c83a2e);color:#fff;width:32px;height:32px;border-radius:10px;--mdc-icon-size:20px}
         h1{font-size:1.15rem}
@@ -625,7 +633,8 @@ class McRecipePanel extends HTMLElement {
         #editor .add{justify-self:start;margin:0;min-height:40px}
         #editor .modes{display:flex;flex-wrap:wrap;gap:6px}
         #editor .file-btn{display:inline-flex;justify-self:start}
-        #editor .bar{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;z-index:2;padding:10px 0;background:var(--mc-bg)}
+        #editor .bar{display:flex;gap:8px;align-items:center;position:sticky;bottom:6px;z-index:2;padding:8px;border-radius:999px;
+          background:color-mix(in srgb,var(--mc-surface) 78%,transparent);backdrop-filter:blur(14px);border:1px solid var(--mc-border)}
         #editor .bar button{margin:0}
       </style>
       <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
