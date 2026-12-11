@@ -55,7 +55,7 @@ from .const import (
 )
 from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, loaded_runtimes
-from .wake import connect_waking, wake_switch
+from .wake import wake_if_asleep, wake_switch
 from .pairing_issue import remove_pairing_issues, sync_pairing_issues
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -315,6 +315,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     rid = call.data[ATTR_RECIPE_ID]
     # One plug per account: with several Smarts it would be unclear which one it powers.
     plug = wake_switch(entry) if sum(d.get("modelName") == LIVE_MODEL for d in devices.values()) == 1 else None
+    kitchen = plug and er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{device_id}_kitchen_status")
     try:
         recipe = await client.get_recipe_for_display(rid)
         title = recipe.get("name") or recipe.get("title")
@@ -339,8 +340,8 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
         connection = await requests.ensure_connected(
             device_id, allow_switch=call.data[ATTR_CONNECT_IF_NEEDED],
             fresh_since=time.time() - LIVE_STALE_AFTER.total_seconds(),
-            connect=lambda: connect_waking(
-                hass, plug, lambda: client.connect_smart(device_id, pairing["token"])),
+            connect=lambda: client.connect_smart(device_id, pairing["token"]),
+            wake=(lambda: wake_if_asleep(hass, plug, kitchen)) if plug else None,
         )
     except McApiError as err:
         _LOGGER.warning("The Smart connection request was declined: %s, %s", _service_reason(err), err.message)

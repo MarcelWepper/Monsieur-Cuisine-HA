@@ -43,7 +43,7 @@
       },
       "wake": {
         "title": "Wake the Smart automatically",
-        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only while the Smart cannot be reached and the plug draws less than 10 W. Leave this off if you have no such plug; you can change it later under **Configure**.",
+        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only when the plug draws less than 3 W, which means the Smart is asleep. Leave this off if you have no such plug; you can change it later under **Configure**.",
         "data": {
           "wake_smart": "Wake the Smart automatically",
           "wake_switch": "Smart plug of the Smart"
@@ -419,7 +419,7 @@
       },
       "wake": {
         "title": "Wake the Smart automatically",
-        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only while the Smart cannot be reached and the plug draws less than 10 W. Leave this off if you have no such plug; you can change it later under **Configure**.",
+        "description": "A sleeping Smart cannot receive recipes. If it is plugged into a smart plug with a power meter, Home Assistant can switch that plug off and on when you press **Open on Smart**, which takes about 2 minutes. It does so only when the plug draws less than 3 W, which means the Smart is asleep. Leave this off if you have no such plug; you can change it later under **Configure**.",
         "data": {
           "wake_smart": "Wake the Smart automatically",
           "wake_switch": "Smart plug of the Smart"

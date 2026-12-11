@@ -1,29 +1,27 @@
 """Wake a sleeping Smart by switching its smart plug off and on.
 
-A Smart in standby refuses the cloud's connection request (code 80014). Apart
-from its knob, a fresh power supply brings it back (seen on 2026-12-11).
+Apart from its knob, only a fresh power supply wakes a Smart in standby. The
+cloud notices standby about 15 minutes late (seen on 2026-12-11), so the plug's
+power meter decides, not the cloud.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
 
 import voluptuous as vol
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import CONF_WAKE, CONF_WAKE_SWITCH
-from .mcbridge.client import McApiError
 
 _LOGGER = logging.getLogger(__name__)
 
-UNREACHABLE = "80014"
-# An awake Smart without a programme draws about 6 W, a sleeping one below 1 W.
-BUSY_WATTS = 10
+# A sleeping Smart draws below 1 W, an awake one without a programme about 6 W.
+ASLEEP_WATTS = 3
 OFF_SECONDS = 20
-RETRY_SECONDS = 15
-RETRIES = 12
+# Kitchen states that mean someone is cooking: never cut the power then.
+ACTIVE = ("prepare", "start", "running", "pause", "weighing", "preheating", "step_done", "step_stop")
 
 
 def wake_schema(current) -> vol.Schema:
@@ -65,7 +63,7 @@ def wake_switch(entry) -> str | None:
     return options.get(CONF_WAKE_SWITCH) if options.get(CONF_WAKE) else None
 
 
-def _nothing_running(hass, switch: str) -> bool:
+def _asleep(hass, switch: str) -> bool:
     plug = hass.states.get(switch)
     if plug is None:
         return False
@@ -82,7 +80,7 @@ def _nothing_running(hass, switch: str) -> bool:
         return False
     if reading.attributes.get("unit_of_measurement") == "kW":
         watts *= 1000
-    return watts < BUSY_WATTS
+    return watts < ASLEEP_WATTS
 
 
 async def _power_cycle(hass, switch: str) -> None:
@@ -95,21 +93,11 @@ async def _power_cycle(hass, switch: str) -> None:
         await asyncio.shield(hass.services.async_call("switch", "turn_on", target, blocking=True))
 
 
-async def connect_waking(hass, switch: str | None, connect: Callable[[], Awaitable[None]]) -> None:
-    """Connect; if the Smart is unreachable and idle, power-cycle it and keep trying."""
-    try:
-        await connect()
-        return
-    except McApiError as err:
-        if switch is None or str(err.code) != UNREACHABLE or not _nothing_running(hass, switch):
-            raise
-    _LOGGER.info("The Smart cannot be reached; switching %s off and on to wake it", switch)
+async def wake_if_asleep(hass, switch: str, kitchen: str | None) -> bool:
+    """Power-cycle the plug if it shows a sleeping Smart; True when it did."""
+    state = hass.states.get(kitchen) if kitchen else None
+    if (state is not None and state.state in ACTIVE) or not _asleep(hass, switch):
+        return False
+    _LOGGER.info("The Smart is asleep; switching %s off and on to wake it", switch)
     await _power_cycle(hass, switch)
-    for attempt in range(1, RETRIES + 1):
-        await asyncio.sleep(RETRY_SECONDS)
-        try:
-            await connect()
-            return
-        except McApiError as err:
-            if str(err.code) != UNREACHABLE or attempt == RETRIES:
-                raise
+    return True

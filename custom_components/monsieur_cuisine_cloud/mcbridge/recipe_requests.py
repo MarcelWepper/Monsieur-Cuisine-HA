@@ -14,6 +14,9 @@ from .grpcstatus import DeviceStatus
 # display and another 30 seconds for its reply to reach Home Assistant.
 REPLY_WINDOW_SECONDS = 5 * 60 + 30
 CONNECT_WINDOW_SECONDS = 60
+# A freshly woken Smart takes about a minute to boot; ask again until it answers.
+BOOT_ATTEMPTS = 12
+BOOT_RETRY_SECONDS = 15
 PENDING_STATES = {"awaiting_confirmation", "delivery_unknown"}
 
 
@@ -62,26 +65,52 @@ class RecipeRequests:
                 "controller_reported_at": datetime.fromtimestamp(stamp, UTC).isoformat()}
 
     async def ensure_connected(self, device: str, *, allow_switch: bool, fresh_since: float,
-                               connect: Callable[[], Awaitable[None]]) -> str:
-        """Switch only on request and wait for the Smart to identify this companion."""
+                               connect: Callable[[], Awaitable[None]],
+                               wake: Callable[[], Awaitable[bool]] | None = None) -> str:
+        """Switch only on request and wait for the Smart to identify this companion.
+
+        ``wake`` may restart a sleeping Smart first. It returns True if it did;
+        older evidence of a connection is then void.
+        """
         if device in self._connecting or device in self._timers:
             return "await_existing"
-        if self._is_connected(device, fresh_since):
-            return "connected"
-        if not allow_switch:
-            return "connection_required"
-        confirmation = asyncio.Event()
-        started = time.time()
-        self._connecting[device] = (started, confirmation)
+        # Claim the device before the first await, so a second tap cannot wake it again.
+        self._connecting[device] = (time.time(), asyncio.Event())
         try:
-            await connect()
-            try:
-                await asyncio.wait_for(confirmation.wait(), CONNECT_WINDOW_SECONDS)
-            except TimeoutError:
-                return "connection_unconfirmed"
-            return "connected" if self._is_connected(device, started) else "connection_unconfirmed"
+            woken = allow_switch and wake is not None and await wake()
+            if woken:
+                self._connections.pop(device, None)
+            elif self._is_connected(device, fresh_since):
+                return "connected"
+            elif not allow_switch:
+                return "connection_required"
+            return await self._request_connection(device, connect, booting=woken)
         finally:
             self._connecting.pop(device, None)
+
+    async def _request_connection(self, device: str, connect: Callable[[], Awaitable[None]], *,
+                                  booting: bool) -> str:
+        attempts = BOOT_ATTEMPTS if booting else 1
+        for attempt in range(1, attempts + 1):
+            if booting:
+                await asyncio.sleep(BOOT_RETRY_SECONDS)
+            confirmation = asyncio.Event()
+            started = time.time()
+            self._connecting[device] = (started, confirmation)
+            try:
+                await connect()
+            except Exception:
+                if attempt == attempts:
+                    raise
+                continue
+            try:
+                await asyncio.wait_for(confirmation.wait(),
+                                       BOOT_RETRY_SECONDS if booting else CONNECT_WINDOW_SECONDS)
+            except TimeoutError:
+                continue
+            if self._is_connected(device, started):
+                return "connected"
+        return "connection_unconfirmed"
 
     def _observe_connection(self, frame: DeviceStatus, stamp: float) -> None:
         device = frame.device_id

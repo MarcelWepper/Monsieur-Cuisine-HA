@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.9.1] – 2026-12-11
+
+### Fixed
+- Automatic wake-up did nothing in the first quarter hour of standby, while the cloud still
+  reports the Smart as connected. The plug's power reading (below 3 W) now decides, and the
+  connection request is repeated while the Smart boots.
+
 ## [1.9.0] – 2026-12-11
 
 ### Added

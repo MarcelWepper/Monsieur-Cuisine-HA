@@ -1,7 +1,7 @@
 """Waking a sleeping Smart through its smart plug, in a real Home Assistant."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -12,7 +12,6 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.monsieur_cuisine_cloud import wake
-from custom_components.monsieur_cuisine_cloud.mcbridge.client import McApiError
 
 PLUG = "switch.kitchen_plug"
 POWER = "sensor.kitchen_plug_power"
@@ -44,47 +43,31 @@ def _plug(hass: HomeAssistant, *, meter: bool = True) -> list[str]:
 
 @pytest.fixture(autouse=True)
 def no_waiting():
-    with patch.object(wake, "OFF_SECONDS", 0), patch.object(wake, "RETRY_SECONDS", 0):
+    with patch.object(wake, "OFF_SECONDS", 0):
         yield
 
 
-def _asleep() -> McApiError:
-    return McApiError(400, 80014, "General Error")
-
-
-async def test_sleeping_smart_is_power_cycled_and_connected(hass: HomeAssistant) -> None:
-    calls = _plug(hass)
-    connect = AsyncMock(side_effect=[_asleep(), _asleep(), None])
-    await wake.connect_waking(hass, PLUG, connect)
-    assert calls == ["turn_off", "turn_on"]
-    assert connect.await_count == 3
-
-
-@pytest.mark.parametrize("reading", ["10", "800", "unavailable", "unknown"])
-async def test_plug_stays_on_unless_it_is_known_to_be_idle(hass: HomeAssistant, reading: str) -> None:
+@pytest.mark.parametrize("reading", ["0", "0.3", "2.9"])
+async def test_sleeping_smart_is_power_cycled(hass: HomeAssistant, reading: str) -> None:
     calls = _plug(hass)
     hass.states.async_set(POWER, reading, {"unit_of_measurement": "W"})
-    with pytest.raises(McApiError):
-        await wake.connect_waking(hass, PLUG, AsyncMock(side_effect=_asleep()))
-    assert not calls
-
-
-async def test_no_waking_when_off_or_for_another_refusal(hass: HomeAssistant) -> None:
-    calls = _plug(hass)
-    with pytest.raises(McApiError):
-        await wake.connect_waking(hass, None, AsyncMock(side_effect=_asleep()))
-    with pytest.raises(McApiError):
-        await wake.connect_waking(hass, PLUG, AsyncMock(side_effect=McApiError(400, 10000, "Bad request")))
-    assert not calls
-
-
-async def test_a_smart_that_never_answers_ends_with_the_plug_on(hass: HomeAssistant) -> None:
-    calls = _plug(hass)
-    connect = AsyncMock(side_effect=_asleep())
-    with pytest.raises(McApiError):
-        await wake.connect_waking(hass, PLUG, connect)
+    assert await wake.wake_if_asleep(hass, PLUG, None)
     assert calls == ["turn_off", "turn_on"]
-    assert connect.await_count == wake.RETRIES + 1
+
+
+@pytest.mark.parametrize("reading", ["3", "5.8", "800", "unavailable", "unknown"])
+async def test_plug_stays_on_unless_it_shows_a_sleeping_smart(hass: HomeAssistant, reading: str) -> None:
+    calls = _plug(hass)
+    hass.states.async_set(POWER, reading, {"unit_of_measurement": "W"})
+    assert not await wake.wake_if_asleep(hass, PLUG, None)
+    assert not calls
+
+
+async def test_plug_stays_on_during_a_programme(hass: HomeAssistant) -> None:
+    calls = _plug(hass)
+    hass.states.async_set("sensor.kitchen_status", "running")
+    assert not await wake.wake_if_asleep(hass, PLUG, "sensor.kitchen_status")
+    assert not calls
 
 
 async def test_configure_offers_pairing_and_waking(hass: HomeAssistant, config_entry, mock_cloud) -> None:

@@ -164,6 +164,47 @@ def test_confirmed_connection_is_fresh_and_belongs_to_this_companion_and_smart()
     asyncio.run(run())
 
 
+def test_woken_smart_is_asked_again_while_it_boots(monkeypatch):
+    monkeypatch.setattr(recipe_requests, "BOOT_RETRY_SECONDS", 0.01)
+
+    async def run():
+        tracker = recipe_requests.RecipeRequests("ha", lambda: None)
+        calls = []
+
+        def frame():
+            tracker.receive(DeviceStatus(device_id="smart", app_connecting_id="ha", iot_connection_status="CONNECT",
+                                         event_timestamp=int(time.time() * 1000)))
+
+        async def connect():
+            calls.append("connect")
+            if len(calls) == 1:
+                raise OSError("still booting")
+            if len(calls) == 3:
+                asyncio.get_running_loop().call_soon(frame)
+
+        async def check(wake):
+            return await tracker.ensure_connected("smart", allow_switch=True, fresh_since=time.time() - 60,
+                                                  connect=connect, wake=wake)
+
+        async def woke():
+            await asyncio.sleep(0.01)
+            return True
+
+        async def awake_already():
+            return False
+
+        frame()  # evidence from before the standby must not count after a restart
+        pending = asyncio.create_task(check(woke))
+        await asyncio.sleep(0)
+        assert await check(woke) == "await_existing"
+        assert await pending == "connected"
+        assert calls == ["connect"] * 3
+        assert await check(awake_already) == "connected"
+        assert calls == ["connect"] * 3
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("body, expected", [
     ({"code": 80012, "message": "Invalid  request\nfor device"}, "Invalid request for device"),
     ({"code": 80012, "message": "CONNECT is not possible now"}, "CONNECT is not possible now"),

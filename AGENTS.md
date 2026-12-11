@@ -97,7 +97,9 @@ from `config_flow.py` must also be stubbed or loaded there.
   not offered because their stored format is unknown.
 - **Waking the Smart (1.9.0, `wake.py`).** A sleeping Smart refuses CONNECT with code 80014;
   switching its plug off for 20 s and on boots it, and it is back on the cloud within 2 minutes
-  (seen twice on 2026-12-11). Asleep it draws under 1 W, awake about 6 W.
+  (seen twice on 2026-12-11). Asleep it draws under 1 W, awake about 6 W. The cloud keeps
+  reporting a sleeping Smart as connected for about 15 minutes and accepts CONNECT meanwhile,
+  so only the plug reading may decide (1.9.1). Marcel's plug can report small changes late.
 - **Escaped text.** The cloud returns typed text HTML-escaped (`&` → `&amp;`); decode it with
   `payload.plain()` wherever it is read.
 - **Panel updates.** An open Home Assistant app keeps the old panel code; close it fully.

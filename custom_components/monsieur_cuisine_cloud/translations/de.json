@@ -43,7 +43,7 @@
       },
       "wake": {
         "title": "Smart automatisch wecken",
-        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn der Smart nicht erreichbar ist und die Steckdose weniger als 10 W misst. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
+        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn die Steckdose weniger als 3 W misst, der Smart also schläft. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
         "data": {
           "wake_smart": "Smart automatisch wecken",
           "wake_switch": "Steckdose des Smart"
@@ -419,7 +419,7 @@
       },
       "wake": {
         "title": "Smart automatisch wecken",
-        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn der Smart nicht erreichbar ist und die Steckdose weniger als 10 W misst. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
+        "description": "Ein schlafender Smart empfängt keine Rezepte. Steckt er in einer smarten Steckdose mit Leistungsmessung, kann Home Assistant diese beim Tippen auf **Auf dem Smart öffnen** aus- und wieder einschalten; das dauert etwa 2 Minuten. Das passiert nur, wenn die Steckdose weniger als 3 W misst, der Smart also schläft. Ohne solche Steckdose ausgeschaltet lassen; unter **Konfigurieren** lässt es sich später ändern.",
         "data": {
           "wake_smart": "Smart automatisch wecken",
           "wake_switch": "Steckdose des Smart"

@@ -97,13 +97,14 @@ For a favourite recipe, add a **Button** card to your dashboard. Set its tap act
 
 A Smart in standby cannot receive recipes. If it is plugged into a smart plug with a power meter, turn on **Settings → Devices & services → Monsieur Cuisine → Configure → Wake the Smart automatically** and choose that plug. The same question is the last step of a new setup.
 
-**Open on Smart** then switches the plug off for 20 seconds, back on, and sends the recipe once the Smart is online, which takes about 2 minutes. This happens only when all of these are true:
+**Open on Smart** then switches the plug off for 20 seconds, back on, and sends the recipe once the Smart is online, which usually takes about 2 minutes. This happens only when all of these are true:
 
-- the connection checkbox is ticked and the cloud cannot reach the Smart,
-- the plug's power sensor reads below 10 W (asleep is under 1 W, awake without a programme about 6 W),
+- the connection checkbox is ticked,
+- the plug's power sensor reads below 3 W (asleep is under 1 W, awake without a programme about 6 W),
+- the live status shows no programme,
 - the account has exactly one Smart.
 
-Without a power reading the plug is left alone.
+Without a power reading the plug is left alone. The plug decides because the cloud still reports a sleeping Smart as connected for about 15 minutes. Some plugs report small changes late; in that case an idle Smart may be restarted although its screen is on.
 
 ## Example
 
