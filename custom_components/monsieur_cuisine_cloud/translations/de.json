@@ -424,13 +424,13 @@
       "message": "Für diesen Smart läuft bereits eine Verbindungs- oder Rezeptanfrage."
     },
     "connection_required": {
-      "message": "Aktiviere „Bei Bedarf mit Home Assistant verbinden“, um Home Assistant als aktive Fernverbindung zu verwenden."
+      "message": "Home Assistant ist nicht mit diesem Smart verbunden. Schalte den Smart ein oder dreh am Knopf, erlaube Home Assistant die Verbindung zu übernehmen und versuche es erneut."
     },
     "connect_rejected": {
-      "message": "Der Dienst hat die Verbindungsanfrage abgelehnt ({reason})."
+      "message": "Der Smart ist nicht erreichbar. Meist ist er aus oder im Ruhezustand: einschalten oder am Knopf drehen, ein paar Sekunden warten und erneut versuchen ({reason})."
     },
     "connection_unconfirmed": {
-      "message": "Eine aktive Verbindung zwischen diesem Smart und Home Assistant ist unbestätigt. Die Rezeptanfrage wurde nicht versendet."
+      "message": "Der Smart hat nicht geantwortet, das Rezept wurde nicht gesendet. Schalte ihn ein oder dreh am Knopf und versuche es erneut."
     },
     "open_rejected": {
       "message": "Der Dienst hat die Rezeptanfrage abgelehnt ({reason})."

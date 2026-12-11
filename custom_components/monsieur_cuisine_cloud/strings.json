@@ -424,13 +424,13 @@
       "message": "A connection or recipe request is already in progress for this Smart."
     },
     "connection_required": {
-      "message": "Select “Connect to Home Assistant if needed” to use Home Assistant as this Smart’s active remote connection."
+      "message": "Home Assistant is not connected to this Smart. Switch the Smart on or turn its knob, allow Home Assistant to take over the connection, and try again."
     },
     "connect_rejected": {
-      "message": "The service declined the connection request ({reason})."
+      "message": "The Smart could not be reached. It is usually off or asleep: switch it on or turn its knob, wait a few seconds and try again ({reason})."
     },
     "connection_unconfirmed": {
-      "message": "Home Assistant could not confirm an active connection with this Smart. The recipe request was not sent."
+      "message": "The Smart did not answer, so the recipe was not sent. Switch it on or turn its knob and try again."
     },
     "open_rejected": {
       "message": "The service rejected the recipe request ({reason})."

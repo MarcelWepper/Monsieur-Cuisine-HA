@@ -44,6 +44,9 @@ const words = {
   saveDraft: ["Save draft", "Entwurf speichern"], stillMissing: ["Still missing:", "Es fehlt noch:"],
   needName: ["a title", "ein Titel"], needTimes: ["both times", "beide Zeiten"], needIngredient: ["an ingredient", "eine Zutat"], needStep: ["a step", "ein Schritt"],
   createdIncomplete: ["Saved as a draft only. Open it with the pencil and try again; don't create it a second time.", "Nur als Entwurf gespeichert. Öffne es mit dem Stift und versuche es erneut; lege es nicht ein zweites Mal an."],
+  connection_required: ["Wake the Smart (switch it on or turn the knob), tick “Allow HA to take over an active phone connection” and tap again.", "Wecke den Smart (einschalten oder am Knopf drehen), setze den Haken, dass HA eine aktive Handyverbindung übernehmen darf, und tippe erneut."],
+  connect_rejected: ["The Smart can't be reached. It is usually off or asleep: switch it on or turn the knob, wait a few seconds and tap again.", "Der Smart ist nicht erreichbar. Meist ist er aus oder im Ruhezustand: einschalten oder am Knopf drehen, ein paar Sekunden warten und erneut tippen."],
+  connection_unconfirmed: ["The Smart didn't answer, so nothing was sent. Switch it on or turn the knob and try again.", "Der Smart hat nicht geantwortet, nichts wurde gesendet. Schalte ihn ein oder dreh am Knopf und versuche es erneut."],
   private_needs_content: ["A recipe for the Smart needs at least one ingredient and one step.", "Ein Rezept für den Smart braucht mindestens eine Zutat und einen Schritt."],
   edit_would_lose_data: ["This recipe has extra portion sizes or step details that would be lost. Edit it in the Monsieur Cuisine app.", "Dieses Rezept hat weitere Portionsgrößen oder Schrittdetails, die verloren gingen. Bearbeite es in der Monsieur-Cuisine-App."],
   onSmart: ["Now in My Recipes on the Smart", "Jetzt unter Meine Rezepte auf dem Smart"],
@@ -592,6 +595,8 @@ class McRecipePanel extends HTMLElement {
         .list-bar h3{font-size:1.1rem}
         .list-bar button{min-height:36px;padding:4px 12px;font-size:13px}
 
+        header{padding-top:calc(8px + var(--safe-area-inset-top,env(safe-area-inset-top,0px)))}
+        #message:not(:empty){bottom:calc(14px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
         /* Recipe editor: four steps like the manufacturer's website, then a preview. */
         #newRecipe{width:100%;margin:10px 0 0;min-height:44px;border-style:dashed;color:var(--mc-accent);font-weight:600}
         #editor{display:grid;gap:12px;padding-bottom:8px;max-width:40rem;margin:0 auto}
@@ -633,7 +638,7 @@ class McRecipePanel extends HTMLElement {
         #editor .add{justify-self:start;margin:0;min-height:40px}
         #editor .modes{display:flex;flex-wrap:wrap;gap:6px}
         #editor .file-btn{display:inline-flex;justify-self:start}
-        #editor .bar{display:flex;gap:8px;align-items:center;position:sticky;bottom:6px;z-index:2;padding:8px;border-radius:999px;
+        #editor .bar{display:flex;gap:8px;align-items:center;position:sticky;bottom:calc(6px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));z-index:2;padding:8px;border-radius:999px;
           background:color-mix(in srgb,var(--mc-surface) 78%,transparent);backdrop-filter:blur(14px);border:1px solid var(--mc-border)}
         #editor .bar button{margin:0}
       </style>

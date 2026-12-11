@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.8.2] – 2026-12-11
+
+### Fixed
+- Opening a recipe on a Smart that is off or asleep now says so and how to wake it.
+- On the iPhone app the panel title no longer sits under the clock.
+
 ## [1.8.1] – 2026-12-11
 
 ### Changed
