@@ -47,7 +47,20 @@ for (const language of ["en", "de"]) {
     const click = id => page.evaluate(id => document.getElementById("card").shadowRoot.getElementById(id).click(), id);
     const disabled = id => page.evaluate(id => document.getElementById("card").shadowRoot.getElementById(id).disabled, id);
 
+    // All ingredients stay one tap away in every step, folded until asked for.
+    await show(4, {ingredients: [{amount: "200", unit: "g", name: "Babyspinat"}, {amount: "200", unit: "g", name: "Feta"},
+      {amount: "2", unit: "", name: "Zwiebeln"}]});
+    assert.equal(await text("ingredientsTitle"), (de ? "Zutaten (3)" : "Ingredients (3)"));
+    assert.equal(await page.evaluate(() => document.getElementById("card").shadowRoot.getElementById("ingredients").open), false);
+    await page.evaluate(() => { document.getElementById("card").shadowRoot.getElementById("ingredients").open = true; });
+    assert.deepEqual(await page.evaluate(() => [...document.getElementById("card").shadowRoot.querySelectorAll("#ingredientList li")]
+      .map(li => li.textContent)), ["200 g Babyspinat", "200 g Feta", "2 Zwiebeln"]);
+    await show(5, {ingredients: [{amount: "200", unit: "g", name: "Babyspinat"}, {amount: "200", unit: "g", name: "Feta"},
+      {amount: "2", unit: "", name: "Zwiebeln"}]});
+    assert.equal(await page.evaluate(() => document.getElementById("card").shadowRoot.getElementById("ingredients").open), true,
+      "the list stays open when the Smart moves to the next step");
     await show(4);
+    assert.equal(await page.evaluate(() => document.getElementById("card").shadowRoot.getElementById("ingredients").hidden), true);
     assert.equal(await text("step"), (de ? "Schritt 4 von 5" : "Step 4 of 5"));
     assert.equal(await text("instruction"), "Hack anbraten");
     assert.equal(await text("setting"), (de ? "Anbraten · 7:00 min · 130 °C" : "Roast · 7:00 min · 130 °C"));

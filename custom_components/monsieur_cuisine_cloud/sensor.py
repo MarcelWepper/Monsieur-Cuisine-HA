@@ -16,7 +16,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McLiveEntity
-from .mcbridge.steps import schritt_info, step_overview
+from .mcbridge.local_list import ingredients_of
+from .mcbridge.steps import portionsgroesse_waehlen, schritt_info, step_overview
 
 # Data comes from coordinators; no per-entity update limit needed.
 PARALLEL_UPDATES = 0
@@ -134,7 +135,7 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
     _attr_options = ["prepare", "start", "running", "pause", "weighing", "preheating",
                      "step_done", "step_stop", "stop", "recipe_stop", "finished"]
     # The whole recipe is only for the card; keep it out of the history database.
-    _unrecorded_attributes = frozenset({"all_steps"})
+    _unrecorded_attributes = frozenset({"all_steps", "ingredients"})
 
     def __init__(self, live, device_id: str) -> None:
         super().__init__(live, device_id, "kitchen_status")
@@ -150,10 +151,15 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
         step = schritt_info(self.coordinator.recipes.get(self._device_id),
                             st.serving_size_id, st.step_index)
         active = st.kitchen_state in {"start", "running", "pause", "preheating"}
+        recipe = self.coordinator.recipes.get(self._device_id)
+        size = (portionsgroesse_waehlen(recipe, st.serving_size_id) if recipe else None) or {}
         values = {
             "recipe": st.recipe_name, "step": st.step_index or None,
             "steps": step.get("schritte_gesamt", st.total_step_index),
             "instruction": step.get("text"),
+            # Every ingredient with its total, to look up in any step ("how much spinach?").
+            "ingredients": [{"amount": amount, "unit": unit, "name": name}
+                            for amount, unit, name in ingredients_of(size)] or None,
             "all_steps": step_overview(self.coordinator.recipes.get(self._device_id), st.serving_size_id) or None,
             "remaining_seconds": st.remaining_seconds if active and st.is_countdown is True else None,
             "elapsed_seconds": st.elapsed_seconds if active and st.is_countdown is False else None,

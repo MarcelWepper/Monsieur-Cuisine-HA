@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.17.0] – 2026-12-12
+
+- **Ingredients while cooking.** The kitchen status card has a folded **Ingredients (n)** list with
+  every ingredient and its total ("200 g Babyspinat", "200 g Feta"), so you can look up an amount in
+  any step. It stays open when the Smart moves on. The data is the new `ingredients` attribute of
+  the kitchen status sensor (not stored in the history). Catalogue recipes show it only when the
+  cloud sends their ingredient names.
+- **"Kochen" page, only while cooking.** A sidebar page with the live step, settings, timer and the
+  ingredient list. It is added to the sidebar when a Smart starts cooking and removed when it
+  stops, so it is there only during a live cook. Link to it from a dashboard card
+  (`/mc-cooking`), for example one that is shown only while the kitchen status is cooking.
+
 ## [1.16.0] – 2026-12-12
 
 - **Loadable Markdown cooking skills for AI assistants:** drop `<slug>.md` or `<slug>/SKILL.md`

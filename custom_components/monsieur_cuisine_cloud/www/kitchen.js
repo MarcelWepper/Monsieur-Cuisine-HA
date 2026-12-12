@@ -93,6 +93,12 @@ class McKitchenView extends HTMLElement {
         section.idle strong{padding:0;background:none;font-weight:400;
           color:var(--secondary-text-color,color-mix(in srgb,var(--primary-text-color,CanvasText) 70%,transparent))}
         section.idle small{margin:0;font-size:13px}
+        details#ingredients{margin:8px 0 2px;border-radius:12px;padding:0 12px;
+          background:color-mix(in srgb,var(--primary-text-color,CanvasText) 6%,var(--card-background-color,Canvas))}
+        details#ingredients summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+        details#ingredients ul{margin:0 0 10px;padding:0;list-style:none;columns:2 14rem;column-gap:18px}
+        details#ingredients li{padding:3px 0;break-inside:avoid;font-variant-numeric:tabular-nums}
+        details#ingredients li b{font-weight:700}
         @keyframes mc-pulse{50%{opacity:.45;transform:scale(.85)}}
         @media(prefers-reduced-motion:reduce){.dot{animation:none}}
       </style>
@@ -100,7 +106,8 @@ class McKitchenView extends HTMLElement {
         <div class="top"><span class="badge-icon"><ha-icon id="icon" icon="mdi:pot-steam-outline"></ha-icon></span><span class="dot"></span><h2></h2><strong></strong></div>
         <p id="recipe"></p>
         <div id="pager"><button id="back" type="button"><ha-icon icon="mdi:chevron-left"></ha-icon></button><p id="step"></p><button id="next" type="button"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>
-        <p id="instruction"></p><p id="setting"></p><button id="now" type="button"></button><p id="timer"></p><small id="last"></small>
+        <p id="instruction"></p><p id="setting"></p>
+        <details id="ingredients" hidden><summary id="ingredientsTitle"></summary><ul id="ingredientList"></ul></details><button id="now" type="button"></button><p id="timer"></p><small id="last"></small>
       </section>
 `;
     const root = this.shadowRoot;
@@ -165,6 +172,16 @@ class McKitchenView extends HTMLElement {
       button.disabled = off;
       button.setAttribute("aria-label", label);
     }
+    // All ingredients with their totals, folded away until asked for.
+    const ingredients = Array.isArray(attrs.ingredients) ? attrs.ingredients : [];
+    root.getElementById("ingredients").hidden = !ingredients.length;
+    root.getElementById("ingredientsTitle").textContent = (de ? "Zutaten" : "Ingredients") + " (" + ingredients.length + ")";
+    root.getElementById("ingredientList").replaceChildren(...ingredients.map(item => {
+      const row = document.createElement("li"), amount = document.createElement("b");
+      amount.textContent = [item.amount, item.unit].filter(Boolean).join(" ");
+      row.append(amount, (amount.textContent ? " " : "") + item.name);
+      return row;
+    }));
     show("now", this.shown == null ? "" : (de ? "Zurück zu Schritt " : "Back to step ") + attrs.step);
     let timer = "";
     if (Number.isFinite(attrs.remaining_seconds) && attrs.remaining_seconds >= 0) {

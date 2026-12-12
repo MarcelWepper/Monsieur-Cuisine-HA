@@ -26,6 +26,7 @@ async def register_pairing_panel(hass) -> None:
     # The version is part of the path, so browsers load new panel files (and their imports) after an update.
     version = (await async_get_integration(hass, DOMAIN)).version
     url = f"/monsieur-cuisine-cloud-assets/{version}"
+    hass.data.setdefault(DOMAIN, {})["assets_url"] = url
     static_dir = str(Path(__file__).with_name("www"))
     if hasattr(hass.http, "async_register_static_paths"):
         from homeassistant.components.http import StaticPathConfig

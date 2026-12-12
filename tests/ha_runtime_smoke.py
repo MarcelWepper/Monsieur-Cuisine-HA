@@ -389,6 +389,11 @@ class CyprusAccount(IsolatedAsyncioTestCase):
             live._verarbeiten(DeviceStatus(device_id="smart", extra_info=json.dumps({
                 "commandType": "running", "remainingTime": 20000, "isUpwardTimer": False})))
             self.assertEqual(kitchen.extra_state_attributes["remaining_seconds"], 20)
+            self.assertNotIn("ingredients", kitchen.extra_state_attributes)
+            live.recipes["smart"] = {"servingSizes": [{"id": 1, "ingredientGroups": [{"ingredients": [
+                {"amount": "200", "unit": "g", "name": "Spinat"}, {"amount": "200", "unit": "g", "name": "Feta"}]}]}]}
+            self.assertEqual(kitchen.extra_state_attributes["ingredients"], [
+                {"amount": "200", "unit": "g", "name": "Spinat"}, {"amount": "200", "unit": "g", "name": "Feta"}])
             self.assertFalse(other.available)
             self.assertTrue(connection.is_on)
             live._verarbeiten(DeviceStatus(device_id="smart", extra_info=json.dumps({

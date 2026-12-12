@@ -121,6 +121,10 @@ tools/browser_tests.sh
 - **Actions for agents (1.14.0, `recipe_services.py`).** Each action builds a panel message and runs
   `recipe_panel.run_command` with a stand-in connection, so panel and actions share one code path.
   Calls without a user (automations) count as admin, like the integration's other actions.
+- **Cooking page (1.17.0, `cooking_panel.py`, `www/cooking.js`).** `async_track_state_change_event` on the
+  kitchen status sensors registers the panel `mc-cooking` (sidebar "Kochen") while a state in `COOKING`
+  holds and removes it afterwards (`frontend.async_remove_panel` fires `panels_updated`, so the sidebar
+  follows). The sensor attribute `ingredients` comes from `ingredients_of(portionsgroesse_waehlen(...))`.
 - **AI tools (1.15.0, `llm_api.py`).** An `llm.API` per account (`monsieur_cuisine_cloud-<entry_id>`),
   registered while the option `ai_tools` is on (default). Each tool calls one of the integration's
   actions with `llm_context.context`. Tool schemas use `probatio` (HA 2026.10+), with a voluptuous

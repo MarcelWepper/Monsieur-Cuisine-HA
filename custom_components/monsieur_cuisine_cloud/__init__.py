@@ -264,6 +264,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     sync_api(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_entry_updated))
     entry.async_on_unload(lambda: remove_api(hass, entry.entry_id))
+    # A "Kochen" page in the sidebar while a Smart is cooking.
+    from .cooking_panel import setup as setup_cooking_panel
+    entry.async_on_unload(setup_cooking_panel(hass))
     return True
 
 
