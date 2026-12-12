@@ -121,6 +121,10 @@ const words = {
   dish: ["dish", "Gericht"], dishes: ["dishes", "Gerichte"], cookTime: ["cooking time", "Kochzeit"], openItems: ["items still to buy", "Positionen noch offen"],
   ingredients: ["Ingredients", "Zutaten"], ingredientsLoading: ["Loading ingredients …", "Zutaten werden geladen …"],
   ingredientsNone: ["No ingredients listed for this recipe.", "Für dieses Rezept sind keine Zutaten angegeben."],
+  addShopping: ["Put on the shopping list", "Auf die Einkaufsliste"], shoppingAdded: ["Put on the shopping list", "Auf die Einkaufsliste gesetzt"],
+  shoppingAlready: ["Already on the shopping list", "Steht schon auf der Einkaufsliste"],
+  forServings: ["servings", "Portionen"],
+  servings: ["Servings", "Portionen"], fewerServings: ["One serving less", "Eine Portion weniger"], moreServings: ["One serving more", "Eine Portion mehr"],
   ingredientsFailed: ["The ingredients could not be loaded.", "Die Zutaten konnten nicht geladen werden."], select: ["Select for the Smart", "Für den Smart auswählen"],
   produce: ["Fruit & vegetables", "Obst & Gemüse"], meat: ["Meat & fish", "Fleisch & Fisch"],
   dairy: ["Dairy & eggs", "Milchprodukte & Eier"], bakery: ["Bread & bakery", "Brot & Backwaren"],
@@ -373,6 +377,12 @@ class McRecipePanel extends HTMLElement {
         #recipeIngredients summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
         #recipeIngredients ul{margin:0 0 10px;padding:0;list-style:none;columns:2 14rem;column-gap:18px}
         #recipeIngredients li{padding:3px 0;break-inside:avoid}
+        #servingsRow{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+        #servingsRow span{font-weight:600;margin-right:auto}
+        #servingsRow button{min-width:44px;min-height:44px;margin:0;padding:0;border-radius:14px;font-size:1.4rem;line-height:1;cursor:pointer;color:inherit;
+          background:color-mix(in srgb,var(--mc-text) 8%,var(--mc-surface));border:1px solid var(--mc-border)}
+        #servingsRow button:disabled{opacity:.35;cursor:default}
+        #servingsNow{min-width:2ch;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
         #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;height:clamp(16rem,calc(100dvh - 21rem),60rem);overflow-y:auto;overscroll-behavior:contain;
           padding:4px 2px;scrollbar-width:thin}
         #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
@@ -754,7 +764,7 @@ class McRecipePanel extends HTMLElement {
       <div id="filter" class="chips" role="radiogroup" aria-label="${this.t("listFilter")}" hidden></div>
       <output id="count" aria-live="polite"></output><div id="items"></div><div class="pager"><button id="back" class="ghost">${this.t("back")}</button><button id="more" class="ghost">${this.t("more")}</button></div>
       <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
-      <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><ul id="recipeIngredientList"></ul></details>
+      <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><div id="servingsRow" hidden><span>${this.t("servings")}</span><button type="button" id="servingsLess" aria-label="${this.t("fewerServings")}">−</button><output id="servingsNow" aria-live="polite"></output><button type="button" id="servingsMore" aria-label="${this.t("moreServings")}">+</button></div><ul id="recipeIngredientList"></ul><button type="button" id="addShopping" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("addShopping")}</button></details>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary><ha-icon icon="mdi:link-variant"></ha-icon>${this.t("importLink")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
@@ -1344,6 +1354,7 @@ class McRecipePanel extends HTMLElement {
   showIngredients(recipe) {
     const box = this.el("recipeIngredients"), list = this.el("recipeIngredientList");
     box.open = false; box.hidden = !recipe.id; box.dataset.loaded = "";
+    this.el("servingsRow").hidden = true; this.el("addShopping").hidden = true;
     list.replaceChildren();
     box.ontoggle = async () => {
       if (!box.open || box.dataset.loaded === String(recipe.id)) return;
@@ -1356,14 +1367,58 @@ class McRecipePanel extends HTMLElement {
         const data = await this.ws(own ? "recipe_get" : "catalog_get", {account:this.account.id, recipe_id:Number(recipe.id)});
         if (this.selected !== recipe) return;
         const rows = own
-          ? (data.groups || []).flatMap(group => (group.ingredients || []).map(row => [row.amount, row.unit, row.name].filter(Boolean).join(" ")))
-          : data.ingredients || [];
-        list.replaceChildren(...(rows.length ? rows.map(line) : [line(this.t("ingredientsNone"))]));
+          ? (data.groups || []).flatMap(group => group.ingredients || [])
+          : data.ingredient_rows || (data.ingredients || []).map(name => ({amount:"", unit:"", name}));
+        this.renderIngredients(rows, Number(data.servings) || 0, recipe, own);
       } catch {
         box.dataset.loaded = "";
         if (this.selected === recipe) list.replaceChildren(line(this.t("ingredientsFailed")));
       }
     };
+  }
+  // Amounts in the ingredient list follow the servings: "2 1/2", "1,5" and "½" are read, others stay as they are.
+  parseAmount(text) {
+    const value = String(text ?? "").trim().replace(",", ".");
+    if (!value) return null;
+    const fractions = {"½":.5, "¼":.25, "¾":.75, "⅓":1 / 3, "⅔":2 / 3, "⅛":.125};
+    const mixed = value.match(/^(\d+)?\s*([½¼¾⅓⅔⅛])$/);
+    if (mixed) return Number(mixed[1] || 0) + fractions[mixed[2]];
+    const parts = value.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+    if (parts) return Number(parts[1] || 0) + Number(parts[2]) / Number(parts[3]);
+    return /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null;
+  }
+  renderIngredients(rows, base, recipe, own) {
+    const list = this.el("recipeIngredientList"), row = this.el("servingsRow");
+    const less = this.el("servingsLess"), more = this.el("servingsMore"), now = this.el("servingsNow");
+    let servings = base;
+    // The shopping list chosen under Configure; without one only catalogue recipes can go to the Lidl list.
+    const targets = this.account.shopping_list ? ["local"] : own ? [] : ["lidl"];
+    const add = this.el("addShopping");
+    add.hidden = !this.account.write || !rows.length || !targets.length;
+    add.onclick = () => this.run(async () => {
+      const result = await this.ws("shopping_add", {account:this.account.id, recipe_ids:[Number(recipe.id)], targets,
+        ...(base && targets[0] === "local" ? {servings} : {})});
+      const added = Object.values(result).reduce((sum, part) => sum + (part?.added || 0) + (part?.updated || 0), 0);
+      const text = added ? this.t("shoppingAdded") + (base && targets[0] === "local" ? " · " + servings + " " + this.t("forServings") : "")
+        : this.t("shoppingAlready");
+      this.message(text, true);
+    });
+    const draw = () => {
+      const factor = base ? servings / base : 1;
+      list.replaceChildren(...(rows.length ? rows.map(item => {
+        const number = this.parseAmount(item.amount), line = document.createElement("li");
+        const amount = number === null || !base ? item.amount
+          : (number * factor).toLocaleString(this.ha.language, {maximumFractionDigits:2, useGrouping:false});
+        line.textContent = [amount, item.unit, item.name].filter(Boolean).join(" ");
+        return line;
+      }) : [Object.assign(document.createElement("li"), {textContent:this.t("ingredientsNone")})]));
+      now.textContent = servings;
+      less.disabled = servings <= 1; more.disabled = servings >= 99;
+    };
+    row.hidden = !base || !rows.length;
+    less.onclick = () => { servings = Math.max(1, servings - 1); draw(); };
+    more.onclick = () => { servings = Math.min(99, servings + 1); draw(); };
+    draw();
   }
   choose(recipe) {
     if (this.el("content").dataset.view !== "title") return;

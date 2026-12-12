@@ -524,6 +524,10 @@
           "name": "To-do list",
           "description": "Home Assistant to-do list for local. Leave empty to use the list chosen in the integration's options."
         },
+        "servings": {
+          "name": "Servings",
+          "description": "Scale the amounts to this number of servings. Only with one recipe; the list is the to-do list, not the Monsieur Cuisine list."
+        },
         "config_entry_id": {
           "name": "Monsieur Cuisine account",
           "description": "Required when more than one account is loaded."

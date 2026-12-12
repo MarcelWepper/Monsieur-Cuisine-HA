@@ -524,6 +524,10 @@
           "name": "To-do-Liste",
           "description": "Home-Assistant-To-do-Liste für local. Leer lassen für die Liste aus den Optionen der Integration."
         },
+        "servings": {
+          "name": "Portionen",
+          "description": "Rechnet die Mengen auf diese Portionszahl um. Nur mit einem Rezept; gilt für die To-do-Liste, nicht für die Monsieur-Cuisine-Liste."
+        },
         "config_entry_id": {
           "name": "Monsieur-Cuisine-Konto",
           "description": "Bei mehreren geladenen Konten erforderlich."

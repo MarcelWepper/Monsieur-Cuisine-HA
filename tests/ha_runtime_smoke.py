@@ -744,6 +744,16 @@ class CyprusAccount(IsolatedAsyncioTestCase):
             done = await command("shopping_add", recipe_ids=[501, 502], targets=["local", "lidl"], target="todo.einkauf")
         self.assertEqual((added, done["local"]["added"], done["lidl"]["error"]),
                          (["200 g Linsen"], 1, "shopping_write_failed"))
+        # One recipe for another number of servings: 100 g for 2 become 300 g for 6.
+        scaled = {"name": "Suppe", "servingSizes": [{"id": 3, "amount": 2, "ingredientGroups": [{"ingredients": [
+            {"amount": "100", "unit": "g", "name": "Linsen"}]}]}]}
+        added.clear()
+        with patch("homeassistant.helpers.entity_registry.async_get", return_value=registry), \
+                patch.object(client, "get_recipe", AsyncMock(return_value=scaled)):
+            await command("shopping_add", recipe_ids=[504], targets=["local"], target="todo.einkauf", servings=6)
+        self.assertEqual(added, ["300 g Linsen"])
+        with self.assertRaises(HomeAssistantError):  # one number of servings fits one recipe only
+            await command("shopping_add", recipe_ids=[504, 505], targets=["local"], target="todo.einkauf", servings=6)
         # Option: staples such as salt stay off the list.
         salty = {"name": "Suppe", "servingSizes": [{"id": 3, "ingredientGroups": [{"ingredients": [
             {"amount": "100", "unit": "g", "name": "Linsen"}, {"amount": "1", "unit": "TL", "name": "Salz"}]}]}]}
@@ -761,6 +771,7 @@ class CyprusAccount(IsolatedAsyncioTestCase):
                          "steps": [{"title": "Kochen", "description": "Kochen.", "mode": {"type": "customized"}}]}]}
         with patch.object(client, "get_recipe", AsyncMock(return_value=catalogue)):
             shown = await command("catalog_get", recipe_id=5)
+        self.assertEqual(shown["ingredient_rows"], [{"amount": "250", "unit": "g", "name": "Linsen"}])
         self.assertEqual((shown["title"], shown["ingredients"], shown["ratings"], shown["steps"][0]["mode"]),
                          ("Linsen & mehr", ["250 g Linsen"], {"averageRating": 4.4}, {"type": "customized"}))
         # Trashed recipes are counted by the cloud but not returned: count and page what is there.

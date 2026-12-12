@@ -98,6 +98,17 @@ def _format(number: float) -> str:
     return f"{number:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+def scale_rows(rows: list[tuple[str, str, str]], factor: float) -> list[tuple[str, str, str]]:
+    """Multiply the amounts of ingredient rows; text such as "nach Geschmack" stays as it is."""
+    if factor == 1:
+        return rows
+    scaled = []
+    for amount, unit, name in rows:
+        number = _number(amount) if amount else None
+        scaled.append((_format(number * factor) if number is not None else amount, unit, name))
+    return scaled
+
+
 # Amounts are added in grams and millilitres and shown in kilograms or litres from 1000 on.
 _LARGE = {"kg": "g", "l": "ml"}
 

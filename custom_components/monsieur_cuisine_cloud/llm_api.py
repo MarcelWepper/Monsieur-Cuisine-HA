@@ -176,6 +176,9 @@ class AddToShoppingList(_McTool):
             probatio.All([_RECIPE_ID], probatio.Length(min=1, max=30)),
         probatio.Optional("monsieur_cuisine_list",
                           description="True to use the Monsieur Cuisine app's list instead"): bool,
+        probatio.Optional("servings",
+                          description="Scale the amounts to this number of servings (one recipe only)"):
+            probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=99)),
     })
     annotations = _WRITE
 
@@ -184,6 +187,8 @@ class AddToShoppingList(_McTool):
         data: dict[str, Any] = {"recipe_ids": args["recipe_ids"], "targets": ["lidl"]}
         if target and not args.get("monsieur_cuisine_list"):
             data = {"recipe_ids": args["recipe_ids"], "targets": ["local"], "target": target}
+            if args.get("servings"):
+                data["servings"] = args["servings"]
         return await _call(hass, self.entry_id, llm_context, "add_to_shopping_list", data)
 
 

@@ -24,7 +24,8 @@ from .const import CONF_CHAT_AGENT, CONF_COMPANION_APP_ID, CONF_LIST_STYLE, CONF
 from .mcbridge.account import aisle, search_key, shopping_groups, planner_windows
 from .mcbridge.client import McApiError, McClient
 from .mcbridge.cover import default_cover, jpeg_bytes
-from .mcbridge.local_list import ingredients_of, lines_from_steps, load_bring_articles, plan_compact, plan_local
+from .mcbridge.local_list import (_number, ingredients_of, lines_from_steps, load_bring_articles, plan_compact,
+                                  plan_local, scale_rows)
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
 from .mcbridge.translator import split_amounts
@@ -111,14 +112,17 @@ def _catalog_view(recipe: dict[str, Any]) -> dict[str, Any]:
     steps = [{"title": plain(step.get("title") or step.get("name")), "text": plain(step.get("description")),
               **{key: step[key] for key in ("mode", "deviceSetting") if step.get(key)}}
              for step in size.get("steps") or []]
-    ingredients = [" ".join(part for part in row if part) for row in ingredients_of(size)]
+    rows = ingredients_of(size)
+    ingredients = [" ".join(part for part in row if part) for row in rows]
     return {"id": recipe.get("id"), "title": plain(recipe.get("title") or recipe.get("name")),
             "source": recipe.get("source"), "servings": size.get("amount"),
             "serving_unit": plain(size.get("unit") or size.get("servingUnit")),
             "preparation_min": size.get("preparationTime"), "ready_in_min": size.get("readyInTime"),
             "ratings": {key: value for key, value in recipe.items()
                         if any(word in key.lower() for word in ("rating", "review", "score", "like", "cooked"))},
-            "ingredients": ingredients, "steps": steps, "fields": sorted(recipe)}
+            # The same lines in parts, so the panel can scale the amounts to another number of servings.
+            "ingredients": ingredients, "ingredient_rows": [{"amount": a, "unit": u, "name": n} for a, u, n in rows],
+            "steps": steps, "fields": sorted(recipe)}
 
 
 def _shopping_view(shopping: dict[str, Any] | None) -> dict[str, Any]:
@@ -161,6 +165,10 @@ async def _add_recipes(
     """Add the chosen recipes to the Home Assistant list, the manufacturer's list, or both."""
     targets, recipe_ids = msg.get("targets") or ["lidl"], list(dict.fromkeys(msg["recipe_ids"]))
     user, target = connection.user, msg.get("target")
+    servings = msg.get("servings")
+    if servings is not None and len(recipe_ids) != 1:
+        # One number of servings fits one recipe; for several, each keeps its own.
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
     if not target and "local" in targets:
         # The list chosen in the integration's options, for example Bring!.
         config_entry = hass.config_entries.async_get_entry(account)
@@ -183,7 +191,7 @@ async def _add_recipes(
     # The Home Assistant list first: it must not depend on the cloud accepting anything.
     if "local" in targets:
         result["local"] = await _add_to_local(hass, connection.context(msg), account,
-                                              runtime["client"], recipe_ids, str(target))
+                                              runtime["client"], recipe_ids, str(target), servings)
     if "lidl" in targets:
         try:
             result["lidl"] = await _add_to_shopping(hass, runtime, recipe_ids)
@@ -202,7 +210,8 @@ async def _read_recipe(client: McClient, recipe_id: int) -> dict[str, Any]:
 
 
 async def _add_to_local(
-    hass: HomeAssistant, context: Context, account: str, client: McClient, recipe_ids: list[int], target: str
+    hass: HomeAssistant, context: Context, account: str, client: McClient, recipe_ids: list[int], target: str,
+    servings: int | None = None,
 ) -> dict[str, Any]:
     recipes, failed, from_steps, staples = [], 0, 0, 0
     account_entry = hass.config_entries.async_get_entry(account)
@@ -219,6 +228,9 @@ async def _add_to_local(
             if not rows:
                 failed += 1
                 continue
+            base = _number(str(size.get("amount") or ""))
+            if servings and base:
+                rows = scale_rows(rows, servings / base)
             if options.get(CONF_SKIP_STAPLES):
                 # Salt, pepper, oil, dried herbs: usually at home (option).
                 kept = [row for row in rows if aisle(None, row[2]) != "staples"]
@@ -323,6 +335,7 @@ PANEL_FIELDS = {
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
     vol.Optional("targets", default=["lidl"]): vol.All([vol.In(("lidl", "local"))], vol.Length(min=1, max=2)),
     vol.Optional("target"): str,
+    vol.Optional("servings"): vol.All(int, vol.Range(min=1, max=99)),
     vol.Optional("new_cover", default=False): bool,
     vol.Optional("split_amounts", default=False): bool,
     vol.Optional("list_id"): vol.All(int, vol.Range(min=0)),
@@ -364,7 +377,8 @@ async def run_command(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
                      "list": er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping_list"),
                      "devices": _devices(hass, user, entry, loaded[entry.entry_id]),
                      "wake": wake_switch(entry) is not None,
-                     "chat_agent": entry.options.get(CONF_CHAT_AGENT)}
+                     "chat_agent": entry.options.get(CONF_CHAT_AGENT),
+                     "shopping_list": entry.options.get(CONF_SHOPPING_LIST)}
                     for entry in hass.config_entries.async_entries(DOMAIN)
                     if entry.entry_id in loaded and account_allowed(hass, user, entry.entry_id, POLICY_READ)]
         connection.send_result(msg["id"], accounts)

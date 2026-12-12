@@ -9,6 +9,20 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Test coverage:** expanded the Home Assistant harness test suite (`tests_ha/`) to 95 % total
   coverage across the integration (`quality_scale.yaml`: `test-coverage: done`).
 
+## [1.17.2] – 2026-12-12
+
+- **Put a dish on the shopping list from its ingredients.** A button under the ingredient list sends
+  the recipe to the shopping list chosen under **Configure → Shopping list**, for the number of
+  servings shown (the amounts are scaled before they are added up). Without a chosen list only
+  catalogue recipes go to the Lidl list. The action `add_to_shopping_list` and the AI tool take the
+  same optional `servings` (one recipe only; the Lidl list always uses the recipe's own size).
+  A recipe that is already on the list is not added a second time.
+- **Servings with + and −.** The folded ingredient list of a recipe has a servings stepper; every
+  amount follows ("400 g" at 4 servings becomes "600 g" at 6, "2 Zwiebeln" becomes "3"). Fractions such
+  as 1/2 or ½ and decimal commas are read; text such as "nach Geschmack" stays as it is. This only
+  changes what the panel shows, not the recipe on the Smart. `catalog_get` also returns the
+  ingredients in parts (`ingredient_rows`).
+
 ## [1.17.1] – 2026-12-12
 
 - **Panel:** the fifth tab is called **Bot** (short enough for a phone's tab bar). Its chat now

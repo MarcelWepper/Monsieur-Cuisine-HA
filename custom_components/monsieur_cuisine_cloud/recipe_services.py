@@ -96,6 +96,8 @@ async def _shopping(hass: HomeAssistant, call: ServiceCall) -> Any:
 
 async def _add(hass: HomeAssistant, call: ServiceCall) -> Any:
     extra = {"target": call.data["target"]} if "target" in call.data else {}
+    if "servings" in call.data:
+        extra["servings"] = call.data["servings"]
     return await _run(hass, call, action="shopping_add", recipe_ids=call.data["recipe_ids"],
                       targets=call.data["targets"], **extra)
 
@@ -210,6 +212,7 @@ SERVICES: dict[str, tuple[_Handler, dict[Any, Any], SupportsResponse]] = {
         vol.Optional("targets", default=["lidl"]): vol.All(cv.ensure_list, [vol.In(("lidl", "local"))],
                                                            vol.Length(min=1, max=2)),
         vol.Optional("target"): cv.entity_id,
+        vol.Optional("servings"): vol.All(vol.Coerce(int), vol.Range(min=1, max=99)),
     }, SupportsResponse.OPTIONAL),
     "clear_shopping_list": (_clear, {}, SupportsResponse.OPTIONAL),
     "get_weekly_planner": (_planner, {}, SupportsResponse.ONLY),

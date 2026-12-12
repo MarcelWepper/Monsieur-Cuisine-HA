@@ -121,3 +121,13 @@ def test_compact_plan_keeps_the_recipe_wording_next_to_the_amount():
     assert added == {"Eier": "4 Eigelb + 2", "Spinat": "200 g Babyspinat",
                      "Hackfleisch": "400 g Hackfleisch oder Veggie-Hack"}
 
+
+
+def test_amounts_scale_with_the_servings():
+    from mcbridge.local_list import scale_rows
+
+    rows = [("400", "g", "Lauch"), ("2", "", "Zwiebeln"), ("1,5", "El", "Öl"), ("1/2", "Tl", "Salz"), ("", "", "Pfeffer"),
+            ("nach Geschmack", "", "Kräuter")]
+    assert scale_rows(rows, 1.5) == [("600", "g", "Lauch"), ("3", "", "Zwiebeln"), ("2,25", "El", "Öl"),
+                                     ("0,75", "Tl", "Salz"), ("", "", "Pfeffer"), ("nach Geschmack", "", "Kräuter")]
+    assert scale_rows(rows, 1) is rows

@@ -28,7 +28,7 @@
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
-Tap a recipe in the results to see its **Ingredients** with all amounts, folded under the buttons, before you start.
+Tap a recipe in the results to see its **Ingredients** with all amounts, folded under the buttons, before you start. The **+** and **−** next to *Servings* scale every amount to the number of servings you want to cook for (this only changes the list on screen, not the recipe). The button **Put on the shopping list** under it adds the dish to your shopping list for exactly those servings.
 
 On the **Shopping** tab, **Add recipes** puts the ingredients of the recipes you tick on a Home Assistant to-do list, on the shopping list of your Lidl account, or both. On the to-do list, equal ingredients are added together.
 
