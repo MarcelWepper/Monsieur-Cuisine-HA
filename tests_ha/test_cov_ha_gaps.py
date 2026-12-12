@@ -616,3 +616,45 @@ async def test_push_past_95_percent(hass: HomeAssistant, tmp_path) -> None:
         await run_command(hass, c, {"id": 3, "action": "recover", "account": entry.entry_id, "token": "bad"})
     with pytest.raises(HomeAssistantError):
         await run_command(hass, c, {"id": 4, "action": "save", "account": entry.entry_id, "token": "bad"})
+
+
+async def test_servings_scaling_across_local_list_panel_service_and_llm(hass: HomeAssistant) -> None:
+    from custom_components.monsieur_cuisine_cloud.llm_api import AddToShoppingList
+    from custom_components.monsieur_cuisine_cloud.mcbridge.local_list import scale_rows
+    from homeassistant.helpers import llm
+
+    rows = [("500", "g", "Tomaten"), ("nach Geschmack", "", "Salz")]
+    assert scale_rows(rows, 1) == rows
+    assert scale_rows(rows, 1.5) == [("750", "g", "Tomaten"), ("nach Geschmack", "", "Salz")]
+
+    entry = _make_entry(hass, options={CONF_SHOPPING_LIST: "todo.bring"})
+    await _setup(hass, entry)
+    hass.states.async_set("todo.bring", "0", {"supported_features": 69})
+    hass.services.async_register("todo", "get_items", AsyncMock(return_value={"todo.bring": {"items": []}}), supports_response=True)
+    add_mock = AsyncMock()
+    hass.services.async_register("todo", "add_item", add_mock)
+
+    recipe = {
+        "id": 10, "name": "Suppe",
+        "servingSizes": [{"id": 1, "amount": 2, "ingredients": [{"name": "Tomaten", "amount": "500", "unit": "g"}]}],
+    }
+    with patch(f"{BASE}.get_recipe", AsyncMock(return_value=recipe)):
+        # Service with servings=4 (scales 500 g -> 1000 g)
+        res = await hass.services.async_call(
+            DOMAIN, "add_to_shopping_list",
+            {ATTR_CONFIG_ENTRY_ID: entry.entry_id, "recipe_ids": [10], "targets": ["local"], "target": "todo.bring", "servings": 4},
+            blocking=True, return_response=True,
+        )
+        assert res["local"]["added"] == 1
+        # Servings with >1 recipe raises HomeAssistantError
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN, "add_to_shopping_list",
+                {ATTR_CONFIG_ENTRY_ID: entry.entry_id, "recipe_ids": [10, 11], "targets": ["local"], "target": "todo.bring", "servings": 4},
+                blocking=True, return_response=True,
+            )
+        # LLM tool with servings
+        tool = AddToShoppingList(entry.entry_id)
+        ctx = llm.LLMContext(platform="test", context=Context(), language="de", assistant="conversation", device_id=None)
+        llm_res = await tool.run(hass, ctx, {"recipe_ids": [10], "servings": 6})
+        assert "local" in llm_res
