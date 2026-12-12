@@ -126,6 +126,11 @@ async def _planner_remove(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="planner_remove", entry_id=call.data["entry_id"])
 
 
+async def _pantry_match(hass: HomeAssistant, call: ServiceCall) -> Any:
+    return await _run(hass, call, action="pantry_match", have=call.data["ingredients"],
+                      max_missing=call.data["max_missing"])
+
+
 def _read_local_cover(path: str) -> bytes:
     file_path = Path(path)
     if file_path.stat().st_size > MAX_COVER_DOWNLOAD_BYTES:
@@ -233,6 +238,10 @@ SERVICES: dict[str, tuple[_Handler, dict[Any, Any], SupportsResponse]] = {
         vol.Exclusive("image_url", "cover_source"): cv.string,
         vol.Optional("ai_generated", default=True): cv.boolean,
     }, SupportsResponse.OPTIONAL),
+    "find_recipes_by_ingredients": (_pantry_match, {
+        vol.Required("ingredients"): vol.Any(cv.string, vol.All(cv.ensure_list, [cv.string])),
+        vol.Optional("max_missing", default=5): vol.All(vol.Coerce(int), vol.Range(min=0, max=50)),
+    }, SupportsResponse.ONLY),
 }
 
 

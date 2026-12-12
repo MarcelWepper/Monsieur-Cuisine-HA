@@ -423,3 +423,22 @@ set_recipe_cover:
       selector:
         config_entry:
           integration: monsieur_cuisine_cloud
+
+find_recipes_by_ingredients:
+  fields:
+    ingredients:
+      required: true
+      example: "Spinat, Feta"
+      selector:
+        text:
+    max_missing:
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 50
+          mode: box
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud

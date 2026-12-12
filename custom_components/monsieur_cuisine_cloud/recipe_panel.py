@@ -330,6 +330,7 @@ PANEL_FIELDS = {
                                      "recipe_new", "recipe_create",
                                      "recipe_delete", "catalog_get", "shopping_add",
                                      "planner_add", "planner_move", "planner_remove",
+                                     "pantry_match", "pantry_add_missing", "recipe_from_photo",
                                      "chats", "chat_get", "chat_send", "chat_rename", "chat_delete",
                                      "skills_list", "skill_get", "skill_save", "skill_delete")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
@@ -354,6 +355,11 @@ PANEL_FIELDS = {
     vol.Optional("agent_id"): vol.All(str, vol.Length(max=255)), vol.Optional("language"): vol.All(str, vol.Length(max=20)),
     vol.Optional("skill"): vol.All(str, vol.Match(r"^[a-z0-9][a-z0-9_-]{0,49}$")),
     vol.Optional("content"): vol.All(str, vol.Length(max=32768)),
+    vol.Optional("have"): vol.Any(vol.All(str, vol.Length(max=500)), vol.All([str], vol.Length(max=50))),
+    vol.Optional("max_missing", default=10): vol.All(int, vol.Range(min=0, max=50)),
+    vol.Optional("missing"): vol.All([dict], vol.Length(min=1, max=100)),
+    vol.Optional("recipe_title"): vol.All(str, vol.Length(max=200)),
+    vol.Optional("image"): vol.All(str, vol.Length(min=16, max=14_000_000)),
 }
 
 
@@ -476,6 +482,77 @@ async def run_command(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
             raise Unauthorized
         connection.send_result(msg["id"], await _replace_cover(hass, runtime["client"], msg))
         await runtime["coordinator"].async_request_refresh()
+        return
+    if action == "pantry_match":
+        from .pantry_index import find_pantry_matches
+        res = await find_pantry_matches(
+            hass, account, runtime["client"], msg.get("have") or "",
+            max_missing=int(msg.get("max_missing", 10)),
+        )
+        connection.send_result(msg["id"], res)
+        return
+    if action == "pantry_add_missing":
+        missing_items = msg.get("missing") or []
+        if not missing_items:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        target = msg.get("target")
+        if not target:
+            cfg = hass.config_entries.async_get_entry(account)
+            target = cfg.options.get(CONF_SHOPPING_LIST) if cfg else None
+        entity_entry = er.async_get(hass).async_get(target) if target else None
+        state = hass.states.get(target) if target and target.startswith("todo.") else None
+        if (state is None or (entity_entry and entity_entry.platform == DOMAIN)
+                or int(state.attributes.get("supported_features") or 0) & 69 != 69):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        target_id = str(target)
+        if not _may_control(hass, user, target_id):
+            raise Unauthorized
+        rows = [(str(item.get("amount") or ""), str(item.get("unit") or ""), str(item.get("name") or ""))
+                for item in missing_items if str(item.get("name") or "").strip()]
+        if not rows:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        pantry_rid = int(msg.get("recipe_id") or 0)
+        pantry_title = str(msg.get("recipe_title") or pantry_rid or "Rezept")
+        account_entry = hass.config_entries.async_get_entry(account)
+        options = account_entry.options if account_entry else {}
+        ctx = connection.context(msg)
+        listing: Any = await hass.services.async_call("todo", "get_items", {"entity_id": target_id},
+                                                      blocking=True, return_response=True, context=ctx)
+        existing_items = (listing or {}).get(target_id, {}).get("items", [])
+        ledger_store: Store[dict[str, Any]] | None = None
+        ledgers: dict[str, Any] = {}
+        style = options.get(CONF_LIST_STYLE, "auto")
+        if style == "products" or (style == "auto" and entity_entry and entity_entry.platform in COMPACT_LISTS):
+            ledger_store = Store(hass, 1, f"{DOMAIN}.shopping_ledger")
+            ledgers = await ledger_store.async_load() or {}
+            await hass.async_add_executor_job(load_bring_articles)
+            plan, ledgers[target_id] = plan_compact([(pantry_rid, pantry_title, rows)], existing_items, ledgers.get(target_id) or {})
+        else:
+            plan = plan_local(account, [(pantry_rid, pantry_title, rows)], existing_items)
+        for item in plan.update:
+            await hass.services.async_call("todo", "update_item", {
+                "entity_id": target_id, "item": item["uid"], "rename": item["summary"],
+                "description": item["description"]}, blocking=True, context=ctx)
+        for item in plan.add:
+            await hass.services.async_call("todo", "add_item", {
+                "entity_id": target_id, "item": item["summary"], "description": item["description"]},
+                blocking=True, context=ctx)
+        if ledger_store is not None:
+            await ledger_store.async_save(ledgers)
+        connection.send_result(msg["id"], {"added": len(plan.add), "updated": len(plan.update), "unchanged": plan.unchanged})
+        return
+    if action == "recipe_from_photo":
+        if not account_allowed(hass, user, account, POLICY_CONTROL):
+            raise Unauthorized
+        image_b64 = msg.get("image")
+        if not image_b64:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_image_invalid")
+        from .pantry_index import extract_recipe_from_photo
+        res = await extract_recipe_from_photo(
+            hass, connection.context(msg), image_b64,
+            language=msg.get("language") or runtime["client"].language,
+        )
+        connection.send_result(msg["id"], res)
         return
     if action in ("planner_add", "planner_move", "planner_remove"):
         if not account_allowed(hass, user, account, POLICY_CONTROL):

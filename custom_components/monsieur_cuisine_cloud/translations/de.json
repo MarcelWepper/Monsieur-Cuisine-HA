@@ -629,6 +629,24 @@
           "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
+    },
+    "find_recipes_by_ingredients": {
+      "name": "Rezepte nach Zutaten finden",
+      "description": "Gleicht vorhandene Zutaten mit eigenen Rezepten und Favoriten ab und sortiert nach den wenigsten fehlenden Zutaten (Vorräte wie Salz und Öl werden ignoriert).",
+      "fields": {
+        "ingredients": {
+          "name": "Vorhandene Zutaten",
+          "description": "Kommagetrennte Liste, zum Beispiel „Spinat, Feta“."
+        },
+        "max_missing": {
+          "name": "Maximal fehlende Zutaten",
+          "description": "Blendet Rezepte aus, denen mehr als diese Anzahl Zutaten fehlt."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {
@@ -850,6 +868,15 @@
     },
     "chat_agent_missing": {
       "message": "Der gewählte Gesprächsagent ist nicht verfügbar."
+    },
+    "ai_task_unavailable": {
+      "message": "Es ist kein Home-Assistant-KI-Task eingerichtet. Konfiguriere eine KI-Integration (z. B. Google Gemini oder OpenAI) unter Einstellungen → System → Allgemein → KI-Task."
+    },
+    "ai_task_no_vision": {
+      "message": "Der bevorzugte Home-Assistant-KI-Task unterstützt keine Bildanhänge."
+    },
+    "photo_scan_failed": {
+      "message": "Aus diesem Foto konnte kein Rezept gelesen werden. Bitte ein schärferes Foto der Zutaten und Schritte versuchen."
     }
   },
   "issues": {

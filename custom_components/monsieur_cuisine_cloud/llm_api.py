@@ -321,9 +321,28 @@ class LoadSkill(_McTool):
         return {"name": skill["slug"], "title": skill["name"], "instructions": skill["body"]}
 
 
+class FindRecipesByIngredients(_McTool):
+    name = "find_recipes_by_ingredients"
+    description = ("Find own and favourite recipes that use the ingredients on hand (fridge / leftovers), "
+                   "ranked by fewest missing ingredients (household staples like salt and oil are ignored).")
+    parameters = probatio.Schema({
+        probatio.Required("ingredients", description="Comma-separated ingredients on hand, e.g. 'spinach, feta'"): str,
+        probatio.Optional("max_missing", description="Maximum number of missing ingredients (default 5)"):
+            probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=50)),
+    })
+
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
+        found = await _call(hass, self.entry_id, llm_context, "find_recipes_by_ingredients", {
+            "ingredients": args["ingredients"],
+            "max_missing": args.get("max_missing", 5),
+        })
+        return _without(found, "image")
+
+
 # What each access level (option) offers; every level includes the ones before it.
 _LEVELS = {
-    "read": (SearchRecipes, GetRecipe, GetShoppingList, GetWeeklyPlanner, GetCookingStatus, GetFavourites),
+    "read": (SearchRecipes, GetRecipe, GetShoppingList, GetWeeklyPlanner, GetCookingStatus, GetFavourites,
+             FindRecipesByIngredients),
     "shopping": (AddToShoppingList, OpenRecipeOnSmart, AddToFavourites,
                  AddToPlanner, MovePlanned, RemovePlanned),
     "full": (SaveRecipe, DeleteRecipe),

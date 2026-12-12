@@ -4,10 +4,22 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
-## [Unreleased]
+## [1.18.0] – 2026-12-12
 
+- **Pantry & leftover matching ("What's in your fridge?"):** collapsible ingredient filter in the
+  **Recipes** tab matches ingredients you have on hand against your own recipes and favourites
+  (ignoring household staples like salt and oil), shows missing ingredients per dish, and lets you
+  add only the missing ones to Bring!/your to-do list in one tap. Also available as the
+  `find_recipes_by_ingredients` action and read-only AI tool.
+- **1-Tap AI Remix:** every selected recipe card has a **Remix with Bot** menu (*Vegetarian*,
+  *Faster*, *With my ingredients*, *Custom…*) that opens the **Bot** tab pre-seeded with the recipe
+  and your current fridge ingredients.
+- **Cookbook photo scan:** in the **New recipe** wizard, **Scan cookbook photo** uses Home
+  Assistant's configured AI Task vision entity (e.g. Google Gemini, OpenAI, Ollama — no API keys in
+  the integration) to extract title, times, ingredients and Monsieur Cuisine steps straight into
+  the 4-step editor.
 - **Test coverage:** expanded the Home Assistant harness test suite (`tests_ha/`) to 95 % total
-  coverage across the integration (`quality_scale.yaml`: `test-coverage: done`).
+  coverage across the integration (`quality_scale.yaml`: `test-coverage: done`, enforced in CI).
 
 ## [1.17.2] – 2026-12-12
 

@@ -150,6 +150,22 @@ const words = {
   skillSave: ["Save skill", "Skill speichern"], skillCancel: ["Cancel", "Abbrechen"],
   skillSaved: ["Skill saved", "Skill gespeichert"], skillDeleted: ["Skill deleted", "Skill gelöscht"],
   skillEmpty: ["No skills yet.", "Noch keine Skills angelegt."], skillEdit: ["Edit", "Bearbeiten"],
+  pantryTitle: ["What's in your fridge?", "Resteküche · Zutaten-Filter"],
+  pantryPlaceholder: ["e.g. spinach, feta, tomatoes", "z. B. Spinat, Feta, Tomaten"],
+  pantryFind: ["Match", "Finden"], pantryClear: ["Reset", "Zurücksetzen"],
+  pantryMissing: ["Missing", "Fehlt"], pantryAllHere: ["All ingredients on hand!", "Alle Zutaten da!"],
+  pantryAddMissing: ["Add missing to shopping list", "Fehlende auf Einkaufsliste"],
+  pantryMissingAdded: ["Missing ingredients added", "Fehlende Zutaten hinzugefügt"],
+  pantryEmpty: ["No matching recipes found.", "Keine passenden Rezepte gefunden."],
+  remix: ["Remix with Bot", "Mit Bot anpassen"],
+  remixVeg: ["Vegetarian", "Vegetarisch"], remixQuick: ["Faster", "Schneller"],
+  remixFridge: ["With my ingredients", "Mit meinen Zutaten"], remixCustom: ["Custom…", "Eigener Wunsch…"],
+  scanPhoto: ["Scan cookbook photo", "Kochbuch-Foto scannen"],
+  scanningPhoto: ["Reading recipe from photo…", "Rezept wird aus Foto gelesen…"],
+  photoScanned: ["Recipe loaded from photo — review and save.", "Rezept aus Foto geladen — bitte prüfen und speichern."],
+  ai_task_unavailable: ["No Home Assistant AI Task entity is configured.", "Es ist kein Home-Assistant-KI-Task eingerichtet."],
+  ai_task_no_vision: ["The preferred AI Task entity does not support images.", "Der bevorzugte KI-Task unterstützt keine Bilder."],
+  photo_scan_failed: ["Could not read a recipe from this photo.", "Aus diesem Foto konnte kein Rezept gelesen werden."],
 };
 
 // The server assigns each shopping line its aisle (mcbridge/account.py, aisle()).
@@ -650,6 +666,16 @@ class McRecipePanel extends HTMLElement {
         #find #query{margin:0;border:0;background:transparent;box-shadow:none;min-height:40px;font-size:16px}
         #find button{flex:none;width:42px;height:42px;min-height:42px;padding:0;font-size:0;--mdc-icon-size:22px}
         #filter{margin:10px 0 0}
+        #pantryBox{margin:10px 0 0;border:1px solid var(--mc-border);border-radius:16px;background:var(--mc-surface);box-shadow:var(--mc-shadow);overflow:hidden}
+        #pantryBox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:42px;font-size:15px;font-weight:600;cursor:pointer;--mdc-icon-size:20px}
+        #pantryBox>summary ha-icon{color:var(--mc-accent)}
+        #pantryForm{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+        #pantryForm input{flex:1 1 12rem;min-width:0;margin:0}
+        #pantryForm button{margin:0}
+        #remixBox{width:100%;border:1px solid var(--mc-border);border-radius:12px;background:color-mix(in srgb,var(--mc-text) 5%,var(--mc-surface));overflow:hidden}
+        #remixBox>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;--mdc-icon-size:18px}
+        #remixBox>summary ha-icon{color:var(--mc-accent)}
+        #remixChips{padding:0 12px 10px}
         .chip{min-height:36px;background:var(--mc-surface);border-color:var(--mc-border)}
         .chip[aria-checked=true]{background:var(--mc-text);border-color:var(--mc-text);color:var(--mc-bg)}
 
@@ -761,9 +787,12 @@ class McRecipePanel extends HTMLElement {
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
       <form id="find"><label>${this.t("query")}<input id="query" maxlength="200" type="search" placeholder="${this.t("hint")}"></label><button><ha-icon icon="mdi:magnify"></ha-icon>${this.t("search")}</button></form>
       <button id="newRecipe" type="button" class="ghost" hidden><ha-icon icon="mdi:plus"></ha-icon>${this.t("newRecipe")}</button>
+      <details id="pantryBox"><summary><ha-icon icon="mdi:fridge-outline"></ha-icon>${this.t("pantryTitle")}</summary><form id="pantryForm"><input id="pantryInput" type="search" maxlength="500" aria-label="${this.t("pantryTitle")}" placeholder="${this.t("pantryPlaceholder")}"><button id="pantryGo" class="pick">${this.t("pantryFind")}</button><button id="pantryReset" type="button" class="ghost" hidden>${this.t("pantryClear")}</button></form></details>
       <div id="filter" class="chips" role="radiogroup" aria-label="${this.t("listFilter")}" hidden></div>
       <output id="count" aria-live="polite"></output><div id="items"></div><div class="pager"><button id="back" class="ghost">${this.t("back")}</button><button id="more" class="ghost">${this.t("more")}</button></div>
       <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
+      <button type="button" id="pantryAddMissing" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("pantryAddMissing")}</button>
+      <details id="remixBox"><summary><ha-icon icon="mdi:auto-fix"></ha-icon>${this.t("remix")}</summary><div id="remixChips" class="chips"></div></details>
       <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><div id="servingsRow" hidden><span>${this.t("servings")}</span><button type="button" id="servingsLess" aria-label="${this.t("fewerServings")}">−</button><output id="servingsNow" aria-live="polite"></output><button type="button" id="servingsMore" aria-label="${this.t("moreServings")}">+</button></div><ul id="recipeIngredientList"></ul><button type="button" id="addShopping" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("addShopping")}</button></details>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
@@ -848,7 +877,10 @@ class McRecipePanel extends HTMLElement {
     this.el("pickList").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("pickList").value); } catch {} this.copyTargets(); };
     this.el("clearList").onclick = () => this.confirmTwice(this.el("clearList"), "clearList", () => this.listAction({action:"clear", version:this.listVersion}));
     this.el("copyTarget").onchange = () => { try { localStorage.setItem("mc.copyTarget", this.el("copyTarget").value); } catch {} };
-    this.el("find").onsubmit = e => { e.preventDefault(); this.run(() => this.search(1)); };
+    this.el("find").onsubmit = e => { e.preventDefault(); this.pantryActive = false; this.el("pantryReset").hidden = true; this.run(() => this.search(1)); };
+    this.el("pantryForm").onsubmit = e => { e.preventDefault(); this.run(() => this.searchPantry()); };
+    this.el("pantryReset").onclick = () => this.run(() => this.resetPantry());
+    this.el("pantryAddMissing").onclick = () => this.run(() => this.addMissingIngredients());
     this.el("message").onclick = () => this.message("");
     this.el("newRecipe").onclick = () => this.run(() => this.openEditor());
     this.el("back").onclick = () => this.run(() => this.search(this.page - 1));
@@ -1595,6 +1627,9 @@ class McRecipePanel extends HTMLElement {
         button.after(actions);
         actions.hidden = false;
         this.renderSaveChips();
+        this.renderRemixChips(recipe);
+        const addMiss = this.el("pantryAddMissing");
+        addMiss.hidden = !(recipe.missing?.length && this.account?.shopping_list);
         this.showIngredients(recipe);
         const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
         const publish = this.publishButton(recipe, () => this.search(this.page, false));
@@ -2209,7 +2244,31 @@ class McRecipePanel extends HTMLElement {
     const shown = this.editing.cover ? "data:image/jpeg;base64," + this.editing.cover.thumbnail : this.editing.image;
     if (shown) { const image = this.node("img", "cover"); image.src = shown; image.alt = ""; photo.append(image); }
     photo.append(pick);
-    if (!id) photo.append(this.node("small", "", this.t("autoCover")));
+    if (!id) {
+      const scanPick = this.node("label", "button ghost icon-link file-btn"), scanInput = document.createElement("input");
+      scanInput.type = "file"; scanInput.accept = "image/*"; scanInput.id = "scanPhotoInput";
+      scanInput.setAttribute("aria-label", this.t("scanPhoto"));
+      scanPick.append(this.icon("camera-outline"), this.node("span", "", this.t("scanPhoto")), scanInput);
+      scanInput.onchange = () => this.run(async () => {
+        const file = scanInput.files[0];
+        scanInput.value = "";
+        if (!file) return;
+        this.message(this.t("scanningPhoto"));
+        const image = await readPhotoBase64(file);
+        const res = await this.ws("recipe_from_photo", {account:this.account.id, image, language:this.ha.language});
+        const scanned = res.recipe || {};
+        this.editing.data = {
+          ...this.editing.data,
+          ...scanned,
+          groups: scanned.groups?.length ? scanned.groups : this.editing.data.groups,
+          steps: scanned.steps?.length ? scanned.steps : this.editing.data.steps,
+        };
+        this.editing.dirty = true;
+        this.renderEditor();
+        this.message(this.t("photoScanned"), true);
+      });
+      photo.append(scanPick, this.node("small", "", this.t("autoCover")));
+    }
     else if (!this.editing.cover) {
       const wrap = this.node("label", "check"), check = document.createElement("input");
       check.type = "checkbox"; check.id = "newCover"; check.checked = this.editing.newCover;
@@ -2530,6 +2589,116 @@ class McRecipePanel extends HTMLElement {
     this.el("preview").textContent = result.preview;
     this.el("save").hidden = !canSave;
   }
+  async searchPantry() {
+    if (!this.account) return;
+    const have = this.el("pantryInput").value.trim();
+    if (!have) { await this.resetPantry(); return; }
+    this.pantryActive = true;
+    this.el("pantryReset").hidden = false;
+    const actions = this.el("actions"), items = this.el("items");
+    actions.hidden = true; this.el("content").append(actions);
+    this.selected = null;
+    items.replaceChildren(...[1, 2, 3].map(() => this.skeleton()));
+    const res = await this.ws("pantry_match", {account:this.account.id, have, max_missing:10});
+    const matches = res.matches || [];
+    this.el("back").disabled = true; this.el("more").disabled = true;
+    this.el("count").textContent = this.t("found") + ": " + matches.length;
+    items.replaceChildren();
+    if (!matches.length) { items.append(this.emptyBox("fridge-outline", this.t("pantryEmpty"))); return; }
+    for (const recipe of matches) {
+      const button = document.createElement("button");
+      button.type = "button"; button.dataset.id = recipe.id;
+      const media = this.node("span", "media");
+      if (recipe.image?.startsWith("https://")) {
+        const img = document.createElement("img");
+        img.loading = "lazy"; img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = recipe.image;
+        media.append(img);
+      } else { media.append(this.icon("chef-hat")); }
+      button.append(media);
+      const details = this.node("span", "card-body"), title = document.createElement("strong"), meta = document.createElement("small");
+      title.textContent = recipe.title;
+      const missNames = (recipe.missing || []).map(m => m.name).filter(Boolean);
+      const summary = `${recipe.matched_count}/${recipe.total_count} · ` + (missNames.length
+        ? `${this.t("pantryMissing")}: ${missNames.slice(0, 3).join(", ")}${missNames.length > 3 ? "…" : ""}`
+        : this.t("pantryAllHere"));
+      meta.textContent = summary;
+      details.append(title, meta);
+      button.append(details);
+      button.setAttribute("aria-pressed", "false");
+      button.onclick = () => {
+        items.querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        this.selected = recipe;
+        const url = this.recipeUrl(recipe), link = this.el("web");
+        link.hidden = !url;
+        if (link.hidden) link.removeAttribute("href"); else link.href = url;
+        button.after(actions); actions.hidden = false;
+        this.renderSaveChips();
+        this.renderRemixChips(recipe);
+        this.el("pantryAddMissing").hidden = !(recipe.missing?.length && this.account?.shopping_list);
+        this.showIngredients(recipe);
+        const photo = this.el("photoBox");
+        const editing = this.editButton(recipe, () => this.searchPantry());
+        photo.replaceChildren(...[editing].filter(Boolean));
+        photo.hidden = !editing;
+        this.status();
+      };
+      items.append(button);
+    }
+  }
+  async resetPantry() {
+    this.pantryActive = false;
+    this.el("pantryInput").value = "";
+    this.el("pantryReset").hidden = true;
+    await this.search(1);
+  }
+  async addMissingIngredients() {
+    const r = this.selected;
+    if (!r?.missing?.length || !this.account?.shopping_list) return;
+    await this.ws("pantry_add_missing", {
+      account:this.account.id, recipe_id:Number(r.id), recipe_title:r.title || "",
+      missing:r.missing.map(m => ({name:m.name, amount:m.amount || "", unit:m.unit || ""})),
+      target:this.account.shopping_list,
+    });
+    this.message(this.t("pantryMissingAdded") + " (" + r.missing.length + ")", true);
+  }
+  renderRemixChips(recipe) {
+    const box = this.el("remixBox"), chips = this.el("remixChips");
+    box.open = false;
+    const have = this.el("pantryInput")?.value.trim() || "";
+    const presets = [
+      ["veg", "remixVeg"], ["quick", "remixQuick"],
+      ...(have ? [["fridge", "remixFridge"]] : []),
+      ["custom", "remixCustom"],
+    ];
+    chips.replaceChildren(...presets.map(([mode, key]) => {
+      const btn = this.node("button", "chip", this.t(key));
+      btn.type = "button"; btn.dataset.remix = mode;
+      btn.onclick = () => this.startRemix(recipe, mode);
+      return btn;
+    }));
+  }
+  async startRemix(recipe, mode) {
+    const de = this.ha.language?.startsWith("de");
+    const have = this.el("pantryInput")?.value.trim() || "";
+    const ref = `"${recipe.title}" (ID ${recipe.id})`;
+    const prompts = {
+      veg: de ? `Bitte passe das Rezept ${ref} vegetarisch an und schlage mir die angepassten Zutaten und Schritte vor.`
+              : `Please adapt the recipe ${ref} to be vegetarian and suggest the updated ingredients and steps.`,
+      quick: de ? `Bitte mache eine schnellere Version von ${ref} (unter 25 Minuten) für den Monsieur Cuisine.`
+                : `Please create a faster version of ${ref} (under 25 minutes) for the Monsieur Cuisine.`,
+      fridge: de ? `Bitte passe ${ref} so an, dass es meine vorhandenen Zutaten (${have}) nutzt und fehlende Zutaten ersetzt.`
+                 : `Please adapt ${ref} to use the ingredients I have on hand (${have}) and replace missing ones.`,
+      custom: de ? `Bitte passe das Rezept ${ref} wie folgt an: ` : `Please adapt the recipe ${ref} as follows: `,
+    };
+    this.go("chat");
+    await this.openChat(null);
+    const box = this.el("chatText");
+    box.value = prompts[mode] || prompts.custom;
+    box.style.height = "auto"; box.style.height = box.scrollHeight + "px";
+    if (mode === "custom") { box.focus(); return; }
+    if (!this.el("chatSend").disabled) await this.sendChat();
+  }
   async save(privately = false) {
     const extra = privately
       ? (this.cover ? {private:true, private_cover:{...this.cover, ai_generated:this.el("ai").checked}} : {private:true})
@@ -2543,5 +2712,13 @@ class McRecipePanel extends HTMLElement {
       else this.message(this.t("saved") + ". " + this.t("editor"));
     } finally { if (generation === this.generation) await this.search(1); }
   }
+}
+function readPhotoBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("cover_image_invalid"));
+    reader.readAsDataURL(file);
+  });
 }
 if (!customElements.get("mc-recipe-panel")) customElements.define("mc-recipe-panel", McRecipePanel);

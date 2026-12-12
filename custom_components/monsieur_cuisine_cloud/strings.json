@@ -629,6 +629,24 @@
           "description": "Required when more than one account is loaded."
         }
       }
+    },
+    "find_recipes_by_ingredients": {
+      "name": "Find recipes by ingredients",
+      "description": "Matches ingredients you have on hand against your own recipes and favourites, ranked by fewest missing ingredients (household staples ignored).",
+      "fields": {
+        "ingredients": {
+          "name": "Ingredients on hand",
+          "description": "Comma-separated list of ingredients, for example 'spinach, feta'."
+        },
+        "max_missing": {
+          "name": "Maximum missing ingredients",
+          "description": "Hide recipes that need more than this many additional ingredients."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
     }
   },
   "options": {
@@ -850,6 +868,15 @@
     },
     "chat_agent_missing": {
       "message": "The chosen conversation agent is not available."
+    },
+    "ai_task_unavailable": {
+      "message": "No Home Assistant AI Task entity is configured. Set up an AI integration (such as Google Gemini or OpenAI) under Settings → System → General → AI Task."
+    },
+    "ai_task_no_vision": {
+      "message": "The preferred Home Assistant AI Task entity does not support image attachments."
+    },
+    "photo_scan_failed": {
+      "message": "Could not read a recipe from this photo. Try a sharper photo of the ingredients and steps."
     }
   },
   "issues": {
