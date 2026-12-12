@@ -103,7 +103,7 @@ def parse_setting(chain: str, warnings: list[str] | None = None, *, language: st
             warnings.append(f"{chain}: Varoma mapped to 120 °C. Use the steam program for steaming." if english
                             else f"„{chain}“: Varoma als 120 °C übernommen. Zum Dampfgaren das Programm „Dampfgaren“ wählen.")
         elif re.fullmatch(_TEMP, t, re.IGNORECASE):
-            temp = int(re.match(r"\d+", t).group())
+            temp = int(re.match(r"\d+", t).group())  # type: ignore[union-attr]  # _TEMP matched above
             if temp > MAX_TEMPERATURE:
                 warnings.append(f"{chain}: temperature limited to {MAX_TEMPERATURE} °C." if english
                                 else f"„{chain}“: {temp} °C über Gerätemaximum, auf {MAX_TEMPERATURE} °C begrenzt.")
@@ -123,7 +123,7 @@ def parse_setting(chain: str, warnings: list[str] | None = None, *, language: st
             warnings.append(f"{chain}: stir speed mapped to speed 1." if english
                             else f"„{chain}“: Rührstufe als Stufe 1 übernommen.")
         elif low.startswith(("stufe", "speed")):
-            raw = re.search(r"\d{1,2}(?:[.,]5)?", t).group().replace(",", ".")
+            raw = re.search(r"\d{1,2}(?:[.,]5)?", t).group().replace(",", ".")  # type: ignore[union-attr]  # a digit follows "stufe"
             val = float(raw)
             if val != int(val):
                 warnings.append(f"{chain}: speed {raw} rounded up to {int(val) + 1}." if english

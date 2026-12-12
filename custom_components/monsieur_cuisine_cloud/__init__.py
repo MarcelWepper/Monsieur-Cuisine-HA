@@ -4,17 +4,19 @@ Inoffizielle Integration, keine Verbindung zu Lidl, SilverCrest oder Tecpal.
 """
 from __future__ import annotations
 
+from typing import Any, cast
+
 import asyncio
 import logging
 import time
 
 import aiohttp
-import voluptuous as vol
+import probatio as vol
 
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
@@ -54,7 +56,7 @@ from .const import (
     SERVICE_SEND_RECIPE,
 )
 from .migration import CURRENT_VERSION, migrate_data
-from .runtime import McConfigEntry, loaded_runtimes
+from .runtime import McConfigEntry, McRuntimeData, loaded_runtimes
 from .wake import asleep_watts, wake_if_asleep, wake_switch
 from .pairing_issue import remove_pairing_issues, sync_pairing_issues
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
@@ -88,7 +90,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 SEND_SCHEMA = vol.Schema(
     {
         vol.Exclusive(ATTR_URL, "quelle"): cv.url,
-        vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
+        vol.Exclusive(ATTR_RECIPE, "quelle"): dict[str, Any],
         vol.Optional(ATTR_PRIVATE, default=False): cv.boolean,
         vol.Optional("private_cover"): {vol.Required("details"): str, vol.Required("thumbnail"): str,
                                         vol.Required("ai_generated"): bool},
@@ -131,6 +133,8 @@ async def _copy_shopping(hass: HomeAssistant, call: ServiceCall) -> ServiceRespo
     if call.context.user_id:
         from .recipe_panel import account_allowed
         user = await hass.auth.async_get_user(call.context.user_id)
+        if user is None:
+            raise Unauthorized(context=call.context)
         if not account_allowed(hass, user, entry.entry_id, POLICY_READ) or (
                 not user.is_admin and not user.permissions.check_entity(target, POLICY_CONTROL)):
             raise Unauthorized(context=call.context)
@@ -148,7 +152,8 @@ async def _copy_shopping(hass: HomeAssistant, call: ServiceCall) -> ServiceRespo
         return await _copy_shopping_locked(hass, call, entry, account, target)
 
 
-async def _copy_shopping_locked(hass, call, entry, account, target) -> ServiceResponse:
+async def _copy_shopping_locked(hass: HomeAssistant, call: ServiceCall, entry: ConfigEntry,
+                                account: McRuntimeData, target: str) -> ServiceResponse:
     from .mcbridge.account import shopping_groups
     from .mcbridge.shopping_copy import plan_copy
 
@@ -158,7 +163,7 @@ async def _copy_shopping_locked(hass, call, entry, account, target) -> ServiceRe
     categories, _ = shopping_groups(shopping)
     listing = await hass.services.async_call("todo", "get_items", {"entity_id": target},
                                              blocking=True, return_response=True, context=call.context)
-    existing = (listing or {}).get(target, {}).get("items", [])
+    existing = cast("dict[str, Any]", (listing or {}).get(target) or {}).get("items", [])
     labels = AISLE_LABELS["de" if (hass.config.language or "").startswith("de") else "en"]
     plan = plan_copy(entry.entry_id, categories, existing, labels, call.data["include_staples"])
     if not call.data[ATTR_DRY_RUN]:
@@ -177,7 +182,7 @@ async def _copy_shopping_locked(hass, call, entry, account, target) -> ServiceRe
 MAX_RECIPE_LINES = 300
 
 
-def _check_recipe_size(data) -> None:
+def _check_recipe_size(data: Any) -> None:
     """Cap ingredient and step counts of foreign recipe data before converting it."""
     if not isinstance(data, dict):
         return
@@ -248,7 +253,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
 
     entry.runtime_data = {
         "client": client, "coordinator": coordinator,
-        DATA_ACCOUNT: account, DATA_LIVE: live,
+        "account": account, "live": live,
     }
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -264,6 +269,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     sync_api(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_entry_updated))
     entry.async_on_unload(lambda: remove_api(hass, entry.entry_id))
+    # Appliances that left the account leave Home Assistant too.
+    @callback
+    def drop_stale_devices() -> None:
+        ids = set((coordinator.data or {}).get("devices") or {})
+        if not coordinator.last_update_success or not ids:
+            return  # a failed or empty answer is no proof that the appliances are gone
+        registry = dr.async_get(hass)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            mine = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
+            if mine and not mine & ids:
+                registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+    entry.async_on_unload(coordinator.async_add_listener(drop_stale_devices))
+    drop_stale_devices()
     # A "Kochen" page in the sidebar while a Smart is cooking.
     from .cooking_panel import setup as setup_cooking_panel
     entry.async_on_unload(setup_cooking_panel(hass))
@@ -283,12 +302,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: McConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
-        if live := entry.runtime_data.get(DATA_LIVE):
+        if live := entry.runtime_data.get("live"):
             await live.async_stop()
     return ok
 
 
-def _loaded_account(hass, requested_id):
+def _loaded_account(hass: HomeAssistant, requested_id: str | None) -> tuple[ConfigEntry, McRuntimeData]:
     runtime = loaded_runtimes(hass)
     entries = [entry for entry in hass.config_entries.async_entries(DOMAIN)
                if entry.entry_id in runtime and requested_id in (None, entry.entry_id)]
@@ -343,7 +362,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
         from .recipe_panel import account_allowed
         if not account_allowed(hass, user, entry.entry_id, POLICY_READ):
             raise Unauthorized(context=call.context)
-    requests = account[DATA_LIVE].recipe_requests
+    requests = account["live"].recipe_requests
 
     def check_pairing() -> None:
         if (loaded_runtimes(hass).get(entry.entry_id) is not account
@@ -381,17 +400,19 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     except (aiohttp.ClientError, TimeoutError, ValueError, UnicodeError):
         requests.update(device_id, "delivery_unknown", request)
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="delivery_unknown") from None
-    response = {"recipe_id": rid, "title": title, "status": request.status, "started": request.started}
+    response: dict[str, Any] = {"recipe_id": rid, "title": title, "status": request.status, "started": request.started}
     if call.data[ATTR_CONNECT_IF_NEEDED]:
         response["connection"] = "confirmed"
     return response
 
 
 
-def _recipe_summary(row: dict) -> dict:
+def _recipe_summary(row: dict[str, Any]) -> dict[str, Any]:
     """One bookmark row reduced to what an action caller needs (the cloud sends the whole recipe)."""
-    recipe = row.get("recipe") if isinstance(row.get("recipe"), dict) else {}
-    thumb = recipe.get("thumbnail") if isinstance(recipe.get("thumbnail"), dict) else {}
+    nested = row.get("recipe")
+    recipe: dict[str, Any] = nested if isinstance(nested, dict) else {}
+    picture = recipe.get("thumbnail")
+    thumb: dict[str, Any] = picture if isinstance(picture, dict) else {}
     return {
         "translation_id": row.get("translationId", recipe.get("translationId")),
         "recipe_id": recipe.get("id"),
@@ -459,7 +480,7 @@ def _register_services(hass: HomeAssistant) -> None:
             recipe = from_schema_org(data, language=client.language)
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid") from err
-        response = {
+        response: dict[str, Any] = {
             "title": recipe.title,
             "steps": [
                 {"title": s.title, "setting": s.setting.describe(recipe.language) if s.setting else None}
@@ -561,7 +582,8 @@ def _register_services(hass: HomeAssistant) -> None:
     async def create_recipe_list(call: ServiceCall) -> dict[str, Any]:
         _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
         try:
-            return await account["client"].create_custom_list(call.data["name"])
+            created: dict[str, Any] = await account["client"].create_custom_list(call.data["name"])
+            return created
         except ValueError as err:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cloud_refused",
                                          translation_placeholders={"reason": str(err)}) from err

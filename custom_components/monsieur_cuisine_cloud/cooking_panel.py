@@ -6,7 +6,7 @@ it does not, so it is in the sidebar only during a live cook. The dashboard star
 """
 from __future__ import annotations
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 
@@ -65,7 +65,7 @@ def sync(hass: HomeAssistant) -> None:
 def setup(hass: HomeAssistant) -> CALLBACK_TYPE:
     """Follow the kitchen status sensors; returns the function that stops following."""
     @callback
-    def changed(event) -> None:
+    def changed(event: Event[EventStateChangedData]) -> None:
         sync(hass)
 
     unsubscribe = async_track_state_change_event(hass, kitchen_sensors(hass), changed)

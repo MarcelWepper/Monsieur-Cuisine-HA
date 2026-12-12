@@ -93,9 +93,11 @@ def step_overview(rezept: dict[str, Any] | None, serving_size_id: int | None) ->
     for schritt in schritte_lesen(rezept or {}, serving_size_id):
         catalogue = schritt.get("deviceSetting") if isinstance(schritt.get("deviceSetting"), dict) else {}
         own = schritt.get("mode") if isinstance(schritt.get("mode"), dict) else {}
-        values = next(iter(catalogue.get("settings") or own.get("deviceSettings") or []), {})
+        catalogue = catalogue or {}
+        own = own or {}
+        values: dict[str, Any] = next(iter(catalogue.get("settings") or own.get("deviceSettings") or []), {})
         mode = catalogue.get("mode") or own.get("type")
-        entry = {"text": unescape(schritt_text(schritt) or "")}
+        entry: dict[str, Any] = {"text": unescape(schritt_text(schritt) or "")}
         if mode:
             entry["mode"] = mode
             entry.update({key: values[key] for key in ("time", "temperature", "speed", "weight") if values.get(key)})

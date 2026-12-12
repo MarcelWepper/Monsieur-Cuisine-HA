@@ -11,8 +11,8 @@ rules:
     comment: Icons ship in the integration's brand/ folder.
   common-modules: done
   config-flow-test-coverage:
-    status: todo
-    comment: Sign-in, callback and reauth are tested with stubs; only the first step runs in the Home Assistant harness.
+    status: done
+    comment: Every step of the sign-in dialog (duplicates, errors, helper route, paste route, reauth, reconfigure, wake step) runs in the Home Assistant harness; config_flow.py is at 100 %.
   config-flow: done
   dependency-transparency:
     status: todo
@@ -41,7 +41,7 @@ rules:
   reauthentication-flow: done
   test-coverage:
     status: todo
-    comment: Many unit tests, but coverage is not measured against the Home Assistant harness yet.
+    comment: "Measured 2026-12-12: 53 % of the integration in the Home Assistant harness (config_flow.py 100 %, the protocol library mcbridge is covered by stubbed unit tests outside the harness). The 95 % goal is not met."
 
   # Gold
   devices: done
@@ -60,29 +60,29 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
-    status: todo
-    comment: Appliances added to the account later appear only after a reload.
+    status: done
+    comment: Sensors and binary sensors add the entities of an appliance that joins the account later, on the next poll.
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default:
-    status: todo
-    comment: Check which live sensors are noisy enough to be disabled by default.
+    status: exempt
+    comment: Nine small sensors per Smart, all used by the status card, the blueprint or dashboards; none is noisy enough to disable.
   entity-translations: done
   exception-translations: done
   icon-translations:
-    status: todo
-    comment: No icons.json yet.
+    status: done
+    comment: icons.json holds the entity and action icons.
   reconfiguration-flow: done
   repair-issues:
     status: done
     comment: A notice asks to pair an unpaired Smart and disappears once it is paired; sign-in problems use reauthentication.
   stale-devices:
-    status: todo
-    comment: Appliances removed from the account are not removed from Home Assistant yet.
+    status: done
+    comment: An appliance that leaves the account is removed from the device registry on the next poll; an empty or failed answer removes nothing.
 
   # Platinum
   async-dependency: done
   inject-websession: done
   strict-typing:
-    status: todo
-    comment: Type hints are incomplete.
+    status: done
+    comment: "mypy --strict passes on the whole integration (mypy.ini, checked in CI); py.typed ships with it."

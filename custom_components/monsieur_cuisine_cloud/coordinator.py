@@ -127,16 +127,16 @@ class McLiveCoordinator(DataUpdateCoordinator[dict[str, DeviceLiveStatus]]):
         # Schritt-Sensor bei der blanken Nummer.
         self._client = client
         self.data = {}
-        self.recipes: dict[str, dict] = {}
+        self.recipes: dict[str, dict[str, Any]] = {}
         self._recipe_ids: dict[str, int] = {}
-        self._recipe_tasks: dict[str, asyncio.Task] = {}
+        self._recipe_tasks: dict[str, asyncio.Task[Any]] = {}
         self.last_usable: dict[str, datetime] = {}
         self.disconnected_at: dict[str, datetime] = {}
         self.automatic_step_end: set[str] = set()
         self._invalidated_stamp: dict[str, float] = {}
         self._last_stamp: dict[str, float] = {}
         self._expiry: dict[str, asyncio.TimerHandle] = {}
-        self._task: asyncio.Task | None = None
+        self._task: asyncio.Task[Any] | None = None
         self.connected = False
         self.device_id: str | None = None
         self.device_model: str | None = None
@@ -242,7 +242,7 @@ class McLiveCoordinator(DataUpdateCoordinator[dict[str, DeviceLiveStatus]]):
             finally:
                 if agen is not None:
                     with suppress(Exception):
-                        await agen.aclose()
+                        await agen.aclose()  # type: ignore[attr-defined]  # an async generator, typed as an iterator
             self.connected = False
             self.recipe_requests.clear_connections()
             for device in list(self._expiry):
@@ -355,6 +355,8 @@ class McLiveCoordinator(DataUpdateCoordinator[dict[str, DeviceLiveStatus]]):
             )
 
     async def _load_recipe(self, device: str, recipe_id: int) -> None:
+        if self._client is None:
+            return
         try:
             recipe = await self._client.get_recipe_for_display(recipe_id)
         except Exception as err:

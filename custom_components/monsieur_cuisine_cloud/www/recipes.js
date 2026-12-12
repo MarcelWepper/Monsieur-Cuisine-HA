@@ -21,10 +21,10 @@ const words = {
   favoritesFailed: ["Your favourites could not be loaded.", "Deine Favoriten konnten nicht geladen werden."],
   official: ["MC Official", "MC Original"], community: ["Community", "Community"], catalog: ["Catalogue", "Katalog"],
   favorite: ["Favourite", "Favorit"], lists: ["Favourites", "Favoriten"], favorites: ["Favourites", "Favoriten"],
-  tabChat: ["Cooking bot", "Kochbot"], chatNew: ["New chat", "Neuer Chat"], chatPick: ["Chat", "Chat"],
+  tabChat: ["Bot", "Bot"], chatNew: ["New chat", "Neuer Chat"], chatPick: ["Chat", "Chat"],
   chatAgent: ["Agent", "Agent"], chatSend: ["Send", "Senden"], chatDelete: ["Delete chat", "Chat löschen"],
   chatConfirm: ["Tap again to delete", "Zum Löschen nochmal tippen"], chatThinking: ["Thinking …", "Denkt nach …"],
-  chatPlaceholder: ["Ask the cooking bot …", "Frag den Kochbot …"],
+  chatPlaceholder: ["Ask the bot …", "Frag den Bot …"],
   chatEmpty: ["Ask for a recipe, put one on the shopping list, or ask what comes next while cooking.",
     "Frag nach einem Rezept, setz eins auf die Einkaufsliste oder frag beim Kochen, was als Nächstes kommt."],
   chatNoAgent: ["No conversation agent yet. Add one under Settings → Voice assistants (for example Google Gemini or OpenAI), tick Monsieur Cuisine under its AI tools, and choose it under Configure → AI assistants.",
@@ -119,7 +119,9 @@ const words = {
   today: ["Today", "Heute"], nothing: ["Nothing planned", "Nichts geplant"],
   readyAt: ["Ready at", "Fertig um"], startAt: ["Start at", "Start um"],
   dish: ["dish", "Gericht"], dishes: ["dishes", "Gerichte"], cookTime: ["cooking time", "Kochzeit"], openItems: ["items still to buy", "Positionen noch offen"],
-  ingredients: ["Ingredients", "Zutaten"], select: ["Select for the Smart", "Für den Smart auswählen"],
+  ingredients: ["Ingredients", "Zutaten"], ingredientsLoading: ["Loading ingredients …", "Zutaten werden geladen …"],
+  ingredientsNone: ["No ingredients listed for this recipe.", "Für dieses Rezept sind keine Zutaten angegeben."],
+  ingredientsFailed: ["The ingredients could not be loaded.", "Die Zutaten konnten nicht geladen werden."], select: ["Select for the Smart", "Für den Smart auswählen"],
   produce: ["Fruit & vegetables", "Obst & Gemüse"], meat: ["Meat & fish", "Fleisch & Fisch"],
   dairy: ["Dairy & eggs", "Milchprodukte & Eier"], bakery: ["Bread & bakery", "Brot & Backwaren"],
   pantry: ["Pantry", "Vorrat"], staples: ["Probably at home", "Vermutlich vorhanden"], done: ["Done", "Erledigt"],
@@ -367,7 +369,12 @@ class McRecipePanel extends HTMLElement {
         .plan-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
         .plan-edit .date-wrap{width:auto;flex:1 1 9rem}
         .plan-edit button{margin:0}
-        #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;min-height:30vh}
+        #recipeIngredients{margin:8px 0;padding:0 12px;border-radius:12px;background:color-mix(in srgb,var(--mc-text) 6%,var(--mc-surface))}
+        #recipeIngredients summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+        #recipeIngredients ul{margin:0 0 10px;padding:0;list-style:none;columns:2 14rem;column-gap:18px}
+        #recipeIngredients li{padding:3px 0;break-inside:avoid}
+        #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;height:clamp(16rem,calc(100dvh - 21rem),60rem);overflow-y:auto;overscroll-behavior:contain;
+          padding:4px 2px;scrollbar-width:thin}
         #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
         #chatLog .user{align-self:flex-end;background:color-mix(in srgb,var(--mc-accent) 18%,var(--mc-surface));border-bottom-right-radius:6px}
         #chatLog .assistant{align-self:flex-start;background:var(--mc-surface);border:1px solid var(--mc-border);border-bottom-left-radius:6px}
@@ -747,6 +754,7 @@ class McRecipePanel extends HTMLElement {
       <div id="filter" class="chips" role="radiogroup" aria-label="${this.t("listFilter")}" hidden></div>
       <output id="count" aria-live="polite"></output><div id="items"></div><div class="pager"><button id="back" class="ghost">${this.t("back")}</button><button id="more" class="ghost">${this.t("more")}</button></div>
       <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
+      <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><ul id="recipeIngredientList"></ul></details>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary><ha-icon icon="mdi:link-variant"></ha-icon>${this.t("importLink")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
@@ -1031,7 +1039,7 @@ class McRecipePanel extends HTMLElement {
       bubbles.push(hint);
     }
     log.replaceChildren(...bubbles);
-    log.lastElementChild?.scrollIntoView({block:"end"});
+    log.scrollTop = log.scrollHeight;
   }
   async sendChat() {
     const box = this.el("chatText"), text = box.value.trim();
@@ -1332,6 +1340,31 @@ class McRecipePanel extends HTMLElement {
     await this.search(1);
   }
   // Runs after the controls are enabled again, so the click reaches the result.
+  // Tapping a dish folds out its ingredients; they are fetched when the list is opened.
+  showIngredients(recipe) {
+    const box = this.el("recipeIngredients"), list = this.el("recipeIngredientList");
+    box.open = false; box.hidden = !recipe.id; box.dataset.loaded = "";
+    list.replaceChildren();
+    box.ontoggle = async () => {
+      if (!box.open || box.dataset.loaded === String(recipe.id)) return;
+      box.dataset.loaded = String(recipe.id);
+      const line = text => { const row = document.createElement("li"); row.textContent = text; return row; };
+      list.replaceChildren(line(this.t("ingredientsLoading")));
+      try {
+        // Own recipes come in the editor's form; catalogue, favourite and planner recipes as plain lines.
+        const own = !recipe.source || recipe.source === "own";
+        const data = await this.ws(own ? "recipe_get" : "catalog_get", {account:this.account.id, recipe_id:Number(recipe.id)});
+        if (this.selected !== recipe) return;
+        const rows = own
+          ? (data.groups || []).flatMap(group => (group.ingredients || []).map(row => [row.amount, row.unit, row.name].filter(Boolean).join(" ")))
+          : data.ingredients || [];
+        list.replaceChildren(...(rows.length ? rows.map(line) : [line(this.t("ingredientsNone"))]));
+      } catch {
+        box.dataset.loaded = "";
+        if (this.selected === recipe) list.replaceChildren(line(this.t("ingredientsFailed")));
+      }
+    };
+  }
   choose(recipe) {
     if (this.el("content").dataset.view !== "title") return;
     const buttons = Array.from(this.el("items").querySelectorAll("button[aria-pressed]"));
@@ -1507,6 +1540,7 @@ class McRecipePanel extends HTMLElement {
         button.after(actions);
         actions.hidden = false;
         this.renderSaveChips();
+        this.showIngredients(recipe);
         const photo = this.el("photoBox"), change = this.photoButton(recipe, () => this.search(this.page, false));
         const publish = this.publishButton(recipe, () => this.search(this.page, false));
         const editing = this.editButton(recipe, () => this.search(this.page, false));

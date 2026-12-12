@@ -24,7 +24,7 @@ STATUS_PRIVATE = "private-publish"  # "Privat" – verlangt ein Rezeptbild
 _NUTRIENT_UNITS = {"calories": "kCal", "protein": "g", "carbohydrate": "g", "fat": "g"}
 
 
-def plain(value) -> str:
+def plain(value: Any) -> str:
     """The cloud stores text HTML-escaped (a typed "&" comes back as "&amp;")."""
     return unescape(str(value or ""))
 

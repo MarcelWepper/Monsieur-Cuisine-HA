@@ -102,7 +102,7 @@ def from_schema_org(data: dict[str, Any], *, language: str = "de-DE") -> Recipe:
         r.warnings.append("Serving count missing. Check the suggested yield." if english else "Portionszahl fehlt. Bitte den Vorschlag prüfen.")
     # Compare words as a review aid. Synonyms and collective instructions require human judgement.
     ignored = {"with","from","the","and","for","mit","und","aus","der","die","das","von","zum","zur"}
-    def words(value):
+    def words(value: str) -> set[str]:
         return {w for w in re.findall(r"[^\W\d_]+", value.casefold()) if len(w) >= 3 and w not in ignored}
     ingredient_words = words(" ".join(names))
     step_words = words(" ".join(instructions))

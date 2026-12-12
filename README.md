@@ -28,6 +28,8 @@
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
+Tap a recipe in the results to see its **Ingredients** with all amounts, folded under the buttons, before you start.
+
 On the **Shopping** tab, **Add recipes** puts the ingredients of the recipes you tick on a Home Assistant to-do list, on the shopping list of your Lidl account, or both. On the to-do list, equal ingredients are added together.
 
 **Delete recipe** removes one of your own recipes after a second tap. As on the website, it goes to the manufacturer's trash.
@@ -36,7 +38,7 @@ The **Favourites** tab shows your favourites and your own recipe lists, as in th
 
 While the Smart cooks, the status card above the recipes shows the current step with its settings and the timer, lets you read ahead and back, and has a folded **Ingredients** list with every amount. The same view is on its own page, **Kochen**, which appears in the sidebar only while a Smart is cooking and disappears afterwards; a dashboard card can link to `/mc-cooking`.
 
-The **Cooking bot** tab is a chat with a conversation agent of your choice (see *Talk to your recipes* below). Start as many chats as you like, switch between them and delete them; they are kept per Home Assistant user on the server, so the phone and the computer show the same ones. Home Assistant forgets a conversation after five minutes; when you continue an older chat, its recent messages go to the agent so it still knows what you talked about.
+The **Bot** tab is a chat with a conversation agent of your choice (see *Talk to your recipes* below). Start as many chats as you like, switch between them and delete them; they are kept per Home Assistant user on the server, so the phone and the computer show the same ones. Home Assistant forgets a conversation after five minutes; when you continue an older chat, its recent messages go to the agent so it still knows what you talked about.
 
 To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 
@@ -124,7 +126,7 @@ Any conversation agent in Home Assistant can use your recipes: Google Gemini, Op
 
 1. **Settings → Devices & services → Monsieur Cuisine → Configure → AI assistants**: leave **Offer recipe tools to AI assistants** on (the default). There you also choose what assistants may do (read only; also shopping list, favourites, plan meals and the Smart; or also create, change and delete own recipes, the default) and write your cooking preferences, which go to every assistant that uses the tools.
 2. Open your agent's settings (for example **Google Gemini → Conversation agent → Configure**) and tick **Monsieur Cuisine** under **AI tools**, next to **Device control** if you want both.
-3. Use that agent in the panel's **Cooking bot** tab (choose it under **Agent for the Cooking bot tab** on the same options page), in Assist in the Home Assistant app, on a voice satellite, or in a pipeline of its own.
+3. Use that agent in the panel's **Bot** tab (choose it under **Agent for the Bot tab** on the same options page), in Assist in the Home Assistant app, on a voice satellite, or in a pipeline of its own.
 
 Then ask things like "Was brauche ich für die Lauchsuppe?", "Was kommt als Nächstes?", "Setz die Käse-Lauch-Suppe auf die Einkaufsliste" or "Mach statt 13 Minuten 17". The agent can search, read, create and change own recipes, delete them after you agree, fill and read the shopping list, read and change the weekly planner, favourites and the Smart's current step, and open a recipe on the Smart. Changes go through the same actions and permission checks as the panel. A user who may not control the integration's entities cannot change anything through an agent either.
 

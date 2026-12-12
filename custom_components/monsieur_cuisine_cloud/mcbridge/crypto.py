@@ -21,10 +21,11 @@ import os
 
 from cryptography.hazmat.primitives import padding, serialization
 from cryptography.hazmat.primitives.asymmetric import padding as asym_padding
+from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 
-def encrypt_login_payload(plaintext, public_key_b64):
+def encrypt_login_payload(plaintext: bytes, public_key_b64: str) -> tuple[str, str, str, bytes]:
     key = os.urandom(32)
     iv = os.urandom(16)
     padder = padding.PKCS7(128).padder()
@@ -34,13 +35,15 @@ def encrypt_login_payload(plaintext, public_key_b64):
     encryptor = cipher.encryptor()
     ct = encryptor.update(padded_data) + encryptor.finalize()
     public_key = serialization.load_der_public_key(base64.b64decode(public_key_b64))
+    if not isinstance(public_key, rsa.RSAPublicKey):
+        raise ValueError("Expected an RSA public key")
     encrypted_key = public_key.encrypt( key, asym_padding.PKCS1v15() )
     payload_b64 = base64.b64encode(ct).decode()
     iv_b64 = base64.b64encode(iv).decode()
     x_app_aes = base64.b64encode(encrypted_key).decode()
     return payload_b64, iv_b64, x_app_aes, key
 
-def decrypt_login_response(payload_b64, iv_b64, key):
+def decrypt_login_response(payload_b64: str, iv_b64: str, key: bytes) -> bytes:
     ct = base64.b64decode(payload_b64)
     iv = base64.b64decode(iv_b64)
     cipher = Cipher(algorithms.AES(key), modes.CBC(iv))

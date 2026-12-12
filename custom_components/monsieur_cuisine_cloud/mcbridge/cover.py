@@ -1,6 +1,8 @@
 """Validate a reviewed JPEG pair, generate a default cover, and verify the saved private recipe."""
 from __future__ import annotations
 
+from typing import Any
+
 import base64
 import binascii
 from functools import lru_cache
@@ -223,7 +225,7 @@ def default_cover() -> dict[str, bytes]:
     return {"details": details, "thumbnail": thumbnail}
 
 
-def jpeg_bytes(value):
+def jpeg_bytes(value: Any) -> bytes:
     if not isinstance(value, str) or len(value) > 2800000:
         raise ValueError("Invalid cover size")
     try:
@@ -235,14 +237,14 @@ def jpeg_bytes(value):
     return image
 
 
-def saved_as_reviewed(saved, payload):
+def saved_as_reviewed(saved: dict[str, Any], payload: dict[str, Any]) -> bool:
     if saved.get("status") != "private-publish" or saved.get("title") != payload["title"]:
         return False
     for field in ("thumbnail", "detailsImage"):
         media = saved.get(field) or {}
         if str((media.get("landscapeMedia") or {}).get("id") or media.get("landscapeMediaId")) != str(payload[field]["landscapeMediaId"]):
             return False
-    def contents(recipe):
+    def contents(recipe: dict[str, Any]) -> tuple[str, list[tuple[Any, str, Any]], list[tuple[Any, str, Any, list[dict[str, Any]]]]]:
         size = recipe["servingSizes"][0]
         ingredients = [(i.get("name"), str(i.get("amount") or ""), i.get("unit") or "")
                        for group in size["ingredientGroups"] for i in group["ingredients"]]

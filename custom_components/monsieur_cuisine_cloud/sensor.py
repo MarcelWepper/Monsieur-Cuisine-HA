@@ -10,11 +10,12 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODELS
+from .coordinator import McCoordinator, McLiveCoordinator
 from .entity import McLiveEntity
 from .mcbridge.local_list import ingredients_of
 from .mcbridge.steps import portionsgroesse_waehlen, schritt_info, step_overview
@@ -28,24 +29,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 
-    entities: list[SensorEntity] = [McOwnRecipes(coordinator, entry.entry_id)]
+    known: set[str] = set()
 
-    # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
-    for dev_id, dev in coordinator.data["devices"].items():
-        if not any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
-            continue
-        entities += [
-            McLiveCookState(live, dev_id),
-            McKitchenStatus(live, dev_id),
-            McLiveMode(live, dev_id, english=entry.data.get(CONF_REGION) == "CY"),
-            McLiveTargetTemperature(live, dev_id),
-            McLiveSpeed(live, dev_id),
-            McLiveRemaining(live, dev_id),
-            McLiveRecipe(live, dev_id),
-            McLiveStep(live, dev_id),
-            McRecipeRequest(live, dev_id),
-        ]
-    add(entities)
+    def new_entities() -> list[SensorEntity]:
+        # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
+        entities: list[SensorEntity] = []
+        for dev_id, dev in coordinator.data["devices"].items():
+            if dev_id in known or not any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
+                continue
+            known.add(dev_id)
+            entities += [
+                McLiveCookState(live, dev_id),
+                McKitchenStatus(live, dev_id),
+                McLiveMode(live, dev_id, english=entry.data.get(CONF_REGION) == "CY"),
+                McLiveTargetTemperature(live, dev_id),
+                McLiveSpeed(live, dev_id),
+                McLiveRemaining(live, dev_id),
+                McLiveRecipe(live, dev_id),
+                McLiveStep(live, dev_id),
+                McRecipeRequest(live, dev_id),
+            ]
+        return entities
+
+    add([McOwnRecipes(coordinator, entry.entry_id), *new_entities()])
+
+    @callback
+    def add_new_devices() -> None:
+        if entities := new_entities():
+            add(entities)
+
+    # An appliance added to the account later gets its entities without a reload.
+    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
 
 
 class McRecipeRequest(McLiveEntity, SensorEntity):
@@ -53,9 +67,8 @@ class McRecipeRequest(McLiveEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["idle", "awaiting_confirmation", "accepted", "declined",
                      "no_reply", "request_failed", "delivery_unknown"]
-    _attr_icon = "mdi:book-open-page-variant-outline"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "recipe_request")
         self._device_id = device_id
 
@@ -80,23 +93,21 @@ class McOwnRecipes(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "own_recipes"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:chef-hat"
 
-    def __init__(self, coordinator, entry_id: str) -> None:
+    def __init__(self, coordinator: McCoordinator, entry_id: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry_id}_own_recipes"
 
     @property
     def native_value(self) -> int:
-        return self.coordinator.data.get("own_recipes", 0)
+        return int(self.coordinator.data.get("own_recipes", 0))
 
 
 class McLiveCookState(McLiveEntity, SensorEntity):
     """Was das Gerät gerade tut (aus ``commandType``)."""
 
-    _attr_icon = "mdi:pot-steam"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "cook_state")
 
     @property
@@ -112,7 +123,7 @@ class McLiveCookState(McLiveEntity, SensorEntity):
         # Nur Gesetztes zeigen – sonst stehen überall None herum.
         werte = {
             "automatic_step_end": self._device_id in self.coordinator.automatic_step_end,
-            "notification_language": "en" if self.coordinator.config_entry.data.get(CONF_REGION) == "CY" else "de",
+            "notification_language": "en" if self.coordinator.config_entry and self.coordinator.config_entry.data.get(CONF_REGION) == "CY" else "de",
             "betriebsart": st.cook_mode,
             "vorheizen": st.is_preheat or None,
             "drehrichtung": st.direction,
@@ -137,7 +148,7 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
     # The whole recipe is only for the card; keep it out of the history database.
     _unrecorded_attributes = frozenset({"all_steps", "ingredients"})
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "kitchen_status")
 
     @property
@@ -145,7 +156,7 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
         return self.status.kitchen_state if self.status else None
 
     @property
-    def extra_state_attributes(self) -> dict:
+    def extra_state_attributes(self) -> dict[str, Any]:
         if not (st := self.status):
             return {}
         step = schritt_info(self.coordinator.recipes.get(self._device_id),
@@ -163,7 +174,7 @@ class McKitchenStatus(McLiveEntity, SensorEntity):
             "all_steps": step_overview(self.coordinator.recipes.get(self._device_id), st.serving_size_id) or None,
             "remaining_seconds": st.remaining_seconds if active and st.is_countdown is True else None,
             "elapsed_seconds": st.elapsed_seconds if active and st.is_countdown is False else None,
-            "direction": {"links": "left", "rechts": "right"}.get(st.direction),
+            "direction": {"links": "left", "rechts": "right"}.get(st.direction or ""),
             "last_usable_at": self.coordinator.last_usable.get(self._device_id),
         }
         return {key: value for key, value in values.items() if value is not None}
@@ -176,7 +187,7 @@ class McLiveTargetTemperature(McLiveEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "target_temperature")
 
     @property
@@ -188,10 +199,9 @@ class McLiveSpeed(McLiveEntity, SensorEntity):
     """Rührstufe. Halbstufen sind möglich, daher Dezimalwert."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:speedometer"
     _attr_suggested_display_precision = 1
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "speed")
 
     @property
@@ -211,9 +221,8 @@ class McLiveRemaining(McLiveEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
-    _attr_icon = "mdi:timer-outline"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "remaining_time")
 
     @property
@@ -251,9 +260,8 @@ class McLiveMode(McLiveEntity, SensorEntity):
         "kneten": "knead", "warmhalten": "keep_warm", "kochen": "boil",
         "sous-vide": "sous_vide", "auftauen": "defrost", "waage": "scale", "turbo": "turbo",
     }
-    _attr_icon = "mdi:format-list-bulleted-type"
 
-    def __init__(self, live, device_id: str, *, english: bool = False) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str, *, english: bool = False) -> None:
         super().__init__(live, device_id, "device_mode")
         self._english = english
         if english:
@@ -265,7 +273,7 @@ class McLiveMode(McLiveEntity, SensorEntity):
         if (st := self.status) is None:
             return None
         mode = st.device_mode or st.cook_mode
-        return self._english_modes.get(mode) if self._english else mode
+        return self._english_modes.get(mode or "") if self._english else mode
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -278,9 +286,8 @@ class McLiveMode(McLiveEntity, SensorEntity):
 class McLiveRecipe(McLiveEntity, SensorEntity):
     """Name des laufenden Rezepts (leer beim manuellen Kochen)."""
 
-    _attr_icon = "mdi:book-open-variant"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "recipe")
 
     @property
@@ -305,10 +312,9 @@ class McLiveStep(McLiveEntity, SensorEntity):
     bei manchen Rezepten hat sie unterschiedlich viele Schritte.
     """
 
-    _attr_icon = "mdi:format-list-numbered"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "step")
 
     @property

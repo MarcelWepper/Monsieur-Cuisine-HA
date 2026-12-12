@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install test deps
-        run: pip install pytest aiohttp cryptography pyyaml jinja2
+        run: pip install pytest aiohttp cryptography pyyaml jinja2 probatio
       - name: Run tests
         run: python3 -m pytest tests -q
       - name: Check the browser helper
@@ -33,7 +33,7 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
       - name: Exercise the German and English recipe panel and kitchen card
-        run: node --test tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs tests/cooking_page_browser.cjs
+        run: node --test tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs tests/cooking_page_browser.cjs tests/recipe_ingredients_browser.cjs
 
   home-assistant:
     runs-on: ubuntu-latest
@@ -58,3 +58,7 @@ jobs:
         run: pip install pytest-homeassistant-custom-component grpcio cryptography
       - name: Setup, unload, diagnostics and config flow in Home Assistant
         run: python -m pytest tests_ha -q -o asyncio_mode=auto
+      - name: Strict typing
+        run: |
+          pip install mypy
+          mypy custom_components/monsieur_cuisine_cloud

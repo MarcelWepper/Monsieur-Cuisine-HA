@@ -12,7 +12,8 @@ from typing import Any
 try:  # Home Assistant's tool schemas moved from voluptuous to its fork probatio in 2026.10.
     import probatio
 except ImportError:  # pragma: no cover - older Home Assistant
-    import voluptuous as probatio
+    import voluptuous as probatio  # type: ignore[no-redef]  # fallback for HA < 2026.10 without probatio
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -67,14 +68,16 @@ class _McTool(llm.Tool):
     def __init__(self, entry_id: str) -> None:
         self.entry_id = entry_id
 
-    async def async_call(self, hass, tool_input, llm_context):
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: llm.ToolInput, llm_context: llm.LLMContext
+    ) -> dict[str, Any] | llm.ToolResult:
         try:
             result = await self.run(hass, llm_context, tool_input.tool_args)
         except HomeAssistantError as err:
             return llm.ToolResult(data={"error": str(err) or type(err).__name__}, error=True)
         return result if isinstance(result, dict) else {"result": result}
 
-    async def run(self, hass, llm_context, args) -> Any:
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         raise NotImplementedError
 
 
@@ -87,7 +90,7 @@ class SearchRecipes(_McTool):
         probatio.Optional("include_catalog", description="Also search the catalogue"): bool,
     })
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         found = await _call(hass, self.entry_id, llm_context, "search_recipes", {
             "query": args.get("query", ""), "include_catalog": bool(args.get("include_catalog"))})
         return _without(found, "image", "web_url")
@@ -102,7 +105,7 @@ class GetRecipe(_McTool):
         probatio.Optional("catalog", description="True for a catalogue recipe"): bool,
     })
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         recipe = await _call(hass, self.entry_id, llm_context, "get_recipe", {
             "recipe_id": args["recipe_id"], "catalog": bool(args.get("catalog"))})
         return _without(recipe, "options", "image")
@@ -119,7 +122,7 @@ class SaveRecipe(_McTool):
     })
     annotations = _WRITE
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         try:
             recipe = json.loads(args["recipe_json"])
         except ValueError as err:
@@ -139,7 +142,7 @@ class DeleteRecipe(_McTool):
     parameters = probatio.Schema({probatio.Required("recipe_id"): _RECIPE_ID})
     annotations = llm.ToolAnnotations(read_only=False, destructive=True, idempotent=True)
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "delete_recipe", {"recipe_id": args["recipe_id"]})
 
 
@@ -147,11 +150,11 @@ class GetShoppingList(_McTool):
     name = "get_shopping_list"
     description = "Read the open shopping list items: the chosen to-do list and the Monsieur Cuisine list."
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         result: dict[str, Any] = {}
         target = _shopping_list(hass, self.entry_id)
         if target:
-            listing = await hass.services.async_call(
+            listing: Any = await hass.services.async_call(
                 "todo", "get_items", {"entity_id": target, "status": "needs_action"},
                 blocking=True, return_response=True, context=llm_context.context)
             result["shopping_list"] = [
@@ -176,7 +179,7 @@ class AddToShoppingList(_McTool):
     })
     annotations = _WRITE
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         target = _shopping_list(hass, self.entry_id)
         data: dict[str, Any] = {"recipe_ids": args["recipe_ids"], "targets": ["lidl"]}
         if target and not args.get("monsieur_cuisine_list"):
@@ -188,7 +191,7 @@ class GetWeeklyPlanner(_McTool):
     name = "get_weekly_planner"
     description = "Read the recipes in the Monsieur Cuisine weekly planner."
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return _without(await _call(hass, self.entry_id, llm_context, "get_weekly_planner"), "image")
 
 
@@ -201,7 +204,7 @@ class AddToPlanner(_McTool):
     })
     annotations = _WRITE
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "add_to_weekly_planner",
                            {"recipe_id": args["recipe_id"], "date": args["date"]})
 
@@ -215,7 +218,7 @@ class MovePlanned(_McTool):
     })
     annotations = _WRITE
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "move_in_weekly_planner",
                            {"entry_id": args["entry_id"], "date": args["date"]})
 
@@ -226,7 +229,7 @@ class RemovePlanned(_McTool):
     parameters = probatio.Schema({probatio.Required("entry_id"): _RECIPE_ID})
     annotations = llm.ToolAnnotations(read_only=False, destructive=True, idempotent=True)
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "remove_from_weekly_planner",
                            {"entry_id": args["entry_id"]})
 
@@ -236,7 +239,7 @@ class GetCookingStatus(_McTool):
     description = ("What the Monsieur Cuisine Smart is cooking now: recipe, current step, its text, time "
                    "left and all steps with their settings. For 'what's next' and 'how long still'.")
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         machines = []
         registry = er.async_get(hass)
         for entity in er.async_entries_for_config_entry(registry, self.entry_id):
@@ -258,7 +261,7 @@ class OpenRecipeOnSmart(_McTool):
     parameters = probatio.Schema({probatio.Required("recipe_id"): _RECIPE_ID})
     annotations = llm.ToolAnnotations(read_only=False, destructive=False, open_world=True)
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "open_recipe_on_smart",
                            {"recipe_id": args["recipe_id"], "connect_if_needed": True}) or {"sent": True}
 
@@ -270,7 +273,7 @@ class GetFavourites(_McTool):
     parameters = probatio.Schema({probatio.Optional("list_id"): probatio.All(probatio.Coerce(int),
                                                                               probatio.Range(min=0))})
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         if "list_id" in args:
             found = await _call(hass, self.entry_id, llm_context, "list_recipes_in_list",
                                 {"list_id": args["list_id"], "page_size": 50})
@@ -291,7 +294,7 @@ class AddToFavourites(_McTool):
     })
     annotations = llm.ToolAnnotations(read_only=False, destructive=False, idempotent=True)
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         return await _call(hass, self.entry_id, llm_context, "add_recipes_to_list",
                            {"list_id": args.get("list_id", 0), "recipe_ids": [args["recipe_id"]]})
 
@@ -303,7 +306,7 @@ class LoadSkill(_McTool):
         probatio.Required("name", description="Skill slug from the available cooking skills list"): str,
     })
 
-    async def run(self, hass, llm_context, args):
+    async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
         try:
             skill = await read_skill(hass, args["name"])
         except ValueError as err:
@@ -357,7 +360,7 @@ class MonsieurCuisineAPI(llm.API):
             prompt += "\n- You cannot create, change or delete recipes here; say so if asked."
         if instructions := (options.get(CONF_AI_INSTRUCTIONS) or "").strip():
             prompt += f"\n\nThe household's own cooking preferences (follow them when changing recipes):\n{instructions}"
-        tools = [tool(self.entry_id) for tool in _tools_for(level)]
+        tools: list[llm.Tool] = [tool(self.entry_id) for tool in _tools_for(level)]
         if skills := await list_skills(self.hass):
             lines = "\n".join(
                 f"- {item['slug']}: {item['description'] or item['name']}" for item in skills
@@ -371,7 +374,7 @@ class MonsieurCuisineAPI(llm.API):
 
 
 @callback
-def sync_api(hass: HomeAssistant, entry) -> None:
+def sync_api(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Offer the tools while the option is on (the default), and withdraw them when it is off."""
     store = hass.data.setdefault(DOMAIN, {}).setdefault(_UNREGISTER, {})
     wanted = entry.options.get(CONF_AI_TOOLS, True)

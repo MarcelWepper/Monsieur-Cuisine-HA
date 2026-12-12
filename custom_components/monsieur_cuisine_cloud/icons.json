@@ -1,0 +1,122 @@
+{
+  "entity": {
+    "sensor": {
+      "recipe_request": {
+        "default": "mdi:book-open-page-variant-outline"
+      },
+      "own_recipes": {
+        "default": "mdi:chef-hat"
+      },
+      "cook_state": {
+        "default": "mdi:pot-steam"
+      },
+      "kitchen_status": {
+        "default": "mdi:pot-steam-outline"
+      },
+      "speed": {
+        "default": "mdi:speedometer"
+      },
+      "remaining_time": {
+        "default": "mdi:timer-outline"
+      },
+      "device_mode": {
+        "default": "mdi:format-list-bulleted-type"
+      },
+      "recipe": {
+        "default": "mdi:book-open-variant"
+      },
+      "step": {
+        "default": "mdi:format-list-numbered"
+      }
+    },
+    "binary_sensor": {
+      "preheat": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "scale": {
+        "default": "mdi:scale"
+      }
+    },
+    "calendar": {
+      "weekly_planner": {
+        "default": "mdi:calendar-week"
+      }
+    },
+    "todo": {
+      "shopping_list": {
+        "default": "mdi:cart"
+      }
+    }
+  },
+  "services": {
+    "open_recipe_on_smart": {
+      "service": "mdi:send"
+    },
+    "send_recipe": {
+      "service": "mdi:import"
+    },
+    "copy_shopping_list": {
+      "service": "mdi:content-copy"
+    },
+    "list_recipe_lists": {
+      "service": "mdi:format-list-bulleted"
+    },
+    "create_recipe_list": {
+      "service": "mdi:playlist-plus"
+    },
+    "rename_recipe_list": {
+      "service": "mdi:rename"
+    },
+    "delete_recipe_list": {
+      "service": "mdi:playlist-remove"
+    },
+    "list_recipes_in_list": {
+      "service": "mdi:view-list"
+    },
+    "add_recipes_to_list": {
+      "service": "mdi:heart-plus"
+    },
+    "remove_recipes_from_list": {
+      "service": "mdi:heart-minus"
+    },
+    "search_recipes": {
+      "service": "mdi:magnify"
+    },
+    "get_recipe": {
+      "service": "mdi:book-open-variant"
+    },
+    "save_recipe": {
+      "service": "mdi:content-save"
+    },
+    "delete_recipe": {
+      "service": "mdi:delete"
+    },
+    "repair_recipe": {
+      "service": "mdi:wrench"
+    },
+    "get_shopping_list": {
+      "service": "mdi:cart"
+    },
+    "add_to_shopping_list": {
+      "service": "mdi:cart-plus"
+    },
+    "clear_shopping_list": {
+      "service": "mdi:cart-remove"
+    },
+    "get_weekly_planner": {
+      "service": "mdi:calendar-week"
+    },
+    "add_to_weekly_planner": {
+      "service": "mdi:calendar-plus"
+    },
+    "move_in_weekly_planner": {
+      "service": "mdi:calendar-arrow-right"
+    },
+    "remove_from_weekly_planner": {
+      "service": "mdi:calendar-remove"
+    },
+    "set_recipe_cover": {
+      "service": "mdi:image-edit"
+    }
+  }
+}

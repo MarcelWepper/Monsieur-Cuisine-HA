@@ -9,6 +9,8 @@ header line, the console line or just the code.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import base64
 import json
 import re
@@ -35,7 +37,8 @@ def code_from_paste(text: str) -> tuple[str | None, str | None]:
     return None, None
 
 
-def decode_state(state: str) -> dict:
+def decode_state(state: str) -> dict[str, Any]:
     """Decode the ``state`` this integration sent to Lidl (base64url JSON)."""
     pad = state + "=" * (-len(state) % 4)
-    return json.loads(base64.urlsafe_b64decode(pad.encode()).decode())
+    decoded: dict[str, Any] = json.loads(base64.urlsafe_b64decode(pad.encode()).decode())
+    return decoded

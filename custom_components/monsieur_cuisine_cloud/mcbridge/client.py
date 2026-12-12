@@ -82,7 +82,8 @@ class TokenAuth:
         async with self._lock:
             if not self.access_token or time.time() > self.expires_at - 300:
                 await self._refresh()
-            return self.access_token  # type: ignore[return-value]
+            assert self.access_token is not None  # _refresh sets it or raises
+            return self.access_token
 
     async def _refresh(self) -> None:
         data = {"refresh_token": self.refresh_token, "client_id": CLIENT_ID, "grant_type": "refresh_token"}
@@ -123,7 +124,8 @@ class JwtAuth:
         async with self._lock:
             if not self.access_token:
                 await self._refresh()
-            return self.access_token  # type: ignore[return-value]
+            assert self.access_token is not None  # _refresh sets it or raises
+            return self.access_token
 
     async def _refresh(self) -> None:
         from .auth import McAuthError as RefreshError, refresh_jwt
@@ -149,10 +151,13 @@ class McClient:
         self._auth = auth
         self.language = language
         self._last_call = 0.0
+        # Favourite recipes cache: (monotonic time, rows), and the last failure (time, error).
+        self._favorites: tuple[float, list[dict[str, Any]]] | None = None
+        self._favorites_failed: tuple[float, Exception] | None = None
         # Server RSA key for the encrypted companion routes; fetched once per client.
         self._public_key: str | None = None
 
-    async def _request(self, method: str, path: str, *, params: dict | None = None,
+    async def _request(self, method: str, path: str, *, params: dict[str, Any] | None = None,
                        json: Any = None, retry_auth: bool = True,
                        command_token: str | None = None, extra_headers: dict[str, str] | None = None) -> Any:
         wait = MIN_INTERVAL_S - (time.monotonic() - self._last_call)
@@ -172,7 +177,8 @@ class McClient:
             if not device_command:
                 raise ValueError("A device token is only valid for a Smart request")
             headers["X-Command-Token"] = command_token
-        request_options = {"allow_redirects": False, "timeout": aiohttp.ClientTimeout(total=12)} if device_command else {}
+        request_options: dict[str, Any] = (
+            {"allow_redirects": False, "timeout": aiohttp.ClientTimeout(total=12)} if device_command else {})
         async with self._session.request(method, f"{API_BASE}/{path.lstrip('/')}", params=params,
                                          json=json, headers=headers, **request_options) as resp:
             if device_command:
@@ -209,7 +215,8 @@ class McClient:
     # --- Gerät --------------------------------------------------------------
     async def get_devices(self) -> list[dict[str, Any]]:
         data = await self._request("GET", "api/v1/users/devices")
-        return data.get("devices", [])
+        devices: list[dict[str, Any]] = data.get("devices", [])
+        return devices
 
     async def pair_smart(self, code: dict[str, str]) -> str:
         """Submit a fresh, physically scanned challenge for this account's Smart."""
@@ -218,7 +225,7 @@ class McClient:
                    for d in await self.get_devices()):
             raise ValueError("The scanned Smart does not belong to this account")
         reply = await self._request("POST", _DEVICE_COMMAND_PATH,
-                                    json=pairing_request(code, self._auth.companion_app_id))
+                                    json=pairing_request(code, self._companion_id()))
         if not isinstance(reply, dict) or reply.get("DeviceId") != device_id:
             raise ValueError("Pairing response did not identify the scanned Smart")
         token = reply.get("IotCommandToken")
@@ -229,38 +236,47 @@ class McClient:
     async def connect_smart(self, device_id: str, token: str) -> None:
         """Request the paired Smart's active companion connection once."""
         await self._request("POST", _DEVICE_COMMAND_PATH, command_token=token,
-                            json=connect_request(device_id, self._auth.companion_app_id))
+                            json=connect_request(device_id, self._companion_id()))
 
     async def open_recipe(self, device_id: str, token: str, recipe_id: int, title: str) -> None:
         """Request one recipe confirmation on the Smart."""
         await self._request("POST", _DEVICE_COMMAND_PATH, command_token=token,
-                            json=open_recipe_request(device_id, self._auth.companion_app_id,
+                            json=open_recipe_request(device_id, self._companion_id(),
                                                      recipe_id, title, self.language))
 
     # --- Eigene Rezepte -----------------------------------------------------
     async def list_own_recipes(self, page: int = 1, size: int = 50, query: str = "") -> dict[str, Any]:
         params = {"size": size, "page": page, "sortBy[0][field]": "lastUpdated",
                   "sortBy[0][direction]": "DESC", "q": query}
-        return await self._request("GET", "api/v3/auth/user/recipes", params=params)
+        own: dict[str, Any] = await self._request("GET", "api/v3/auth/user/recipes", params=params)
+        return own
 
-    def localized(self, language):
+    def _companion_id(self) -> str:
+        """The app identity of the signed-in account (only the app sign-in has one)."""
+        if not isinstance(self._auth, JwtAuth):
+            raise ValueError("This request needs the app sign-in")
+        return self._auth.companion_app_id
+
+    def localized(self, language: str) -> McClient:
         """A separate reader using the same account without changing its active locale."""
         return McClient(self._session, self._auth, language=language)
 
-    async def search_catalog(self, query, page):
-        return await self._request("GET", f"api/v1/recipes/search/page/{page}/size/30", params={"q": query})
+    async def search_catalog(self, query: str, page: int) -> dict[str, Any]:
+        found: dict[str, Any] = await self._request("GET", f"api/v1/recipes/search/page/{page}/size/30", params={"q": query})
+        return found
 
-    async def favorite_recipes(self):
+    async def favorite_recipes(self) -> list[dict[str, Any]]:
         """Recipes in the favourites list (list 0), cached for two minutes.
 
         The website's and the old app's plain routes refused this client (HTTP 422/500/400,
         30 November 2026). The companion app's encrypted list route works (10 December 2026).
         After a failure the next attempt waits ten minutes, so a search is not slowed by it.
         """
-        cached = getattr(self, "_favorites", None)
+        cached = self._favorites
         if cached and time.monotonic() - cached[0] < 120:
-            return cached[1]
-        failed = getattr(self, "_favorites_failed", None)
+            rows: list[dict[str, Any]] = cached[1]
+            return rows
+        failed = self._favorites_failed
         if failed and time.monotonic() - failed[0] < 600:
             raise failed[1]
         try:
@@ -284,11 +300,13 @@ class McClient:
         With ``web`` the request says it comes from the website; only then does the
         cloud fill in the names of the ingredients.
         """
-        extra = {"extra_headers": {"device-type": "web"}} if web else {}
-        return (await self._request("GET", f"api/v2/recipes/{recipe_id}", **extra))["recipe"]
+        extra: dict[str, Any] = {"extra_headers": {"device-type": "web"}} if web else {}
+        recipe: dict[str, Any] = (await self._request("GET", f"api/v2/recipes/{recipe_id}", **extra))["recipe"]
+        return recipe
 
     async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
-        return (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]
+        recipe: dict[str, Any] = (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]
+        return recipe
 
     async def get_recipe_for_display(self, recipe_id: int) -> dict[str, Any]:
         """Resolve a catalogue recipe or a privately published recipe owned by this account."""
@@ -315,13 +333,15 @@ class McClient:
                                      timeout=aiohttp.ClientTimeout(total=25)) as response:
             if not 200 <= response.status < 300:
                 raise ValueError("Cover upload failed")
-        return ticket["mediaId"]
+        return int(ticket["mediaId"])
 
     async def create_recipe(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return (await self._request("POST", "api/v3/auth/user/recipes/", json=payload))["recipe"]
+        created: dict[str, Any] = (await self._request("POST", "api/v3/auth/user/recipes/", json=payload))["recipe"]
+        return created
 
     async def update_recipe(self, recipe_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-        return (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
+        updated: dict[str, Any] = (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
+        return updated
 
     async def trash_recipe(self, recipe_id: int) -> None:
         """Move an own recipe to the trash, as the website's delete button does."""
@@ -356,7 +376,7 @@ class McClient:
     async def clear_shopping_list(self) -> None:
         await self._request("DELETE", "api/v1/users/shoppingList")
 
-    async def get_shopping_list(self) -> dict:
+    async def get_shopping_list(self) -> dict[str, Any]:
         data = await self._request("GET", "api/v1/users/shoppingList")
         keys = ("shoppingListRecipes", "shoppingListCustomItems")
         if (not isinstance(data, dict) or not any(key in data for key in keys)
@@ -364,7 +384,7 @@ class McClient:
             raise McApiError(200, message="Unexpected shopping list response")
         return data
 
-    async def get_weekly_planner(self, start_ts: int, end_ts: int) -> dict:
+    async def get_weekly_planner(self, start_ts: int, end_ts: int) -> dict[str, Any]:
         data = await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")
         if not isinstance(data, dict) or not isinstance(data.get("weeklyPlanner"), list):
             raise McApiError(200, message="Unexpected weekly planner response")
@@ -375,12 +395,12 @@ class McClient:
         await self._request("POST", "api/v1/users/weeklyPlanner",
                             json={"recipeId": recipe_id, "plannedTime": f"{day.isoformat()} 00:00:00"})
 
-    async def change_planned(self, entries: list[dict]) -> None:
+    async def change_planned(self, entries: list[dict[str, Any]]) -> None:
         """Move (``plannedTime`` and ``status`` True) or remove (``status`` False) planner entries by entry id."""
         await self._request("PATCH", "api/v1/users/weeklyPlanner", json=entries)
 
     # --- Custom recipe lists & favourites ----------------------------------
-    async def _request_encrypted(self, method: str, path: str, *, params: dict | None = None,
+    async def _request_encrypted(self, method: str, path: str, *, params: dict[str, Any] | None = None,
                                  body: Any = None) -> Any:
         """Call one of the companion app's ``api/encrypt/...`` routes.
 
@@ -405,7 +425,7 @@ class McClient:
         return data
 
     async def _request_bookmarks(self, method: str, path: str, *,
-                                 params: dict | None = None, json: Any = None) -> Any:
+                                 params: dict[str, Any] | None = None, json: Any = None) -> Any:
         try:
             return await self._request(method, path, params=params, json=json,
                                        extra_headers=WEB_APP_HEADERS)
@@ -493,7 +513,7 @@ class McClient:
             return await self._bookmark_page({"filters[listId]": int(list_id), **params}, page, page_size)
         # Without a list filter the route answers with every saved recipe of every list
         # (getAllCustomBookmarkRecipeDetails). Keep the favourites and page them here.
-        rows: list = []
+        rows: list[Any] = []
         for number in range(1, 21):
             data = await self._bookmark_page(params, number, 30)
             batch = data.get("bookmarks", data.get("recipes"))
@@ -509,7 +529,7 @@ class McClient:
         return {"bookmarks": favourites[(int(page) - 1) * size:int(page) * size], "total": len(favourites),
                 "totalPage": max(1, -(-len(favourites) // size)), "currentPage": int(page)}
 
-    async def _bookmark_page(self, params: dict, page: int, page_size: int) -> dict[str, Any]:
+    async def _bookmark_page(self, params: dict[str, Any], page: int, page_size: int) -> dict[str, Any]:
         path = f"api/encrypt/v3/bookmarks/recipe/details/page/{int(page)}/size/{int(page_size)}"
         data = await self._request_encrypted("GET", path, params=params)
         return data if isinstance(data, dict) else {"items": data}
@@ -528,7 +548,7 @@ class McClient:
                 continue
             ids = [info.get("listId") for info in row.get("listInfo") or []
                    if isinstance(info, dict) and info.get("listId") is not None]
-            result[int(row["translationId"])] = ids or [DEFAULT_LIST_ID]
+            result[int(row["translationId"])] = [int(i) for i in ids if i is not None] or [DEFAULT_LIST_ID]
         return result
 
     async def add_recipes_to_list(self, translation_ids: list[int],

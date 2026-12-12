@@ -23,7 +23,7 @@ are merged. Owner: Marcel (@MarcelWepper). Write commits and docs in English.
 ## Test
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest aiohttp cryptography grpcio pyyaml jinja2
+python3 -m venv .venv && .venv/bin/pip install pytest aiohttp cryptography grpcio pyyaml jinja2 probatio
 .venv/bin/python -m pytest tests -q
 uv venv -p 3.14 .havenv && uv pip install -p .havenv/bin/python pytest-homeassistant-custom-component grpcio cryptography pyyaml jinja2
 .havenv/bin/python -m pytest tests_ha -q -o asyncio_mode=auto

@@ -6,6 +6,9 @@ the live status came through. Pairing is also needed to open recipes on it.
 """
 from __future__ import annotations
 
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
@@ -17,7 +20,7 @@ def _issue_id(entry_id: str, device_id: str) -> str:
 
 
 @callback
-def sync_pairing_issues(hass: HomeAssistant, entry, devices: dict) -> None:
+def sync_pairing_issues(hass: HomeAssistant, entry: ConfigEntry, devices: dict[str, Any] | None) -> None:
     """Create a notice per unpaired Smart and remove it once the Smart is paired."""
     paired = entry.data.get(CONF_SMART_PAIRINGS) or {}
     for device_id, device in (devices or {}).items():
@@ -38,7 +41,7 @@ def sync_pairing_issues(hass: HomeAssistant, entry, devices: dict) -> None:
 
 
 @callback
-def remove_pairing_issues(hass: HomeAssistant, entry) -> None:
+def remove_pairing_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Drop this account's notices (on unload or removal)."""
     registry = ir.async_get(hass)
     prefix = f"smart_not_paired_{entry.entry_id}_"

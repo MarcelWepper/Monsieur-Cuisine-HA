@@ -664,12 +664,12 @@
           "ai_tools": "Rezept-Werkzeuge für KI-Assistenten anbieten",
           "ai_access": "Was Assistenten dürfen",
           "ai_instructions": "Deine Kochvorlieben",
-          "chat_agent": "Agent für den Tab Kochbot"
+          "chat_agent": "Agent für den Tab Bot"
         },
         "data_description": {
           "ai_access": "Jede Stufe enthält die darüber.",
           "ai_instructions": "Geht an jeden Assistenten, der die Werkzeuge nutzt, zum Beispiel: Hackfleisch 7 Minuten anbraten. Was von Hand geschnitten wird, heißt „bereits geschnitten“.",
-          "chat_agent": "Der Gesprächsagent, mit dem der Tab Kochbot im Panel startet. Wähle einen, bei dem unter KI-Werkzeuge Monsieur Cuisine angehakt ist."
+          "chat_agent": "Der Gesprächsagent, mit dem der Tab Bot im Panel startet. Wähle einen, bei dem unter KI-Werkzeuge Monsieur Cuisine angehakt ist."
         }
       },
       "shopping": {

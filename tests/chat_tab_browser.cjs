@@ -73,7 +73,7 @@ for (const language of ["en", "de"]) {
 
     // The tab opens the newest chat, with the agent it used.
     await page.locator("[data-page=chat][aria-current=page]").waitFor();
-    assert.equal(await page.locator("[data-page=chat]").textContent(), de ? "Kochbot" : "Cooking bot");
+    assert.equal(await page.locator("[data-page=chat]").textContent(), "Bot");
     await el("chatLog").getByText("Lauch, Hack, Brühe.").waitFor();
     assert.deepEqual(await bubbles(), ["Zutaten Lauchsuppe?", "Lauch, Hack, Brühe."]);
     assert.equal(await el("chatAgent").inputValue(), "conversation.koch");
@@ -93,6 +93,26 @@ for (const language of ["en", "de"]) {
     assert.equal(sent[0].agent_id, "conversation.koch");
     assert.equal(sent[0].account, "A");
 
+    // A long chat scrolls inside its own box; the page itself does not grow with it.
+    await page.evaluate(() => {
+      const log = document.querySelector("mc-recipe-panel").shadowRoot.getElementById("chatLog");
+      for (let i = 0; i < 40; i++) {
+        const bubble = document.createElement("div");
+        bubble.className = "bubble assistant";
+        bubble.textContent = "Zeile " + i + " " + "Text ".repeat(20);
+        log.append(bubble);
+      }
+      log.scrollTop = log.scrollHeight;
+    });
+    const box = await page.evaluate(() => {
+      const log = document.querySelector("mc-recipe-panel").shadowRoot.getElementById("chatLog");
+      return {scrolls: log.scrollHeight > log.clientHeight + 200, height: log.clientHeight, atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 2,
+        page: document.documentElement.scrollHeight <= window.innerHeight + 400};
+    });
+    assert.equal(box.scrolls, true);
+    assert.equal(box.atEnd, true);
+    assert.ok(box.height < 800, "the chat box is shorter than the screen");
+    await el("chatNew").click();
     // A new chat starts empty and becomes its own entry; Shift+Enter writes a new line.
     await el("chatNew").click();
     assert.equal(await el("chatLog").locator(".hint").count(), 1);

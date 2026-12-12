@@ -11,6 +11,9 @@ the list together with its recipe (panel, "By recipe"), as in the app.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.config_entries import ConfigEntry
@@ -22,8 +25,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DATA_ACCOUNT, DOMAIN
 from .coordinator import McAccountCoordinator
 from .entity import main_device_id
-from .mcbridge.account import shopping_entries
-from .mcbridge.client import McApiError
+from .mcbridge.account import ShoppingEntry, shopping_entries
+from .mcbridge.client import McApiError, McClient
 
 import aiohttp
 
@@ -42,10 +45,9 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
     _attr_has_entity_name = True
     _attr_supported_features = TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.DELETE_TODO_ITEM
     _attr_translation_key = "shopping_list"
-    _attr_icon = "mdi:cart"
 
     def __init__(self, coordinator: McAccountCoordinator, entry_id: str,
-                 device_id: str | None = None, client=None) -> None:
+                 device_id: str | None = None, client: McClient | None = None) -> None:
         super().__init__(coordinator)
         self._client = client
         self._attr_unique_id = f"{entry_id}_shopping_list"
@@ -70,7 +72,7 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
             for e in shopping_entries(shopping)
         ]
 
-    def _entry(self, uid: str | None):
+    def _entry(self, uid: str | None) -> ShoppingEntry | None:
         shopping = (self.coordinator.data or {}).get("shopping")
         found = next((e for e in shopping_entries(shopping) if uid and e.uid == uid), None)
         if found is None or not found.refs:
@@ -79,20 +81,24 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         entry = self._entry(item.uid)
+        client = self._client
+        assert client is not None and entry is not None  # _entry raises for unknown lines
         if item.summary is not None and item.summary != entry.summary:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_rename_unsupported")
         ticked = item.status == TodoItemStatus.COMPLETED
         if ticked != entry.ticked:
-            await self._write([(self._client.tick_custom_item, ref[1], ticked) if ref[0] == "c"
-                               else (self._client.tick_shopping_row, ref[1], ref[2], ticked) for ref in entry.refs])
+            await self._write([(client.tick_custom_item, ref[1], ticked) if ref[0] == "c"
+                               else (client.tick_shopping_row, ref[1], ref[2], ticked) for ref in entry.refs])
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
-        entries = [self._entry(uid) for uid in uids]
+        client = self._client
+        entries = [entry for uid in uids if (entry := self._entry(uid)) is not None]
+        assert client is not None
         if any(ref[0] != "c" for entry in entries for ref in entry.refs):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_delete_recipe_line")
-        await self._write([(self._client.delete_custom_item, ref[1]) for entry in entries for ref in entry.refs])
+        await self._write([(client.delete_custom_item, ref[1]) for entry in entries for ref in entry.refs])
 
-    async def _write(self, calls) -> None:
+    async def _write(self, calls: Sequence[tuple[Any, ...]]) -> None:
         # Refresh right away (not debounced) so a quick second tick sees the new state.
         try:
             for call, *args in calls:

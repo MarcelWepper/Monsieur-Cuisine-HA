@@ -1,12 +1,16 @@
 """Create, read and save own recipes for the panel's four-step editor."""
+from __future__ import annotations
+
 from dataclasses import asdict
+from typing import Any
 
 import aiohttp
 import voluptuous as vol
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
-from .mcbridge.client import McApiError
+from .mcbridge.client import McApiError, McClient
 from .mcbridge.cover import default_cover, jpeg_bytes
 from .mcbridge.models import (CATEGORIES_DE, CATEGORIES_EN, COMPLEXITY_DE, COMPLEXITY_EN, MAX_SPEED, MAX_TITLE,
                               Ingredient, IngredientGroup, MachineSetting, Recipe, Step)
@@ -14,11 +18,11 @@ from .mcbridge.payload import STATUS_DRAFT, STATUS_PRIVATE, build_payload, recip
 from .mcbridge.translator import map_ingredient, split_amounts
 
 
-def _text(limit, minimum=0):
+def _text(limit: int, minimum: int = 0) -> vol.All:
     return vol.All(str, vol.Length(min=minimum, max=limit))
 
 
-def _number(maximum, minimum=0):
+def _number(maximum: int, minimum: int = 0) -> vol.All:
     return vol.All(vol.Coerce(int), vol.Range(min=minimum, max=maximum))
 
 
@@ -50,7 +54,7 @@ UNITS_DE = ("g", "El", "Tl", "Prise", "Prisen", "Msp.", "Stück")
 UNITS_EN = ("g", "tbsp", "tsp", "pinch", "pinches", "punnet", "punnets")
 
 
-def options(language) -> dict:
+def options(language: str | None) -> dict[str, Any]:
     """Choices of the editor; the identifiers differ per catalogue language."""
     english = str(language or "").startswith("en")
     levels = COMPLEXITY_EN if english else COMPLEXITY_DE
@@ -63,7 +67,7 @@ def options(language) -> dict:
     }
 
 
-def _ingredient(item, language) -> Ingredient:
+def _ingredient(item: dict[str, Any], language: str) -> Ingredient:
     amount = item["amount"].strip()
     if amount.count(",") == 1 and amount.replace(",", "").isdigit():
         amount = amount.replace(",", ".")
@@ -73,7 +77,7 @@ def _ingredient(item, language) -> Ingredient:
     return Ingredient(name=item["name"], amount=amount, unit=item["unit"])
 
 
-def apply(recipe, data) -> Recipe:
+def apply(recipe: Recipe, data: dict[str, Any]) -> Recipe:
     """Put the editor's fields on a recipe; fields it did not send stay as they are."""
     for key in ("title", "description", "servings", "serving_unit", "preparation_min", "ready_in_min"):
         setattr(recipe, key, data[key])
@@ -98,7 +102,7 @@ def apply(recipe, data) -> Recipe:
     return recipe
 
 
-def _check_private(recipe) -> None:
+def _check_private(recipe: Recipe) -> None:
     """The manufacturer refuses a private recipe that is missing one of these."""
     if recipe.preparation_min < 1 or recipe.ready_in_min < 1:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_times_required")
@@ -106,7 +110,7 @@ def _check_private(recipe) -> None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="private_needs_content")
 
 
-def _images(msg):
+def _images(msg: dict[str, Any]) -> dict[str, bytes] | None:
     """The chosen photo in both sizes, or None."""
     cover = msg.get("private_cover")
     if cover is None:
@@ -117,26 +121,27 @@ def _images(msg):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_cover") from err
 
 
-async def _upload(client, images) -> dict:
+async def _upload(client: McClient, images: dict[str, bytes]) -> dict[str, Any]:
     return {field: await client.upload_cover(images[role], role)
             for role, field in (("details", "detailsImage"), ("thumbnail", "thumbnail"))}
 
 
-def _attach(payload, images, generated=False) -> None:
+def _attach(payload: dict[str, Any], images: dict[str, Any], generated: bool = False) -> None:
     for field, image in images.items():
         if image:
             payload[field] = {"landscapeMediaId": image, "portraitMediaId": None,
                               "portraitIsAiGenerated": generated, "landscapeIsAiGenerated": generated}
 
 
-def _validated(msg):
+def _validated(msg: dict[str, Any]) -> dict[str, Any]:
     try:
-        return RECIPE(msg.get("recipe") or {})
+        validated: dict[str, Any] = RECIPE(msg.get("recipe") or {})
+        return validated
     except vol.Invalid as err:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid") from err
 
 
-async def _create(hass, client, msg):
+async def _create(hass: HomeAssistant, client: McClient, msg: dict[str, Any]) -> dict[str, Any]:
     """A new recipe: store it as a draft first, then add the picture and make it private."""
     data = _validated(msg)
     english = client.language.startswith("en")
@@ -156,7 +161,7 @@ async def _create(hass, client, msg):
         recipe_id = (await client.create_recipe(build_payload(recipe, status=STATUS_DRAFT)))["id"]
     except (McApiError, ValueError, KeyError, TypeError, aiohttp.ClientError, TimeoutError) as err:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_save_failed") from err
-    status = STATUS_DRAFT
+    status: Any = STATUS_DRAFT
     # The recipe exists from here on. Report a later failure instead of raising,
     # so that another tap does not create it a second time.
     complete = True
@@ -175,7 +180,7 @@ async def _create(hass, client, msg):
     return {"recipe_id": recipe_id, "status": status, "complete": complete}
 
 
-def rewrite_would_lose(stored) -> bool:
+def rewrite_would_lose(stored: dict[str, Any]) -> bool:
     """Saving rewrites the whole recipe; refuse when that would drop parts of it.
 
     Recipes from the manufacturer's editor can hold more than we rebuild: several portion
@@ -189,14 +194,14 @@ def rewrite_would_lose(stored) -> bool:
                for size in sizes for step in size.get("steps") or [])
 
 
-def media_id(image):
+def media_id(image: dict[str, Any] | None) -> Any:
     image = image or {}
     return (image.get("landscapeMedia") or {}).get("id") or image.get("landscapeMediaId")
 
 
-def editable_view(stored) -> dict:
+def editable_view(stored: dict[str, Any]) -> dict[str, Any]:
     recipe = recipe_from_api(stored)
-    view = {key: value for key, value in asdict(recipe).items() if key in (
+    view: dict[str, Any] = {key: value for key, value in asdict(recipe).items() if key in (
         "title", "description", "servings", "serving_unit", "preparation_min", "ready_in_min", "groups", "steps",
         "complexity_id", "category_ids")}
     view["status"] = stored.get("status")
@@ -205,7 +210,7 @@ def editable_view(stored) -> dict:
     return view
 
 
-async def edit_command(hass, client, msg):
+async def edit_command(hass: HomeAssistant, client: McClient, msg: dict[str, Any]) -> dict[str, Any]:
     """recipe_new and recipe_get fill the editor; recipe_create, recipe_save and recipe_delete write."""
     if msg["action"] == "recipe_new":
         return {"options": options(client.language),
@@ -246,7 +251,8 @@ async def edit_command(hass, client, msg):
         images = {field: media_id(stored.get(field)) for field in ("detailsImage", "thumbnail")}
         replaced = bool(chosen or msg.get("new_cover") or (msg.get("private") and not all(images.values())))
         if replaced:
-            images = await _upload(client, chosen or await hass.async_add_executor_job(default_cover))
+            upload_images = chosen if chosen is not None else await hass.async_add_executor_job(default_cover)
+            images = await _upload(client, upload_images)
         old = stored.get("detailsImage") or {}
         _attach(payload, images, False if replaced else bool(old.get("landscapeIsAiGenerated")))
         await client.update_recipe(recipe_id, payload)

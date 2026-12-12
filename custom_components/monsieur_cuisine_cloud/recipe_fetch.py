@@ -6,11 +6,13 @@ local one when the connection is made.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import ipaddress
 import socket
 
 import aiohttp
-from aiohttp.abc import AbstractResolver
+from aiohttp.abc import AbstractResolver, ResolveResult
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from yarl import URL
@@ -47,7 +49,7 @@ class PublicResolver(AbstractResolver):
     def __init__(self) -> None:
         self._inner = aiohttp.ThreadedResolver()
 
-    async def resolve(self, host, port=0, family=socket.AF_INET):
+    async def resolve(self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET) -> list[ResolveResult]:
         found = [info for info in await self._inner.resolve(host, port, family) if address_allowed(info["host"])]
         if not found:
             raise OSError(f"{host} has no public address")
@@ -69,7 +71,7 @@ async def check_public(hass: HomeAssistant, url: str) -> None:
         infos = await hass.loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError) as err:
         raise _refused("recipe_page_unavailable") from err
-    if not infos or not all(address_allowed(info[4][0]) for info in infos):
+    if not infos or not all(address_allowed(str(info[4][0])) for info in infos):
         raise _refused("recipe_page_not_public")
 
 

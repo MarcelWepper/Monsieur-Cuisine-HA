@@ -4,6 +4,20 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.17.1] – 2026-12-12
+
+- **Panel:** the fifth tab is called **Bot** (short enough for a phone's tab bar). Its chat now
+  scrolls inside its own box instead of making the page longer; new messages scroll to the end.
+- **Ingredients of a dish.** Tap a recipe in the panel and a folded **Ingredients** list opens under
+  it, with every amount (own recipes, catalogue and favourites). The list is fetched when you open it.
+- **Quality scale:** an appliance added to the account later gets its entities on the next poll,
+  without a reload; an appliance that leaves the account is removed from the device registry (an
+  empty or failed answer removes nothing). Icons moved to `icons.json` (entities and actions). The
+  sign-in dialog is tested in the Home Assistant harness end to end (duplicate account, wrong code,
+  browser helper, paste, reauth, reconfigure): `config_flow.py` is at 100 % coverage.
+- **Strict typing:** the whole integration passes `mypy --strict` (`mypy.ini`, checked in CI) and ships
+  `py.typed`. Schemas use `probatio`, Home Assistant's own validation library since 2026.10.
+
 ## [1.17.0] – 2026-12-12
 
 - **Ingredients while cooking.** The kitchen status card has a folded **Ingredients (n)** list with

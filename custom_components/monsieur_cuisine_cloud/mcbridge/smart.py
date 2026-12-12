@@ -1,6 +1,8 @@
 """Pair a Smart using its displayed challenge and request a recipe on its display."""
 from __future__ import annotations
 
+from typing import Any
+
 import base64
 import binascii
 import json
@@ -35,7 +37,7 @@ def _decode(value: str) -> bytes:
     return base64.b64decode("".join(value.split()), validate=True)
 
 
-def pairing_request(code: dict[str, str], companion_id: str) -> dict:
+def pairing_request(code: dict[str, str], companion_id: str) -> dict[str, Any]:
     key, iv = _decode(code["aesKey"]), _decode(code["iv"])
 
     def encrypt_identity(value: str) -> str:
@@ -56,7 +58,7 @@ def pairing_request(code: dict[str, str], companion_id: str) -> dict:
     }
 
 
-def connect_request(device_id: str, companion_id: str) -> dict:
+def connect_request(device_id: str, companion_id: str) -> dict[str, Any]:
     """Fields emitted by the companion's paired Smart connection request model."""
     return {
         "Command": "CONNECT",
@@ -70,7 +72,7 @@ def connect_request(device_id: str, companion_id: str) -> dict:
 
 
 def open_recipe_request(device_id: str, companion_id: str, recipe_id: int,
-                        title: str, language: str) -> dict:
+                        title: str, language: str) -> dict[str, Any]:
     recipe = {"RecipeId": recipe_id, "RecipeName": title, "language": language}
     # Both the recipe and the enclosing execute information are JSON strings
     # on the wire. The companion's request model serialises the latter too.

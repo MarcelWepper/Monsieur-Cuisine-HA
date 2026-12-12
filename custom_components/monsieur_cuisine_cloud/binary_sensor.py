@@ -1,13 +1,16 @@
 """Verbindungsstatus des Geräts zur Cloud (Diagnose)."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DATA_LIVE, DOMAIN, LIVE_MODELS
+from .coordinator import McCoordinator, McLiveCoordinator
 from .entity import McDeviceEntity, McLiveEntity
 
 # Data comes from coordinators; no per-entity update limit needed.
@@ -19,13 +22,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 
-    entities: list[BinarySensorEntity] = [
-        McCloudConnection(coordinator, dev_id, live) for dev_id in coordinator.data["devices"]
-    ]
-    for dev_id, dev in coordinator.data["devices"].items():
-        if any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
-            entities += [McLivePreheat(live, dev_id), McLiveScale(live, dev_id)]
-    add(entities)
+    known: set[str] = set()
+
+    def new_entities() -> list[BinarySensorEntity]:
+        entities: list[BinarySensorEntity] = []
+        for dev_id, dev in coordinator.data["devices"].items():
+            if dev_id in known:
+                continue
+            known.add(dev_id)
+            entities.append(McCloudConnection(coordinator, dev_id, live))
+            if any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
+                entities += [McLivePreheat(live, dev_id), McLiveScale(live, dev_id)]
+        return entities
+
+    add(new_entities())
+
+    @callback
+    def add_new_devices() -> None:
+        if entities := new_entities():
+            add(entities)
+
+    # An appliance added to the account later gets its entities without a reload.
+    entry.async_on_unload(coordinator.async_add_listener(add_new_devices))
 
 
 class McCloudConnection(McDeviceEntity, BinarySensorEntity):
@@ -35,7 +53,7 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator, device_id: str, live) -> None:
+    def __init__(self, coordinator: McCoordinator, device_id: str, live: McLiveCoordinator) -> None:
         super().__init__(coordinator, device_id)
         self._live = live
         self._attr_unique_id = f"{device_id}_cloud_connection"
@@ -50,11 +68,12 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self._live.connection_state(self._device_id, self.device.get("iotConnectionStatus"),
-                                           self.coordinator.data.get("polled_at"))
+        state: bool | None = self._live.connection_state(self._device_id, self.device.get("iotConnectionStatus"),
+                                                         self.coordinator.data.get("polled_at"))
+        return state
 
     @property
-    def extra_state_attributes(self) -> dict:
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {
             "list_status": self.device.get("iotConnectionStatus"),
             "list_polled_at": self.coordinator.data.get("polled_at"),
@@ -77,9 +96,8 @@ class McLivePreheat(McLiveEntity, BinarySensorEntity):
     """
 
     _attr_device_class = BinarySensorDeviceClass.HEAT
-    _attr_icon = "mdi:thermometer-chevron-up"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "preheat")
 
     @property
@@ -93,9 +111,8 @@ class McLiveScale(McLiveEntity, BinarySensorEntity):
     Das Gewicht selbst überträgt der Dienst nicht – nur, dass gewogen wird.
     """
 
-    _attr_icon = "mdi:scale"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live: McLiveCoordinator, device_id: str) -> None:
         super().__init__(live, device_id, "scale")
 
     @property

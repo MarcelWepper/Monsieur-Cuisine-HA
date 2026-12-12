@@ -57,7 +57,6 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "weekly_planner"
-    _attr_icon = "mdi:calendar-week"
 
     def __init__(self, coordinator: McAccountCoordinator, client: McClient, entry_id: str,
                  device_id: str | None = None) -> None:

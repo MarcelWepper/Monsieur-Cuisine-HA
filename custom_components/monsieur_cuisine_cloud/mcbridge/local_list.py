@@ -6,6 +6,8 @@ so adding a recipe twice does not double the amount.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -18,19 +20,19 @@ MARKER = "monsieur-cuisine-recipe"
 _FIELD = re.compile(rf"^{MARKER}-(?P<name>key|amount|ids):(?P<value>[^\n]*)$", re.MULTILINE)
 
 
-def _text(value) -> str:
+def _text(value: Any) -> str:
     if isinstance(value, dict):
         value = value.get("name") or value.get("title")
     return "" if value in (None, "") else " ".join(plain(str(value)).split())
 
 
-def ingredients_of(size: dict) -> list[tuple[str, str, str]]:
+def ingredients_of(size: dict[str, Any]) -> list[tuple[str, str, str]]:
     """(amount, unit, name) of every ingredient row in a serving size.
 
     Catalogue recipes list them in ``ingredients`` and use ``ingredientGroups`` for
     headings only; own recipes keep the rows inside the groups.
     """
-    def rows(node) -> list[tuple[str, str, str]]:
+    def rows(node: Any) -> list[tuple[str, str, str]]:
         if isinstance(node, list):
             return [row for item in node for row in rows(item)]
         if not isinstance(node, dict):
@@ -50,7 +52,7 @@ _AMOUNT = re.compile(r"^(?P<amount>\d+(?:[.,/]\d+)?)\s*(?P<unit>(?:kg|g|ml|cl|l|
 _STOP = re.compile(r"\s+(?:abwiegen|einwiegen|schälen|waschen|putzen|halbieren|dazugeben|zugeben|hinzugeben|hinzufügen|zufügen|mit einem|in den|in die|in einen|in einer|zu den|geben)\b|[,;:]|(?<!P)(?<!Msp)(?<!Pck)\.(?:\s|$)")
 
 
-def lines_from_steps(size: dict) -> list[tuple[str, str, str]]:
+def lines_from_steps(size: dict[str, Any]) -> list[tuple[str, str, str]]:
     """A fallback for recipes without a readable ingredient list: amounts named in the steps."""
     rows = []
     for step in (size or {}).get("steps") or []:
@@ -107,21 +109,21 @@ def _shown(total: float, unit: str) -> tuple[str, str]:
 
 @dataclass
 class LocalPlan:
-    add: list[dict] = field(default_factory=list)     # {summary, description}
-    update: list[dict] = field(default_factory=list)  # {uid, summary, description}
+    add: list[dict[str, Any]] = field(default_factory=list)     # {summary, description}
+    update: list[dict[str, Any]] = field(default_factory=list)  # {uid, summary, description}
     unchanged: int = 0
 
 
 def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, str]]]],
-               existing: list[dict]) -> LocalPlan:
+               existing: list[dict[str, Any]]) -> LocalPlan:
     """``recipes`` are (id, title, rows); ``existing`` is what ``todo.get_items`` returns."""
-    mine: dict[str, tuple[dict, dict]] = {}
+    mine: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
     for item in existing:
         fields = {m["name"]: m["value"] for m in _FIELD.finditer(item.get("description") or "")}
         if item.get("status") != "completed" and fields.get("key", "").startswith(account + ":"):
             mine[fields["key"]] = (item, fields)
 
-    wanted: dict[str, dict] = {}
+    wanted: dict[str, dict[str, Any]] = {}
     for recipe_id, title, rows in recipes:
         for amount, unit, name in rows:
             # A heading such as "AUSSERDEM" is not something to buy.
@@ -141,7 +143,7 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
     plan = LocalPlan()
     for key, entry in sorted(wanted.items(), key=lambda pair: (
             AISLE_ORDER.index(aisle(None, pair[1]["name"])), pair[1]["name"].casefold())):
-        item, fields = mine.get(key, (None, {}))
+        current, fields = mine.get(key) or (None, {})
         ids = [value for value in fields.get("ids", "").split(",") if value]
         new = {recipe_id: part for recipe_id, part in entry["parts"].items() if str(recipe_id) not in ids}
         if not new:
@@ -152,16 +154,16 @@ def plan_local(account: str, recipes: list[tuple[int, str, list[tuple[str, str, 
         amount = _format(total) if total is not None else entry["amount"]
         shown, unit = _shown(total, entry["unit"]) if total is not None else (amount, entry["unit"])
         summary = " ".join(part for part in (shown, unit, entry["name"]) if part)
-        titles = (item.get("description") or "").split("\n")[0].split(" · ") if item else []
+        titles = (current.get("description") or "").split("\n")[0].split(" · ") if current else []
         titles = list(dict.fromkeys([*filter(None, titles), *(title for _, title in new.values())]))
         description = "\n".join((
             " · ".join(titles), f"{MARKER}-key:{key}",
             f"{MARKER}-amount:{amount if total is not None else ''}",
             f"{MARKER}-ids:{','.join([*ids, *map(str, new)])}"))
-        if item is None:
+        if current is None:
             plan.add.append({"summary": summary, "description": description})
         else:
-            plan.update.append({"uid": item["uid"], "summary": summary, "description": description})
+            plan.update.append({"uid": current["uid"], "summary": summary, "description": description})
     return plan
 
 
@@ -212,8 +214,8 @@ def bring_name(name: str) -> str:
     return _BRING.get(last) or _BRING_ALIAS.get(last) or base
 
 
-def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], existing: list[dict],
-                 ledger: dict) -> tuple[LocalPlan, dict]:
+def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], existing: list[dict[str, Any]],
+                 ledger: dict[str, Any]) -> tuple[LocalPlan, dict[str, Any]]:
     """The same for lists that show the description as the amount, such as Bring!.
 
     The item is the plain product name ("Mehl") and the description only the amount
@@ -223,7 +225,7 @@ def plan_compact(recipes: list[tuple[int, str, list[tuple[str, str, str]]]], exi
     """
     open_items = {(item.get("summary") or "").strip().casefold(): item for item in existing
                   if item.get("status") != "completed"}
-    wanted: dict[str, dict] = {}
+    wanted: dict[str, dict[str, Any]] = {}
     for recipe_id, _title, rows in recipes:
         for amount, unit, name in rows:
             if not amount and not unit and name.isupper():

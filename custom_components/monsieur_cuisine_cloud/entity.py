@@ -1,6 +1,8 @@
 """Gemeinsame Basis für Entitäten."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -18,7 +20,7 @@ def main_device_id(coordinator: McCoordinator) -> str | None:
     geraete = (coordinator.data or {}).get("devices") or {}
     for dev_id, dev in geraete.items():
         if LIVE_MODEL in (dev.get("modelName") or ""):
-            return dev_id
+            return str(dev_id)
     return next(iter(geraete), None)
 
 
@@ -37,8 +39,9 @@ class McDeviceEntity(CoordinatorEntity[McCoordinator]):
         )
 
     @property
-    def device(self) -> dict:
-        return self.coordinator.data["devices"].get(self._device_id, {})
+    def device(self) -> dict[str, Any]:
+        device: dict[str, Any] = self.coordinator.data["devices"].get(self._device_id, {})
+        return device
 
 
 class McLiveEntity(CoordinatorEntity[McLiveCoordinator]):

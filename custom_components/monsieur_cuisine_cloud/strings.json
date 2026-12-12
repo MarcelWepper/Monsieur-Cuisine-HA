@@ -664,12 +664,12 @@
           "ai_tools": "Offer recipe tools to AI assistants",
           "ai_access": "What assistants may do",
           "ai_instructions": "Your cooking preferences",
-          "chat_agent": "Agent for the Cooking bot tab"
+          "chat_agent": "Agent for the Bot tab"
         },
         "data_description": {
           "ai_access": "Every level includes the ones above it.",
           "ai_instructions": "Sent to every assistant that uses the tools, for example: Brown minced meat for 7 minutes. Say \"already chopped\" for anything cut by hand.",
-          "chat_agent": "The conversation agent the panel's Cooking bot tab starts with. Pick one that has Monsieur Cuisine ticked under AI tools."
+          "chat_agent": "The conversation agent the panel's Bot tab starts with. Pick one that has Monsieur Cuisine ticked under AI tools."
         }
       },
       "shopping": {

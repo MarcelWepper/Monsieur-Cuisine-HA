@@ -13,6 +13,8 @@ Formate (am echten Konto bestätigt, Details in ``claude/api.md``):
 """
 from __future__ import annotations
 
+from typing import Any
+
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -32,7 +34,7 @@ class ShoppingEntry:
     ticked: bool
     key: str | None = None  # normalised ingredient name, the identity of a purchase
     # Rows behind this line for writing back: ("r", list recipe item id, ingredient row id) or ("c", custom item id).
-    refs: tuple = ()
+    refs: tuple[tuple[Any, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,11 +65,11 @@ def search_key(value: str) -> str:
                    if not unicodedata.combining(c)).strip()
 
 
-def _amount_label(rows):
+def _amount_label(rows: list[dict[str, Any]]) -> str:
     if len(rows) == 1:
         return join_text(rows[0].get("amount"), rows[0].get("unit"))
-    totals = {}
-    parts = []
+    totals: dict[str, Any] = {}
+    parts: list[Any] = []
     for row in rows:
         raw = join_text(row.get("amount"))
         unit = str(row.get("unit") or "").strip()
@@ -97,12 +99,12 @@ def _amount_label(rows):
     return " + ".join(labels)
 
 
-def shopping_groups(shopping):
+def shopping_groups(shopping: dict[str, Any] | None) -> tuple[list[tuple[str, list[ShoppingEntry]]], list[tuple[str, list[ShoppingEntry]]]]:
     shopping = shopping or {}
     categories = defaultdict(list)
-    recipes = []
-    rows = []
-    owner = {}
+    recipes: list[tuple[str, list[ShoppingEntry]]] = []
+    rows: list[dict[str, Any]] = []
+    owner: dict[int, Any] = {}
     for entry in shopping.get("shoppingListRecipes") or []:
         recipe = entry.get("recipe") or {}
         ingredients = recipe.get("ingredients") or []
@@ -118,9 +120,9 @@ def shopping_groups(shopping):
         category = (row.get("ingredientCategory") or {}).get("name") or ""
         uid = _row_uid("r", row.get("id"))
         identifier = row.get("systemIngredientId")
-        identity = str(identifier) if str(identifier).isdigit() and int(identifier) > 0 else None
+        identity = str(identifier) if str(identifier).isdigit() and int(str(identifier)) > 0 else None
         name = " ".join((row.get("name") or "").casefold().split())
-        key = identity or name
+        key: Any = identity or name
         if not uid or counts[uid] > 1 or not key:
             key = ("row", index)
         groups[(category, key, _is_ticked(row.get("isTicked")))].append(row)
@@ -148,8 +150,9 @@ def shopping_groups(shopping):
     return list(categories.items()), recipes
 
 
-def _single(row, kind, owner=None):
+def _single(row: dict[str, Any], kind: str, owner: Any = None) -> ShoppingEntry:
     row_id = row.get("id")
+    refs: tuple[tuple[Any, ...], ...]
     if kind == "c":
         refs = (("c", row_id),) if row_id is not None else ()
     else:
@@ -201,7 +204,7 @@ def aisle(category: str | None, text: str) -> str:
     return "other"
 
 
-def shopping_entries(shopping: dict | None) -> list[ShoppingEntry]:
+def shopping_entries(shopping: dict[str, Any] | None) -> list[ShoppingEntry]:
     categories, _ = shopping_groups(shopping)
     return [item for _, items in categories for item in items]
 
@@ -216,7 +219,7 @@ def plan_date(wert: str | None) -> date | None:
         return None
 
 
-def planner_event(eintrag: dict, language: str = "de-DE") -> PlannerEvent | None:
+def planner_event(eintrag: dict[str, Any], language: str = "de-DE") -> PlannerEvent | None:
     """Einen Planer-Eintrag aufbereiten; ``None`` wenn kein gültiges Datum."""
     tag = plan_date(eintrag.get("plannedTime"))
     if tag is None:
@@ -239,7 +242,7 @@ def planner_event(eintrag: dict, language: str = "de-DE") -> PlannerEvent | None
     )
 
 
-def planner_events(weekly_planner: list[dict] | None, language: str = "de-DE") -> list[PlannerEvent]:
+def planner_events(weekly_planner: list[dict[str, Any]] | None, language: str = "de-DE") -> list[PlannerEvent]:
     """Mehrere Planer-Einträge aufbereiten (ungültige überspringen)."""
     out: list[PlannerEvent] = []
     for eintrag in weekly_planner or []:

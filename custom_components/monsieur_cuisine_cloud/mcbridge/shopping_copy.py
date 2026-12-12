@@ -9,6 +9,8 @@ list and keep that until the quantity actually changes.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from dataclasses import dataclass, field
 import re
 
@@ -21,11 +23,11 @@ _SOURCE_LINE = re.compile(rf"^{MARKER}-source:(?P<text>[^\n]*)$", re.MULTILINE)
 
 @dataclass
 class CopyPlan:
-    add: list[dict] = field(default_factory=list)       # {summary, description}
-    update: list[dict] = field(default_factory=list)    # {uid, summary, description}
+    add: list[dict[str, Any]] = field(default_factory=list)       # {summary, description}
+    update: list[dict[str, Any]] = field(default_factory=list)    # {uid, summary, description}
     unchanged: int = 0
     skipped_staples: int = 0
-    problems: list[dict] = field(default_factory=list)  # {kind, text}
+    problems: list[dict[str, Any]] = field(default_factory=list)  # {kind, text}
 
 
 def marker(account: str, key: str) -> str:
@@ -33,7 +35,7 @@ def marker(account: str, key: str) -> str:
 
 
 def plan_copy(account: str, categories: list[tuple[str, list[ShoppingEntry]]],
-              existing: list[dict], aisle_names: dict[str, str] | None = None,
+              existing: list[dict[str, Any]], aisle_names: dict[str, str] | None = None,
               include_staples: bool = False) -> CopyPlan:
     """Decide what a copy adds or updates.
 
@@ -62,7 +64,7 @@ def plan_copy(account: str, categories: list[tuple[str, list[ShoppingEntry]]],
                 continue
             wanted[entry.key] = (text, where)
 
-    mine: dict[str, dict] = {}
+    mine: dict[str, dict[str, Any]] = {}
     for item in existing:
         found = _MARKER_LINE.search(item.get("description") or "")
         if not found or found["account"] != account:

@@ -32,9 +32,9 @@ import secrets
 import urllib.parse
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
@@ -75,7 +75,7 @@ _LOGGER = logging.getLogger(__name__)
 HELPER_LINK = "https://github.com/MarcelWepper/Monsieur-Cuisine-HA/tree/main/browser-helper"
 
 
-def _b64url(obj: dict) -> str:
+def _b64url(obj: dict[str, Any]) -> str:
     raw = json.dumps(obj, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
@@ -87,7 +87,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 2
 
     @staticmethod
-    def async_get_options_flow(config_entry: ConfigEntry):
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         from .smart_setup import SmartOptionsFlow
         return SmartOptionsFlow(config_entry)
 
@@ -97,7 +97,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         self._code: str | None = None
         # Ergebnis der Code-Einlösung; der Task sorgt dafür, dass sie genau
         # einmal läuft, auch wenn der Schritt mehrfach aufgerufen wird.
-        self._login_task: asyncio.Task | None = None
+        self._login_task: asyncio.Task[Any] | None = None
         self._login: dict[str, Any] | None = None
         self._login_error: str | None = None
         # Gesetzt, wenn gerade eine **erneute** Anmeldung läuft (Reauth): dann
@@ -133,7 +133,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
             self._region = "CY" if self.hass.config.country == "CY" else LEGACY_REGION
         return await self._choose_region("user", user_input)
 
-    async def _choose_region(self, step_id: str, user_input: dict | None) -> ConfigFlowResult:
+    async def _choose_region(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         if user_input is None:
             return self.async_show_form(
                 step_id=step_id,
@@ -145,10 +145,12 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         self._region = user_input.get(CONF_REGION, self._region)
         return await self.async_step_method()
 
-    async def async_step_reconfigure(self, user_input: dict | None = None) -> ConfigFlowResult:
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Change the account region after signing in to the same account."""
-        self._reauth_entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
-        self._region = self._reauth_entry.data.get(CONF_REGION, LEGACY_REGION)
+        reconfigured = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        assert reconfigured is not None
+        self._reauth_entry = reconfigured
+        self._region = reconfigured.data.get(CONF_REGION, LEGACY_REGION)
         ensure_views(self.hass)
         return await self._choose_region("reconfigure", user_input)
 
@@ -163,10 +165,10 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         der Ersteinrichtung, nur wird am Ende der **bestehende** Eintrag
         aufgefrischt (siehe ``_complete``).
         """
-        self._reauth_entry = self.hass.config_entries.async_get_entry(
-            self.context["entry_id"]
-        )
-        self._region = self._reauth_entry.data.get(CONF_REGION, LEGACY_REGION)
+        reauth_entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        assert reauth_entry is not None
+        self._reauth_entry = reauth_entry
+        self._region = reauth_entry.data.get(CONF_REGION, LEGACY_REGION)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -306,6 +308,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
             identity = {}
             if self._reauth_entry is not None and (app_id := self._reauth_entry.data.get(CONF_COMPANION_APP_ID)):
                 identity["companion_app_id"] = app_id
+            assert self._pkce is not None  # set when the dialog opened
             self._login_task = self.hass.async_create_task(
                 login_with_code(session, code, self._pkce.verifier, language=CLOUD_LANGUAGES[self._region],
                                 **identity)
@@ -385,6 +388,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             problem = wake_problem(self.hass, user_input)
             if problem is None:
+                assert self._new_entry is not None  # set by _complete before this step is shown
                 title, data = self._new_entry
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=title, data=data, options=wake_options(user_input))

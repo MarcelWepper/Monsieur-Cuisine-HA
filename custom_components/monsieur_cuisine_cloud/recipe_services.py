@@ -6,14 +6,15 @@ panel's WebSocket command.
 """
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import aiohttp
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import Context, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -31,19 +32,19 @@ _RECIPE_ID = vol.All(vol.Coerce(int), vol.Range(min=1))
 class _Connection:
     """Stands in for the WebSocket connection the panel commands answer on."""
 
-    def __init__(self, user, context) -> None:
+    def __init__(self, user: Any, context: Context) -> None:
         self.user = user
         self._context = context
         self.result: Any = None
 
-    def context(self, msg):
+    def context(self, msg: dict[str, Any]) -> Context:
         return self._context
 
-    def send_result(self, msg_id, result) -> None:
+    def send_result(self, msg_id: int, result: Any) -> None:
         self.result = result
 
 
-async def _user(hass: HomeAssistant, call: ServiceCall):
+async def _user(hass: HomeAssistant, call: ServiceCall) -> Any:
     if call.context.user_id:
         user = await hass.auth.async_get_user(call.context.user_id)
         if user is not None:
@@ -52,7 +53,7 @@ async def _user(hass: HomeAssistant, call: ServiceCall):
     return SimpleNamespace(is_admin=True, id=None, permissions=None)
 
 
-async def _run(hass: HomeAssistant, call: ServiceCall, **msg) -> Any:
+async def _run(hass: HomeAssistant, call: ServiceCall, **msg: Any) -> Any:
     from . import _loaded_account
     from .recipe_panel import PANEL_FIELDS, run_command
 
@@ -63,63 +64,63 @@ async def _run(hass: HomeAssistant, call: ServiceCall, **msg) -> Any:
     return connection.result
 
 
-async def _search(hass, call):
+async def _search(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="search", query=call.data.get("query", ""),
                       include_catalog=call.data["include_catalog"], page=call.data["page"])
 
 
-async def _get(hass, call):
+async def _get(hass: HomeAssistant, call: ServiceCall) -> Any:
     if call.data["catalog"]:
         return await _run(hass, call, action="catalog_get", recipe_id=call.data["recipe_id"])
     return await _run(hass, call, action="recipe_get", recipe_id=call.data["recipe_id"])
 
 
-async def _save(hass, call):
+async def _save(hass: HomeAssistant, call: ServiceCall) -> Any:
     extra = {"recipe_id": call.data["recipe_id"]} if "recipe_id" in call.data else {}
     action = "recipe_save" if extra else "recipe_create"
     return await _run(hass, call, action=action, recipe=call.data["recipe"], private=call.data["private"],
                       split_amounts=call.data["split_amounts"], **extra)
 
 
-async def _delete(hass, call):
+async def _delete(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="recipe_delete", recipe_id=call.data["recipe_id"])
 
 
-async def _repair(hass, call):
+async def _repair(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="cover", recipe_id=call.data["recipe_id"])
 
 
-async def _shopping(hass, call):
+async def _shopping(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="shopping")
 
 
-async def _add(hass, call):
+async def _add(hass: HomeAssistant, call: ServiceCall) -> Any:
     extra = {"target": call.data["target"]} if "target" in call.data else {}
     return await _run(hass, call, action="shopping_add", recipe_ids=call.data["recipe_ids"],
                       targets=call.data["targets"], **extra)
 
 
-async def _clear(hass, call):
+async def _clear(hass: HomeAssistant, call: ServiceCall) -> Any:
     # The panel clears only the list version it showed; read it first.
     current = await _run(hass, call, action="shopping")
     return await _run(hass, call, action="clear", version=current["version"])
 
 
-async def _planner(hass, call):
+async def _planner(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     return {"entries": await _run(hass, call, action="planner")}
 
 
-async def _planner_add(hass, call):
+async def _planner_add(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="planner_add", recipe_id=call.data["recipe_id"],
                       day=call.data["date"].isoformat())
 
 
-async def _planner_move(hass, call):
+async def _planner_move(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="planner_move", entry_id=call.data["entry_id"],
                       day=call.data["date"].isoformat())
 
 
-async def _planner_remove(hass, call):
+async def _planner_remove(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="planner_remove", entry_id=call.data["entry_id"])
 
 
@@ -168,7 +169,7 @@ async def _set_cover(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
         except (OSError, ValueError) as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_image_invalid") from err
     else:
-        raw = await _download_cover(hass, image_url)
+        raw = await _download_cover(hass, str(image_url))
     try:
         cover = await hass.async_add_executor_job(render_cover, raw)
     except ValueError as err:
@@ -184,7 +185,8 @@ async def _set_cover(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     }
 
 
-SERVICES = {
+_Handler = Callable[[HomeAssistant, ServiceCall], Awaitable[Any]]
+SERVICES: dict[str, tuple[_Handler, dict[Any, Any], SupportsResponse]] = {
     "search_recipes": (_search, {
         vol.Optional("query", default=""): vol.All(cv.string, vol.Length(max=200)),
         vol.Optional("include_catalog", default=False): cv.boolean,
@@ -233,8 +235,12 @@ SERVICES = {
 
 def register(hass: HomeAssistant) -> None:
     for name, (handler, fields, response) in SERVICES.items():
-        async def call_handler(call: ServiceCall, handler=handler) -> ServiceResponse:
-            return await handler(hass, call)
+        async def call_handler(call: ServiceCall, handler: _Handler = handler) -> ServiceResponse:
+            return cast(ServiceResponse, await handler(hass, call))
 
-        hass.services.async_register(DOMAIN, name, call_handler,
-                                     schema=vol.Schema({**fields, **_ACCOUNT}), supports_response=response)
+        schema = vol.Schema({**fields, **_ACCOUNT})
+        hass.services.async_register(
+            DOMAIN, name, call_handler,
+            schema=schema,  # type: ignore[arg-type]  # HA accepts voluptuous.Schema at runtime; stubs expect probatio.Schema
+            supports_response=response,
+        )

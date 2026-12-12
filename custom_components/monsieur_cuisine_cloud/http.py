@@ -10,6 +10,8 @@ Es werden keine Zugangsdaten verarbeitet, nur der kurzlebige Einmal-Code.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 import base64
 import hmac
@@ -82,9 +84,10 @@ def ensure_views(hass: HomeAssistant) -> None:
     data[DATA_VIEW_REGISTERED] = True
 
 
-def _decode_state(state: str) -> dict:
+def _decode_state(state: str) -> dict[str, Any]:
     pad = state + "=" * (-len(state) % 4)
-    return json.loads(base64.urlsafe_b64decode(pad.encode()).decode())
+    decoded: dict[str, Any] = json.loads(base64.urlsafe_b64decode(pad.encode()).decode())
+    return decoded
 
 
 _MESSAGES = {

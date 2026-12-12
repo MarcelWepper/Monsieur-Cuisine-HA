@@ -15,6 +15,8 @@ passenden Schritt (und einen Test) zu ergänzen.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from .const import CONF_LIDL_REFRESH_TOKEN, CONF_REFRESH_TOKEN
 
 # Aktuelle Version des Config-Eintrags. Muss mit ``McConfigFlow.VERSION``
@@ -22,7 +24,7 @@ from .const import CONF_LIDL_REFRESH_TOKEN, CONF_REFRESH_TOKEN
 CURRENT_VERSION = 2
 
 
-def migrate_data(version: int, data: dict) -> dict:
+def migrate_data(version: int, data: dict[str, Any]) -> dict[str, Any]:
     """Gibt die Eintrags-Daten im **aktuellen** Format zurück (reine Funktion).
 
     ``version`` ist die Version, in der die Daten vorliegen. Unbekannte Felder

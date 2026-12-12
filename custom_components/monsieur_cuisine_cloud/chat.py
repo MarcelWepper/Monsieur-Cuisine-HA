@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any
+from typing import Any, cast
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util.ulid import ulid_now
@@ -26,22 +26,25 @@ HISTORY_CHARS = 6000
 _DATA = f"{DOMAIN}_chats"
 
 
-def _store(hass: HomeAssistant) -> tuple[asyncio.Lock, Store]:
+_ChatStore = Store[dict[str, dict[str, dict[str, Any]]]]
+
+
+def _store(hass: HomeAssistant) -> tuple[asyncio.Lock, _ChatStore]:
     if _DATA not in hass.data:
         hass.data[_DATA] = (asyncio.Lock(), Store(hass, 1, f"{DOMAIN}.chats", private=True, atomic_writes=True))
-    return hass.data[_DATA]
+    return cast(tuple[asyncio.Lock, _ChatStore], hass.data[_DATA])
 
 
-async def _load(hass: HomeAssistant) -> dict[str, dict[str, dict]]:
+async def _load(hass: HomeAssistant) -> dict[str, dict[str, dict[str, Any]]]:
     return await _store(hass)[1].async_load() or {}
 
 
-def _summary(chat: dict) -> dict:
+def _summary(chat: dict[str, Any]) -> dict[str, Any]:
     return {"id": chat["id"], "title": chat["title"], "agent_id": chat.get("agent_id"),
             "updated": chat["updated"], "count": len(chat["messages"])}
 
 
-def history_prompt(messages: list[dict]) -> str | None:
+def history_prompt(messages: list[dict[str, Any]]) -> str | None:
     """The earlier part of a chat, for an agent that no longer remembers it."""
     lines: list[str] = []
     size = 0
@@ -56,13 +59,13 @@ def history_prompt(messages: list[dict]) -> str | None:
     return "This conversation continues an earlier chat. Its last messages were:\n" + "\n".join(lines)
 
 
-async def _converse(*args, **kwargs):
+async def _converse(*args: Any, **kwargs: Any) -> Any:
     from homeassistant.components.conversation import async_converse
 
     return await async_converse(*args, **kwargs)
 
 
-async def chat_command(hass: HomeAssistant, user, context, msg: dict) -> Any:
+async def chat_command(hass: HomeAssistant, user: Any, context: Context, msg: dict[str, Any]) -> Any:
     """chats, chat_get, chat_send, chat_rename and chat_delete for the signed-in user."""
     if user is None or getattr(user, "id", None) is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_needs_user")

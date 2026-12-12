@@ -111,7 +111,7 @@ def _load_config_flow():
     vol = _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None, In=lambda values: values)
     _stub("homeassistant")
     _stub("homeassistant.config_entries", ConfigFlow=FakeConfigFlow, ConfigFlowResult=dict,
-          ConfigEntry=object)
+          ConfigEntry=object, OptionsFlow=object)
     _stub("homeassistant.helpers")
     _stub("homeassistant.helpers.aiohttp_client",
           async_get_clientsession=lambda hass: "SESSION")

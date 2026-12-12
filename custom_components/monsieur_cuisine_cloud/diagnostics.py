@@ -46,7 +46,7 @@ def _status(value: Any) -> Any:
         return None
     if not is_dataclass(value):
         return repr(value)
-    data = asdict(value)
+    data = asdict(value)  # type: ignore[arg-type]  # is_dataclass() above also admits classes
     # Raw TLV tags are bytes: show them as hex so the download stays valid JSON.
     data["tags"] = {str(tag): raw.hex() for tag, raw in (data.get("tags") or {}).items()}
     return async_redact_data(data, _LIVE_REDACT)
@@ -55,8 +55,8 @@ def _status(value: Any) -> Any:
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: McConfigEntry) -> dict[str, Any]:
     runtime = entry.runtime_data
     coordinator = runtime["coordinator"]
-    account = runtime.get(DATA_ACCOUNT)
-    live = runtime.get(DATA_LIVE)
+    account = runtime.get("account")
+    live = runtime.get("live")
 
     devices = (coordinator.data or {}).get("devices") or {}
     alias = {device_id: f"device_{n}" for n, device_id in enumerate(devices, start=1)}

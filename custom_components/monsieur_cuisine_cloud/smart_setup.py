@@ -1,10 +1,12 @@
 """Configure a physically paired Smart in Home Assistant's administrator UI."""
 import inspect
 from pathlib import Path
+from typing import Any
 
 import aiohttp
-import voluptuous as vol
-from homeassistant.config_entries import OptionsFlow
+import probatio as vol
+from homeassistant.config_entries import ConfigEntry, ConfigFlowResult, OptionsFlow
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
@@ -16,7 +18,7 @@ from .mcbridge.smart import read_pairing_qr
 from .wake import wake_options, wake_problem, wake_schema
 
 
-async def register_pairing_panel(hass) -> None:
+async def register_pairing_panel(hass: HomeAssistant) -> None:
     """Serve the camera reader locally. Its submit uses HA's authenticated options API."""
     if "frontend" not in hass.config.components:
         return
@@ -32,7 +34,7 @@ async def register_pairing_panel(hass) -> None:
         from homeassistant.components.http import StaticPathConfig
         await hass.http.async_register_static_paths([StaticPathConfig(url, static_dir, False)])
     else:
-        hass.http.register_static_path(url, static_dir, False)
+        hass.http.register_static_path(url, static_dir, False)  # type: ignore[attr-defined]  # Home Assistant before 2024.7
     await async_register_panel(hass, PAIR_PANEL, "mc-smart-pairing",
                                module_url=f"{url}/pairing.js", require_admin=True)
 
@@ -40,7 +42,7 @@ async def register_pairing_panel(hass) -> None:
     register_commands(hass)
     # The recipe panel leaves room for the phone's clock itself. Without this, Home Assistant
     # pads it as well and the header sits too low.
-    safe_area = ({"handle_safe_area": True}
+    safe_area: dict[str, Any] = ({"handle_safe_area": True}
                  if "handle_safe_area" in inspect.signature(async_register_panel).parameters else {})
     await async_register_panel(hass, "mc-recipes", "mc-recipe-panel",
                                sidebar_title="Monsieur Cuisine", sidebar_icon="mdi:chef-hat",
@@ -48,13 +50,13 @@ async def register_pairing_panel(hass) -> None:
 
 
 class SmartOptionsFlow(OptionsFlow):
-    def __init__(self, entry) -> None:
+    def __init__(self, entry: ConfigEntry) -> None:
         self._account = entry
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="init", menu_options=["pair", "wake", "shopping", "assistant"])
 
-    async def async_step_assistant(self, user_input=None):
+    async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Recipe tools for AI assistants: on or off, how much they may do, and house rules."""
         entry = self._account
         if user_input is not None:
@@ -78,7 +80,7 @@ class SmartOptionsFlow(OptionsFlow):
                 selector.EntitySelector(selector.EntitySelectorConfig(domain="conversation")),
         }))
 
-    async def async_step_shopping(self, user_input=None):
+    async def async_step_shopping(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The to-do list that recipes go to, how items are written, and staples."""
         entry = self._account
         if user_input is not None:
@@ -98,9 +100,9 @@ class SmartOptionsFlow(OptionsFlow):
             vol.Required(CONF_SKIP_STAPLES, default=bool(current.get(CONF_SKIP_STAPLES))): bool,
         }))
 
-    async def async_step_wake(self, user_input=None):
+    async def async_step_wake(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self._account
-        errors = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             problem = wake_problem(self.hass, user_input)
             if problem is None:
@@ -112,7 +114,7 @@ class SmartOptionsFlow(OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_pair(self, user_input=None):
+    async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self._account
         runtime = loaded_runtimes(self.hass).get(entry.entry_id)
         if not runtime:

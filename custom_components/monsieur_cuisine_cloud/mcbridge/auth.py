@@ -13,6 +13,8 @@ Die eigentliche Ver-/Entschlüsselung (Schritt 3) steckt in crypto.py.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import base64
 import hashlib
 import json
@@ -80,7 +82,7 @@ def authorize_url(pkce: PkcePair, country: str = "DE", language: str = "de-DE",
     return f"{ACCOUNTS}/connect/authorize?" + urllib.parse.urlencode(q)
 
 
-async def exchange_code(session: aiohttp.ClientSession, code: str, verifier: str) -> dict:
+async def exchange_code(session: aiohttp.ClientSession, code: str, verifier: str) -> dict[str, Any]:
     """Schritt 2: Authorization Code → Lidl access_token/id_token/refresh_token."""
     data = {"grant_type": "authorization_code", "code": code, "code_verifier": verifier,
             "redirect_uri": REDIRECT_URI, "client_id": CLIENT_ID}
@@ -88,17 +90,19 @@ async def exchange_code(session: aiohttp.ClientSession, code: str, verifier: str
         body = await resp.json(content_type=None)
     if resp.status != 200 or "access_token" not in body:
         raise McAuthError(f"Code-Einlösung fehlgeschlagen: {resp.status} {body.get('error')}")
-    return body
+    tokens: dict[str, Any] = body
+    return tokens
 
 
-async def refresh_lidl(session: aiohttp.ClientSession, refresh_token: str) -> dict:
+async def refresh_lidl(session: aiohttp.ClientSession, refresh_token: str) -> dict[str, Any]:
     """Lidl-Tokens erneuern (grant_type=refresh_token)."""
     data = {"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID}
     async with session.post(f"{API_BASE}/sso/token", data=data) as resp:
         body = await resp.json(content_type=None)
     if resp.status != 200 or "access_token" not in body:
         raise McAuthError(f"Lidl-Refresh fehlgeschlagen: {resp.status} {body.get('error')}")
-    return body
+    tokens: dict[str, Any] = body
+    return tokens
 
 
 async def server_public_key(session: aiohttp.ClientSession) -> str:
@@ -108,11 +112,11 @@ async def server_public_key(session: aiohttp.ClientSession) -> str:
     key = (body.get("data") or {}).get("serverPublicKey")
     if not key:
         raise McAuthError("Kein serverPublicKey erhalten")
-    return key
+    return str(key)
 
 
 async def app_login(session: aiohttp.ClientSession, access_token: str, id_token: str,
-                    companion_app_id: str, *, language: str = "de-DE") -> dict:
+                    companion_app_id: str, *, language: str = "de-DE") -> dict[str, Any]:
     """Schritt 3: verschlüsselter Login → Tecpal-Sitzung.
 
     Gibt das entschlüsselte `data`-Objekt zurück: { accessToken (= JWT), user{…}, … }.
@@ -140,7 +144,7 @@ async def app_login(session: aiohttp.ClientSession, access_token: str, id_token:
 
 
 async def login_with_code(session: aiohttp.ClientSession, code: str, verifier: str,
-                          companion_app_id: str | None = None, *, language: str = "de-DE") -> dict:
+                          companion_app_id: str | None = None, *, language: str = "de-DE") -> dict[str, Any]:
     """Kompletter Login ab dem `code` aus der Browser-Rückleitung.
 
     Gibt zurück: { jwt, user, companion_app_id, lidl_refresh_token }.
@@ -172,7 +176,7 @@ async def refresh_jwt(session: aiohttp.ClientSession, jwt: str) -> str:
     new = body.get("jwt") or (data.get("jwt") if isinstance(data, dict) else None)
     if resp.status != 200 or not new:
         raise McAuthError(f"JWT refresh failed: HTTP {resp.status}, code {body.get('code')}", resp.status)
-    return new
+    return str(new)
 
 
 def new_companion_app_id() -> str:
