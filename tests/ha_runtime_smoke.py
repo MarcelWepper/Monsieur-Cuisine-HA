@@ -198,6 +198,9 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.hass.config_entries.async_entries.return_value = [self.entry]
         self.hass.config_entries.async_forward_entry_setups = AsyncMock()
         self.hass.data[DOMAIN] = {"view_registered": True}
+        from homeassistant.helpers import device_registry as dr
+        dr.async_setup(self.hass)
+        await dr.async_load(self.hass, load_empty=True)
         await async_setup(self.hass, {})
         await async_setup_entry(self.hass, self.entry)
         # Set up outside the config entry manager: mark the entry loaded by hand.

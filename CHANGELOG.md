@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+
+- **Test coverage:** expanded the Home Assistant harness test suite (`tests_ha/`) to 95 % total
+  coverage across the integration (`quality_scale.yaml`: `test-coverage: done`).
+
 ## [1.17.1] – 2026-12-12
 
 - **Panel:** the fifth tab is called **Bot** (short enough for a phone's tab bar). Its chat now

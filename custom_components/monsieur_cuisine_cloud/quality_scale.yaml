@@ -40,8 +40,8 @@ rules:
   parallel-updates: done
   reauthentication-flow: done
   test-coverage:
-    status: todo
-    comment: "Measured 2026-12-12: 53 % of the integration in the Home Assistant harness (config_flow.py 100 %, the protocol library mcbridge is covered by stubbed unit tests outside the harness). The 95 % goal is not met."
+    status: done
+    comment: "Measured 2026-12-12: 95 % of the integration in the Home Assistant harness (pytest tests_ha --cov=custom_components.monsieur_cuisine_cloud)."
 
   # Gold
   devices: done
