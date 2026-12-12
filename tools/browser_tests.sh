@@ -14,4 +14,4 @@ DRIVER=$("$VENV/bin/python" -c "import pathlib, playwright; print(pathlib.Path(p
 mkdir -p "$VENV/node_modules"
 ln -sfn "$DRIVER/package" "$VENV/node_modules/playwright"
 NODE_PATH="$VENV/node_modules" "$DRIVER/node" --test tests/browser_helper.test.mjs \
-  tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs "$@"
+  tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs tests/full_ui_browser.cjs "$@"

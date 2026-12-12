@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [1.16.0] – 2026-12-12
+
+- **Loadable Markdown cooking skills for AI assistants:** drop `<slug>.md` or `<slug>/SKILL.md`
+  files into `<config>/monsieur_cuisine_skills/` — or create, edit and delete them directly in the
+  **Cooking bot → Skills** drawer (admin only). The assistant sees only a compact skill index in
+  its prompt and calls the read-only `load_skill` tool to load full instructions on demand.
+- **Panel (iOS):** wrap the planner date inputs in a `.date-wrap` flex container so iOS WebKit
+  cannot add padding/border outside `width: 100%` and push the field past the right edge; align the
+  date text left to match the recipe dropdown.
+
 ## [1.15.1] – 2026-12-11
 
 - **AI tools on Home Assistant 2026.12+:** initialise `MonsieurCuisineAPI` via `llm.API.__init__` so

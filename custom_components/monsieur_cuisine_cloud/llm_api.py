@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 
 from .const import CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_SHOPPING_LIST, DOMAIN
+from .skills import list_skills, read_skill
 
 _RECIPE_ID = probatio.All(probatio.Coerce(int), probatio.Range(min=1))
 _DATE = probatio.All(str, probatio.Match(r"^\d{4}-\d{2}-\d{2}$"))
@@ -295,6 +296,23 @@ class AddToFavourites(_McTool):
                            {"list_id": args.get("list_id", 0), "recipe_ids": [args["recipe_id"]]})
 
 
+class LoadSkill(_McTool):
+    name = "load_skill"
+    description = "Load the full instructions for one of the available cooking skills before following it."
+    parameters = probatio.Schema({
+        probatio.Required("name", description="Skill slug from the available cooking skills list"): str,
+    })
+
+    async def run(self, hass, llm_context, args):
+        try:
+            skill = await read_skill(hass, args["name"])
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        if skill is None:
+            raise HomeAssistantError(f"Unknown skill: {args['name']}")
+        return {"name": skill["slug"], "title": skill["name"], "instructions": skill["body"]}
+
+
 # What each access level (option) offers; every level includes the ones before it.
 _LEVELS = {
     "read": (SearchRecipes, GetRecipe, GetShoppingList, GetWeeklyPlanner, GetCookingStatus, GetFavourites),
@@ -339,8 +357,17 @@ class MonsieurCuisineAPI(llm.API):
             prompt += "\n- You cannot create, change or delete recipes here; say so if asked."
         if instructions := (options.get(CONF_AI_INSTRUCTIONS) or "").strip():
             prompt += f"\n\nThe household's own cooking preferences (follow them when changing recipes):\n{instructions}"
-        return llm.APIInstance(api=self, api_prompt=prompt, llm_context=llm_context,
-                               tools=[tool(self.entry_id) for tool in _tools_for(level)])
+        tools = [tool(self.entry_id) for tool in _tools_for(level)]
+        if skills := await list_skills(self.hass):
+            lines = "\n".join(
+                f"- {item['slug']}: {item['description'] or item['name']}" for item in skills
+            )
+            prompt += (
+                "\n\nAvailable cooking skills (call load_skill with the slug when a request matches):\n"
+                + lines
+            )
+            tools.append(LoadSkill(self.entry_id))
+        return llm.APIInstance(api=self, api_prompt=prompt, llm_context=llm_context, tools=tools)
 
 
 @callback

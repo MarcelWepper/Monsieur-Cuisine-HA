@@ -138,6 +138,12 @@ const words = {
   shopping_write_failed: ["Monsieur Cuisine did not accept the change.", "Monsieur Cuisine hat die Änderung nicht angenommen."],
   copy_target_invalid: ["Choose another to-do list.", "Bitte eine andere To-do-Liste wählen."],
   copy_target_unsupported: ["This list cannot store descriptions. Use a Local To-do list.", "Diese Liste kann keine Beschreibungen speichern. Bitte eine lokale To-do-Liste nutzen."],
+  skills: ["Skills", "Skills"], skillNew: ["New skill", "Neuer Skill"],
+  skillSlug: ["Short ID (e.g. meal-prep)", "Kurzname (z. B. wochenplan)"],
+  skillContent: ["Skill instructions (Markdown)", "Skill-Anleitung (Markdown)"],
+  skillSave: ["Save skill", "Skill speichern"], skillCancel: ["Cancel", "Abbrechen"],
+  skillSaved: ["Skill saved", "Skill gespeichert"], skillDeleted: ["Skill deleted", "Skill gelöscht"],
+  skillEmpty: ["No skills yet.", "Noch keine Skills angelegt."], skillEdit: ["Edit", "Bearbeiten"],
 };
 
 // The server assigns each shopping line its aisle (mcbridge/account.py, aisle()).
@@ -330,14 +336,36 @@ class McRecipePanel extends HTMLElement {
         /* Cooking bot tab: chat picker, messages, and the input pinned to the bottom. */
         .chat-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
         .chat-bar label{min-width:0}.chat-bar select{width:100%}.chat-bar button{margin:0}
+        #skillBox{margin:10px 0 0;border:1px solid var(--mc-border);border-radius:14px;background:var(--mc-surface);padding:0 12px}
+        #skillBox>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 0;font-size:14px;color:var(--mc-muted)}
+        #skillList{display:grid;gap:8px;padding:4px 0 10px}
+        .skill-row{display:flex;align-items:start;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--mc-soft);border:1px solid var(--mc-border)}
+        .skill-row .skill-meta{min-width:0;flex:1}
+        .skill-row strong{display:block;font-size:14.5px}
+        .skill-row small{display:block;color:var(--mc-muted);font-size:13px;overflow-wrap:anywhere}
+        .skill-row .skill-btns{display:flex;gap:6px;flex:none}
+        .skill-row button{margin:0;min-height:36px;padding:4px 10px;font-size:13px}
+        #skillNew{margin:0 0 12px;width:100%}
+        #skillForm{display:grid;gap:8px;padding:0 0 12px}
+        #skillForm label{margin:0;font-size:14px;font-weight:600;color:var(--mc-muted)}
+        #skillForm input,#skillForm textarea{margin-top:4px;width:100%;font-size:15px;font-weight:400;color:var(--mc-text)}
+        #skillForm .skill-actions{display:flex;gap:8px;flex-wrap:wrap}
+        #skillForm .skill-actions button{margin:0}
         .plan-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin:0 0 14px}
-        .plan-bar label{display:grid;gap:4px;min-width:0;margin:0;font-size:14px;font-weight:600;color:var(--mc-muted)}
-        .plan-bar select,.plan-bar input{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:16px;font-weight:500;color:var(--mc-text)}
-        .plan-bar input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+        .plan-bar label{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;margin:0;font-size:14px;font-weight:600;color:var(--mc-muted)}
+        .plan-bar select{width:100%;max-width:100%;min-width:0;font-size:16px;font-weight:500;color:var(--mc-text)}
+        .date-wrap{display:flex;align-items:center;width:100%;max-width:100%;min-width:0;min-height:44px;
+          padding:8px 14px;border-radius:12px;border:1px solid var(--mc-border-strong);background:var(--mc-soft);
+          overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+        .date-wrap:focus-within{border-color:var(--mc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--mc-accent) 22%,transparent)}
+        .date-wrap input[type=date]{flex:1 1 0%;width:100%;min-width:0;max-width:100%;min-height:0;padding:0;margin:0;
+          border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;color:var(--mc-text);
+          font:inherit;font-size:16px;font-weight:500;text-align:left;-webkit-appearance:none;appearance:none}
+        .date-wrap input[type=date]::-webkit-date-and-time-value{text-align:left}
         .plan-bar button{margin:0}
         @media(max-width:560px){.plan-bar{grid-template-columns:minmax(0,1fr)}}
         .plan-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0}
-        .plan-edit input[type=date]{width:auto;min-height:44px;flex:1 1 9rem}
+        .plan-edit .date-wrap{width:auto;flex:1 1 9rem}
         .plan-edit button{margin:0}
         #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;min-height:30vh}
         #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
@@ -531,7 +559,7 @@ class McRecipePanel extends HTMLElement {
         .day.past{opacity:.65}
         .day.empty{border-style:dashed;box-shadow:none;background:var(--mc-soft)}
         .day img{width:100%;height:auto;aspect-ratio:1560/945;border-radius:12px;object-fit:cover}
-        .day span,.day small,#today small{display:block}
+        .day span:not(.date-wrap),.day small,#today small{display:block}
         #today small{font-size:15px;color:var(--mc-muted)}
         .day small{color:var(--mc-muted);font-size:14px}
         .links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -748,11 +776,16 @@ class McRecipePanel extends HTMLElement {
       <div class="list-bar"><h3 id="listTitle"></h3><output id="listCount" aria-live="polite"></output><span class="grow"></span>
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
-      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><form id="planForm" class="plan-bar" hidden><label>${this.t("planRecipe")} <select id="planRecipe"></select></label><label>${this.t("planDate")} <input id="planDate" type="date" required></label><button id="planAdd" class="pick">${this.t("planAdd")}</button></form><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
+      <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><form id="planForm" class="plan-bar" hidden><label>${this.t("planRecipe")} <select id="planRecipe"></select></label><label>${this.t("planDate")} <span class="date-wrap"><input id="planDate" type="date" required></span></label><button id="planAdd" class="pick">${this.t("planAdd")}</button></form><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
       <section id="chatPane"><h2 class="sr">${this.t("tabChat")}</h2><div class="chat-bar"><label>${this.t("chatPick")} <select id="chatPick"></select></label>
       <button id="chatNew" type="button" class="ghost"><ha-icon icon="mdi:plus"></ha-icon>${this.t("chatNew")}</button>
       <label>${this.t("chatAgent")} <select id="chatAgent"></select></label>
       <button id="chatDelete" type="button" class="ghost danger" hidden>${this.t("chatDelete")}</button></div>
+      <details id="skillBox" hidden><summary><ha-icon icon="mdi:book-open-variant"></ha-icon><span id="skillSummary">${this.t("skills")}</span></summary>
+      <div id="skillList"></div><button id="skillNew" type="button" class="ghost" hidden><ha-icon icon="mdi:plus"></ha-icon>${this.t("skillNew")}</button>
+      <form id="skillForm" hidden><label>${this.t("skillSlug")} <input id="skillSlug" pattern="[a-z0-9][a-z0-9_\\-]{0,49}" maxlength="50" required></label>
+      <label>${this.t("skillContent")} <textarea id="skillContent" rows="8" maxlength="32768" required></textarea></label>
+      <div class="skill-actions"><button id="skillSave" class="pick">${this.t("skillSave")}</button><button id="skillCancel" type="button" class="ghost">${this.t("skillCancel")}</button></div></form></details>
       <div id="chatLog" aria-live="polite"></div>
       <form id="chatForm"><textarea id="chatText" rows="1" maxlength="4000" aria-label="${this.t("chatPlaceholder")}" placeholder="${this.t("chatPlaceholder")}"></textarea>
       <button id="chatSend"><ha-icon icon="mdi:send"></ha-icon><span class="sr">${this.t("chatSend")}</span></button></form></section></div><form id="editor" hidden novalidate></form></fieldset><output id="message" aria-live="polite"></output></main>`;
@@ -770,6 +803,9 @@ class McRecipePanel extends HTMLElement {
     this.el("chatPick").onchange = () => this.openChat(this.el("chatPick").value || null);
     this.el("chatAgent").onchange = () => { try { localStorage.setItem("mc-chat-agent", this.el("chatAgent").value); } catch {} };
     this.el("chatDelete").onclick = () => this.deleteChat();
+    this.el("skillNew").onclick = () => this.openSkillForm("", "---\nname: \ndescription: \n---\n\n");
+    this.el("skillCancel").onclick = () => { this.el("skillForm").hidden = true; };
+    this.el("skillForm").onsubmit = e => { e.preventDefault(); this.saveSkillForm(); };
     this.el("planForm").onsubmit = e => { e.preventDefault(); this.addPlanned(); };
     this.el("chatForm").onsubmit = e => { e.preventDefault(); this.sendChat(); };
     this.el("chatText").onkeydown = e => {
@@ -903,7 +939,71 @@ class McRecipePanel extends HTMLElement {
       this.chats = chats;
       const current = keep && this.chat && chats.some(c => c.id === this.chat.id) ? this.chat.id : chats[0]?.id || null;
       await this.openChat(current);
+      this.loadSkills().catch(() => {});
     } catch (err) { this.message(this.t("failed") + ". " + (err.message || "")); }
+  }
+  async loadSkills() {
+    if (!this.account) return;
+    const account = this.account.id;
+    const data = await this.ws("skills_list", {account});
+    if (this.account?.id !== account) return;
+    this.skills = data?.skills || [];
+    this.renderSkills();
+  }
+  renderSkills() {
+    const box = this.el("skillBox"), list = this.el("skillList"), add = this.el("skillNew");
+    const skills = this.skills || [], admin = !!this.account?.admin;
+    box.hidden = !admin && !skills.length;
+    add.hidden = !admin;
+    this.el("skillSummary").textContent = this.t("skills") + (skills.length ? ` (${skills.length})` : "");
+    if (!skills.length) {
+      list.replaceChildren(this.node("small", "", this.t("skillEmpty")));
+      return;
+    }
+    list.replaceChildren(...skills.map(skill => {
+      const row = this.node("div", "skill-row"), meta = this.node("div", "skill-meta");
+      meta.append(this.node("strong", "", skill.name + " (" + skill.slug + ")"));
+      if (skill.description) meta.append(this.node("small", "", skill.description));
+      row.append(meta);
+      if (admin) {
+        const btns = this.node("div", "skill-btns");
+        const edit = this.node("button", "ghost", this.t("skillEdit"));
+        edit.type = "button";
+        edit.onclick = () => this.run(async () => {
+          const full = await this.ws("skill_get", {account:this.account.id, skill:skill.slug});
+          this.openSkillForm(full.slug, full.content || "");
+        });
+        const del = this.node("button", "ghost danger skill-del", this.t("remove"));
+        del.type = "button";
+        del.onclick = () => this.confirmTwice(del, "remove", async () => {
+          await this.ws("skill_delete", {account:this.account.id, skill:skill.slug});
+          this.message(this.t("skillDeleted"), true);
+          this.el("skillForm").hidden = true;
+          await this.loadSkills();
+        });
+        btns.append(edit, del);
+        row.append(btns);
+      }
+      return row;
+    }));
+  }
+  openSkillForm(slug, content) {
+    const form = this.el("skillForm"), slugInput = this.el("skillSlug"), body = this.el("skillContent");
+    slugInput.value = slug; slugInput.readOnly = !!slug;
+    body.value = content;
+    form.hidden = false;
+    (slug ? body : slugInput).focus();
+  }
+  async saveSkillForm() {
+    const slug = this.el("skillSlug").value.trim().toLowerCase();
+    const content = this.el("skillContent").value;
+    if (!slug || !content.trim()) return;
+    await this.run(async () => {
+      await this.ws("skill_save", {account:this.account.id, skill:slug, content});
+      this.el("skillForm").hidden = true;
+      this.message(this.t("skillSaved"), true);
+      await this.loadSkills();
+    });
   }
   async openChat(id) {
     const pick = this.el("chatPick");
@@ -1175,9 +1275,12 @@ class McRecipePanel extends HTMLElement {
     if (!compact && recipe.entry_id && this.account?.write) {
       const edit = document.createElement("div");
       edit.className = "plan-edit";
+      const moveWrap = document.createElement("span");
+      moveWrap.className = "date-wrap";
       const moveDate = document.createElement("input");
       moveDate.type = "date"; moveDate.className = "plan-move-date"; moveDate.value = recipe.day || "";
       moveDate.setAttribute("aria-label", this.t("planDate"));
+      moveWrap.append(moveDate);
       const moveBtn = document.createElement("button");
       moveBtn.type = "button"; moveBtn.className = "ghost plan-move"; moveBtn.textContent = this.t("planMove");
       moveBtn.onclick = () => {
@@ -1202,7 +1305,7 @@ class McRecipePanel extends HTMLElement {
           await this.loadPlanner();
         });
       };
-      edit.append(moveDate, moveBtn, removeBtn);
+      edit.append(moveWrap, moveBtn, removeBtn);
       body.append(edit);
     }
     const items = compact ? null : ingredients.get(simplify(recipe.title));

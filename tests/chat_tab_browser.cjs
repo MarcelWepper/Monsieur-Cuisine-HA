@@ -33,12 +33,22 @@ for (const language of ["en", "de"]) {
              messages: [{role: "user", text: "Feta?"}, {role: "assistant", text: "Ja, 200 g."}]},
       };
       window.calls = [];
+      window.skills = [];
       window.ha = {language: lang, user: {id: "user1"}, states: {
         "conversation.home_assistant": {state: "", attributes: {friendly_name: "Home Assistant"}},
         "conversation.koch": {state: "", attributes: {friendly_name: "Koch"}}},
         callWS: async req => {
           calls.push(req);
-          if (req.action === "accounts") return [{id: "A", name: "CY", write: true, devices: [], chat_agent: "conversation.koch"}];
+          if (req.action === "accounts") return [{id: "A", name: "CY", write: true, admin: true, devices: [], chat_agent: "conversation.koch"}];
+          if (req.action === "skills_list") return {skills: [...window.skills]};
+          if (req.action === "skill_save") {
+            window.skills = [...window.skills.filter(s => s.slug !== req.skill), {slug: req.skill, name: "Wochenplan", description: "Plant die Woche"}];
+            return {slug: req.skill, name: "Wochenplan", description: "Plant die Woche"};
+          }
+          if (req.action === "skill_delete") {
+            window.skills = window.skills.filter(s => s.slug !== req.skill);
+            return {deleted: true};
+          }
           if (req.action === "chats") return Object.values(chats).sort((a, b) => b.updated - a.updated)
             .map(({messages, ...rest}) => ({...rest, count: messages.length}));
           if (req.action === "chat_get") return chats[req.chat_id];
@@ -101,6 +111,23 @@ for (const language of ["en", "de"]) {
     await el("chatDelete").click();
     await page.waitForFunction(() => document.querySelector("mc-recipe-panel").shadowRoot
       .querySelectorAll("#chatPick option").length === 3);
+
+    // Skills drawer: create a Markdown skill and remove it with two-tap confirmation.
+    await el("skillBox").locator("summary").click();
+    await el("skillNew").click();
+    await el("skillSlug").fill("wochenplan");
+    await el("skillContent").fill("---\nname: Wochenplan\ndescription: Plant die Woche\n---\n5 Gerichte vorschlagen.");
+    await el("skillSave").click();
+    await el("skillList").getByText("Wochenplan (wochenplan)").waitFor();
+    const saved = await page.evaluate(() => calls.filter(c => c.action === "skill_save"));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].skill, "wochenplan");
+    const delSkill = el("skillList").locator(".skill-del").first();
+    await delSkill.click();
+    assert.equal(await page.evaluate(() => calls.filter(c => c.action === "skill_delete").length), 0);
+    await delSkill.click();
+    await page.waitForFunction(() => window.calls.filter(c => c.action === "skill_delete").length === 1);
+
     await page.screenshot({path: path.join(process.env.SCREENSHOT_DIR || require("node:os").tmpdir(),
       `chat-tab-${language}.png`), fullPage: true});
   });
@@ -179,20 +206,28 @@ for (const language of ["en", "de"]) {
       {label: de ? "Favoriten" : "Favourites", items: ["Apfelkuchen"]},
       {label: de ? "Meine Rezepte" : "My recipes", items: ["Zwiebelsuppe"]},
     ]);
-    // Mobile viewport check: recipe select, date input and add button must not overflow 390px width.
+    // Mobile viewport check: recipe select, date wrapper and add button must align and fit within 390px.
     const overflow = await page.evaluate(() => {
       const root = document.querySelector("mc-recipe-panel").shadowRoot;
       const vw = window.innerWidth;
-      const boxes = ["planRecipe", "planDate", "planAdd"].map(id => {
-        const r = root.getElementById(id).getBoundingClientRect();
-        return {id, left: r.left, right: r.right, vw};
-      });
+      const nodes = [
+        ["planRecipe", root.getElementById("planRecipe")],
+        ["planDateWrap", root.getElementById("planDate").closest(".date-wrap")],
+        ["planDate", root.getElementById("planDate")],
+        ["planAdd", root.getElementById("planAdd")],
+      ];
+      const boxes = Object.fromEntries(nodes.map(([id, el]) => {
+        const r = el.getBoundingClientRect();
+        return [id, {left: r.left, right: r.right, width: r.width, vw}];
+      }));
       return {scrollWidth: document.documentElement.scrollWidth, vw, boxes};
     });
     assert.ok(overflow.scrollWidth <= overflow.vw, `Page overflows viewport: ${JSON.stringify(overflow)}`);
-    for (const box of overflow.boxes) {
-      assert.ok(box.right <= box.vw + 1, `Control ${box.id} overflows viewport: ${JSON.stringify(box)}`);
+    for (const [id, box] of Object.entries(overflow.boxes)) {
+      assert.ok(box.right <= box.vw + 1, `Control ${id} overflows viewport: ${JSON.stringify(box)}`);
     }
+    assert.ok(Math.abs(overflow.boxes.planDateWrap.right - overflow.boxes.planRecipe.right) <= 1,
+      `Date box right edge does not match recipe select: ${JSON.stringify(overflow.boxes)}`);
     await el("planRecipe").selectOption("42");
     assert.equal(await el("planRecipe").inputValue(), "42");
     const targetDay = await page.evaluate(() => window.planDay);

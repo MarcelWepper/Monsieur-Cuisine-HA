@@ -128,6 +128,8 @@ Then ask things like "Was brauche ich für die Lauchsuppe?", "Was kommt als Näc
 
 Your cooking preferences ("brown minced meat for 7 minutes") belong in **Your cooking preferences** on the same page, so every agent follows them.
 
+For longer workflows (such as meal planning or recipe authoring), add Markdown **skills** as `<config>/monsieur_cuisine_skills/<slug>.md` (or `<slug>/SKILL.md`, with optional `name` and `description` frontmatter) or manage them directly in **Cooking bot → Skills** (admin only). The assistant sees only the short index and loads a skill's full text on demand via `load_skill`.
+
 ### Shopping list app (optional)
 
 Choose a Home Assistant to-do list under **Configure → Shopping list**. Recipes then go there from the panel, the `add_to_shopping_list` action and AI assistants.

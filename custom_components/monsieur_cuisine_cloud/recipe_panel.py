@@ -304,7 +304,8 @@ PANEL_FIELDS = {
                                      "recipe_new", "recipe_create",
                                      "recipe_delete", "catalog_get", "shopping_add",
                                      "planner_add", "planner_move", "planner_remove",
-                                     "chats", "chat_get", "chat_send", "chat_rename", "chat_delete")),
+                                     "chats", "chat_get", "chat_send", "chat_rename", "chat_delete",
+                                     "skills_list", "skill_get", "skill_save", "skill_delete")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
     vol.Optional("targets", default=["lidl"]): vol.All([vol.In(("lidl", "local"))], vol.Length(min=1, max=2)),
     vol.Optional("target"): str,
@@ -324,6 +325,8 @@ PANEL_FIELDS = {
     vol.Optional("url"): str, vol.Optional("token"): str,
     vol.Optional("chat_id"): vol.All(str, vol.Length(max=40)), vol.Optional("text"): vol.All(str, vol.Length(max=4000)),
     vol.Optional("agent_id"): vol.All(str, vol.Length(max=255)), vol.Optional("language"): vol.All(str, vol.Length(max=20)),
+    vol.Optional("skill"): vol.All(str, vol.Match(r"^[a-z0-9][a-z0-9_-]{0,49}$")),
+    vol.Optional("content"): vol.All(str, vol.Length(max=32768)),
 }
 
 
@@ -341,6 +344,7 @@ async def run_command(hass, connection, msg):
     if action == "accounts":
         accounts = [{"id": entry.entry_id, "name": entry.title, "region": entry.data.get(CONF_REGION),
                      "write": account_allowed(hass, user, entry.entry_id, POLICY_CONTROL),
+                     "admin": bool(user.is_admin),
                      "list": er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping_list"),
                      "devices": _devices(hass, user, entry, loaded[entry.entry_id]),
                      "wake": wake_switch(entry) is not None,
@@ -356,6 +360,30 @@ async def run_command(hass, connection, msg):
         from .chat import chat_command
         connection.send_result(msg["id"], await chat_command(hass, user, connection.context(msg), msg))
         return
+    if action.startswith("skill"):
+        if msg.get("account") not in loaded or not account_allowed(hass, user, msg["account"], POLICY_READ):
+            raise Unauthorized
+        from .skills import delete_skill, list_skills, read_skill, save_skill
+        if action == "skills_list":
+            connection.send_result(msg["id"], {"skills": await list_skills(hass)})
+            return
+        slug = msg.get("skill")
+        if not slug:
+            raise HomeAssistantError("Skill name is required")
+        if action == "skill_get":
+            skill = await read_skill(hass, slug)
+            if skill is None:
+                raise HomeAssistantError("Skill not found")
+            connection.send_result(msg["id"], skill)
+            return
+        if not user.is_admin:
+            raise Unauthorized
+        if action == "skill_save":
+            connection.send_result(msg["id"], await save_skill(hass, slug, msg.get("content") or ""))
+            return
+        if action == "skill_delete":
+            connection.send_result(msg["id"], {"deleted": await delete_skill(hass, slug)})
+            return
 
     account = msg.get("account")
     if (account not in loaded

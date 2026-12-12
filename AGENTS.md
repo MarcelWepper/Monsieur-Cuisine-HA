@@ -28,21 +28,28 @@ python3 -m venv .venv && .venv/bin/pip install pytest aiohttp cryptography grpci
 uv venv -p 3.14 .havenv && uv pip install -p .havenv/bin/python pytest-homeassistant-custom-component grpcio cryptography pyyaml jinja2
 .havenv/bin/python -m pytest tests_ha -q -o asyncio_mode=auto
 .havenv/bin/python tests/ha_runtime_smoke.py
+tools/browser_tests.sh
 ```
 
-Some stubbed tests (`tests/test_redeem_once.py`, `tests/test_reauth.py`) load
-`config_flow.py` by rewriting its relative imports by hand. A new module imported
-from `config_flow.py` must also be stubbed or loaded there.
+- Run the **full test suite** (unit, HA, smoke, and Playwright browser tests including `tests/full_ui_browser.cjs` across Chromium + WebKit when installed) before pushing and at every `Z` or `X` version bump. `full_ui_browser.cjs` checks all 5 tabs end-to-end, mobile `390×844` layout/overflow bugs, and zero console/page errors.
+- Some stubbed tests (`tests/test_redeem_once.py`, `tests/test_reauth.py`) load
+  `config_flow.py` by rewriting its relative imports by hand. A new module imported
+  from `config_flow.py` must also be stubbed or loaded there.
 
-## Release
+## Versioning & Release (`Z.X.Y`)
 
-1. Bump `version` in `manifest.json` and add a `CHANGELOG.md` entry at the top.
-2. Commit and push to `main`. Wait for the Tests, hassfest and HACS checks to pass.
-3. Tag `vX.Y.Z` and push the tag. The Release workflow checks that the tag matches the
+- **`Y` (patch):** bugfixes only.
+- **`X` (minor):** new features.
+- **`Z` (major):** only bumped when Marcel explicitly says so.
+
+1. Run the full test suite above (mandatory before every push / `Z` or `X` bump).
+2. Bump `version` in `manifest.json` and add a `CHANGELOG.md` entry at the top.
+3. Commit and push to `main`. Wait for the Tests, hassfest and HACS checks to pass.
+4. Tag `vZ.X.Y` and push the tag. The Release workflow checks that the tag matches the
    manifest and uses the CHANGELOG section as release notes.
-4. Install on Marcel's Home Assistant: Marketplace (HACS) repository id `1491353449`,
+5. Install on Marcel's Home Assistant: Marketplace (HACS) repository id `1491353449`,
    first `update_information`, then `download` with the version.
-5. The new version only loads after a Home Assistant restart. **Ask Marcel before
+6. The new version only loads after a Home Assistant restart. **Ask Marcel before
    restarting.**
 
 ## Lessons from real use (2026-12-10)
