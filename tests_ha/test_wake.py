@@ -89,7 +89,7 @@ async def test_configure_offers_pairing_and_waking(hass: HomeAssistant, config_e
     _plug(hass, meter=False)
 
     menu = await hass.config_entries.options.async_init(config_entry.entry_id)
-    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["pair", "wake", "shopping", "assistant"]
+    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["sync", "pair", "wake", "shopping", "assistant"]
     form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "wake"})
     assert form["step_id"] == "wake"
     missing = await hass.config_entries.options.async_configure(form["flow_id"], {"wake_smart": True})

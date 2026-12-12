@@ -4,6 +4,25 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.0.0] – 2026-12-13
+
+- **Monsieur Cooking — Local-First mode (no Lidl account required):** choosing *Local kitchen*
+  (`LOCAL`) during setup creates a standalone, offline-first kitchen hub inside Home Assistant
+  (`KitchenStore` + `LocalMcClient`) with full recipes, lists, weekly planner, pantry matching,
+  cookbook photo scan, AI remix, and local cover storage (`/api/monsieur_cuisine_cloud/cover/{id}`).
+- **Optional Monsieur Cuisine Sync & Primary Source choice:** start local and connect (or
+  disconnect) a Lidl / Monsieur Cuisine account at any time via **Reconfigure** without losing
+  local recipes, notes, ratings, lists or planner entries. Under **Configure → Primary source &
+  sync**, choose whether Home Assistant (`local_primary`), Lidl (`lidl_primary`) or local-only
+  (`local_only`) leads, with automatic background synchronization (`SyncAdapter` /
+  `LidlSyncAdapter`, ready for future cooking-app adapters). Existing Lidl accounts keep working
+  with zero breaking changes (domain `monsieur_cuisine_cloud` and URLs `/mc-recipes`, `/mc-cooking`
+  stay unchanged).
+- **Personal notes, 1–5★ ratings & cook history:** every recipe card now includes a collapsible
+  **Notes & rating** section stored locally in Home Assistant (`recipe_note_get`, `recipe_note_set`,
+  `cook_history`), preserved across cloud syncs.
+- **Branding:** sidebar and panel header renamed to **Monsieur Cooking**.
+
 ## [1.18.0] – 2026-12-12
 
 - **Pantry & leftover matching ("What's in your fridge?"):** collapsible ingredient filter in the

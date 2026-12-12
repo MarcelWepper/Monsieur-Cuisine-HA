@@ -18,13 +18,18 @@ from homeassistant.util.dt import utcnow
 
 from .const import (
     ACCOUNT_UPDATE_INTERVAL,
+    CONF_MODE,
+    CONF_SYNC_MODE,
     DOMAIN,
     LIVE_MODELS,
     LIVE_RETRY_MAX,
     LIVE_RETRY_START,
     LIVE_STALE_AFTER,
     LIVE_WATCHDOG,
+    MODE_LOCAL,
     PLANNER_WINDOW_DAYS,
+    SYNC_MODE_LIDL_PRIMARY,
+    SYNC_MODE_LOCAL_ONLY,
     UPDATE_INTERVAL,
 )
 from .mcbridge.account import planner_event, planner_windows
@@ -102,6 +107,22 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if data["shopping"] is None:
                 raise UpdateFailed(str(err)) from err
             _LOGGER.warning("MC account: weekly planner unavailable: %s", err)
+
+        entry = self.config_entry
+        if entry is not None and entry.data.get(CONF_MODE) != MODE_LOCAL:
+            sync_mode = entry.options.get(CONF_SYNC_MODE, SYNC_MODE_LIDL_PRIMARY)
+            runtime = getattr(entry, "runtime_data", None) or {}
+            store = runtime.get("store")
+            if store is not None and sync_mode != SYNC_MODE_LOCAL_ONLY:
+                from .kitchen_store import sync_from_lidl
+                try:
+                    await sync_from_lidl(
+                        store,
+                        self.client,
+                        overwrite_local=(sync_mode == SYNC_MODE_LIDL_PRIMARY),
+                    )
+                except (McApiError, ClientError, TimeoutError) as err:
+                    _LOGGER.debug("MC account: background sync skipped: %s", err)
         return data
 
 

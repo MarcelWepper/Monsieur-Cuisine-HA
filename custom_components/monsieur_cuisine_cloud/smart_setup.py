@@ -10,8 +10,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
-                    CONF_LIST_STYLE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES, CONF_SMART_PAIRINGS, CONF_WAKE_SWITCH,
-                    DOMAIN, LIST_STYLES, PAIR_PANEL, PAIR_QR_FIELD)
+                    CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES, CONF_SMART_PAIRINGS, CONF_SYNC_MODE,
+                    CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL, PAIR_QR_FIELD,
+                    SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODES)
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
@@ -45,7 +46,7 @@ async def register_pairing_panel(hass: HomeAssistant) -> None:
     safe_area: dict[str, Any] = ({"handle_safe_area": True}
                  if "handle_safe_area" in inspect.signature(async_register_panel).parameters else {})
     await async_register_panel(hass, "mc-recipes", "mc-recipe-panel",
-                               sidebar_title="Monsieur Cuisine", sidebar_icon="mdi:chef-hat",
+                               sidebar_title="Monsieur Cooking", sidebar_icon="mdi:chef-hat",
                                module_url=f"{url}/recipes.js", **safe_area)
 
 
@@ -54,7 +55,46 @@ class SmartOptionsFlow(OptionsFlow):
         self._account = entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["pair", "wake", "shopping", "assistant"])
+        is_local = self._account.data.get(CONF_MODE) == MODE_LOCAL
+        menu = ["sync", "shopping", "assistant"] if is_local else ["sync", "pair", "wake", "shopping", "assistant"]
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Primary data source and optional cloud synchronization settings."""
+        entry = self._account
+        is_local = entry.data.get(CONF_MODE) == MODE_LOCAL
+        default_mode = SYNC_MODE_LOCAL_ONLY if is_local else SYNC_MODE_LIDL_PRIMARY
+        current_mode = entry.options.get(CONF_SYNC_MODE, default_mode)
+        if user_input is not None:
+            chosen_mode = user_input.get(CONF_SYNC_MODE, default_mode)
+            if user_input.get("sync_now") and not is_local:
+                runtime = loaded_runtimes(self.hass).get(entry.entry_id)
+                if runtime and runtime.get("store") is not None:
+                    from .kitchen_store import sync_from_lidl
+                    try:
+                        await sync_from_lidl(
+                            runtime["store"],
+                            runtime["client"],
+                            overwrite_local=(chosen_mode == SYNC_MODE_LIDL_PRIMARY),
+                        )
+                    except (McApiError, aiohttp.ClientError, TimeoutError):
+                        pass
+            return self.async_create_entry(title="", data={
+                **entry.options,
+                CONF_SYNC_MODE: chosen_mode,
+            })
+        fields: dict[Any, Any] = {
+            vol.Required(CONF_SYNC_MODE, default=current_mode): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(SYNC_MODES),
+                    translation_key=CONF_SYNC_MODE,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+        }
+        if not is_local:
+            fields[vol.Optional("sync_now", default=False)] = bool
+        return self.async_show_form(step_id="sync", data_schema=vol.Schema(fields))
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Recipe tools for AI assistants: on or off, how much they may do, and house rules."""

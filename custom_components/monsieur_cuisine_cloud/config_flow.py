@@ -42,11 +42,16 @@ from .const import (
     CALLBACK_PATH,
     START_PATH,
     CLOUD_LANGUAGES,
+    CONF_MODE,
     CONF_REGION,
+    CONF_SYNC_MODE,
     CONF_WAKE_SWITCH,
     LEGACY_REGION,
     LOGIN_LANGUAGES,
+    MODE_LIDL,
+    MODE_LOCAL,
     REGION_LABELS,
+    SYNC_MODE_LOCAL_PRIMARY,
     DATA_FLOW_FINISHING,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
@@ -143,6 +148,25 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
                 description_placeholders=self._helper_instructions(),
             )
         self._region = user_input.get(CONF_REGION, self._region)
+        if self._region == "LOCAL":
+            if self._reauth_entry is not None:
+                # Disconnect Lidl on an existing entry: switch to Local Kitchen while
+                # keeping the same entry_id and all recipes/notes/ratings in KitchenStore.
+                cleaned = {
+                    k: v for k, v in self._reauth_entry.data.items()
+                    if k not in (CONF_JWT, CONF_LIDL_REFRESH_TOKEN, CONF_USER_ID, CONF_COMPANION_APP_ID)
+                }
+                cleaned[CONF_MODE] = MODE_LOCAL
+                cleaned[CONF_REGION] = "LOCAL"
+                self.hass.config_entries.async_update_entry(self._reauth_entry, data=cleaned)
+                await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
+                return self.async_abort(reason="reconfigure_successful")
+            await self.async_set_unique_id("local_kitchen")
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title="Monsieur Cooking",
+                data={CONF_MODE: MODE_LOCAL, CONF_REGION: "LOCAL"},
+            )
         return await self.async_step_method()
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -367,11 +391,29 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # zweiten anzulegen. Meldet sich jemand mit einem **anderen** Konto an,
         # brechen wir ab – sonst würden fremde Tokens in den Eintrag geschrieben.
         if self._reauth_entry is not None:
-            if self._reauth_entry.unique_id not in (None, uid):
-                return self.async_abort(reason="reauth_account_mismatch")
-            self.hass.config_entries.async_update_entry(
-                self._reauth_entry, data={**self._reauth_entry.data, **data}
+            upgrading_local = (
+                self._reauth_entry.data.get(CONF_MODE) == MODE_LOCAL
+                or self._reauth_entry.unique_id == "local_kitchen"
             )
+            if not upgrading_local and self._reauth_entry.unique_id not in (None, uid):
+                return self.async_abort(reason="reauth_account_mismatch")
+            if upgrading_local:
+                for other in self.hass.config_entries.async_entries(DOMAIN):
+                    if other.entry_id != self._reauth_entry.entry_id and other.unique_id == uid:
+                        return self.async_abort(reason="already_configured")
+                options = dict(self._reauth_entry.options)
+                options.setdefault(CONF_SYNC_MODE, SYNC_MODE_LOCAL_PRIMARY)
+                self.hass.config_entries.async_update_entry(
+                    self._reauth_entry,
+                    unique_id=uid,
+                    data={**self._reauth_entry.data, **data, CONF_MODE: MODE_LIDL},
+                    options=options,
+                )
+            else:
+                self.hass.config_entries.async_update_entry(
+                    self._reauth_entry,
+                    data={**self._reauth_entry.data, **data, CONF_MODE: MODE_LIDL},
+                )
             await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
             reason = "reconfigure_successful" if self.context["source"] == "reconfigure" else "reauth_successful"
             return self.async_abort(reason=reason)

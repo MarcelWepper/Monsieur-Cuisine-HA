@@ -44,6 +44,8 @@ for (const language of ["en", "de"]) {
             }],
           };
           if (req.action === "pantry_add_missing") return {added: 1, updated: 0, unchanged: 0};
+          if (req.action === "recipe_note_get") return {note: "Extra Knoblauch", rating: 4};
+          if (req.action === "recipe_note_set") return {note: req.note, rating: req.rating};
           if (req.action === "chats") return [];
           if (req.action === "skills_list") return {skills: []};
           if (req.action === "chat_send") return {
@@ -72,6 +74,7 @@ for (const language of ["en", "de"]) {
     const el = id => page.locator("#" + id);
     await el("pantryBox").waitFor();
     await page.waitForFunction(() => !document.querySelector("mc-recipe-panel").shadowRoot.getElementById("controls").disabled);
+    assert.equal(await page.locator("h1").textContent(), "Monsieur Cooking");
 
     // 1. Resteküche: open box, search ingredients, verify match + add missing
     await el("pantryBox").locator("summary").click();
@@ -92,6 +95,17 @@ for (const language of ["en", "de"]) {
     const addCall = await page.evaluate(() => calls.find(c => c.action === "pantry_add_missing"));
     assert.equal(addCall.recipe_id, 10);
     assert.equal(addCall.missing[0].name, "Orzo");
+
+    // 1b. Personal notes & rating (v2.0)
+    await el("noteBox").locator("summary").click();
+    await page.waitForFunction(() => calls.some(c => c.action === "recipe_note_get"));
+    await el("noteStars").locator('[data-star="5"]').click();
+    await el("noteText").fill("17 Min., perfekt!");
+    await el("noteSave").click();
+    await page.waitForFunction(() => calls.some(c => c.action === "recipe_note_set"));
+    const noteCall = await page.evaluate(() => calls.find(c => c.action === "recipe_note_set"));
+    assert.equal(noteCall.rating, 5);
+    assert.equal(noteCall.note, "17 Min., perfekt!");
 
     // 2. 1-Tap Remix with Bot using fridge ingredients
     await el("remixBox").locator("summary").click();

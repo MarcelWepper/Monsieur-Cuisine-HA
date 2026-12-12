@@ -659,12 +659,21 @@
         }
       },
       "init": {
-        "title": "Monsieur Cuisine",
+        "title": "Monsieur Cooking",
         "menu_options": {
+          "sync": "Primäre Quelle & Synchronisierung",
           "pair": "Smart koppeln",
           "wake": "Smart automatisch wecken",
           "assistant": "KI-Assistenten",
           "shopping": "Einkaufsliste"
+        }
+      },
+      "sync": {
+        "title": "Primäre Quelle & Synchronisierung",
+        "description": "Home Assistant führt immer eine lokale Küchendatenbank (inkl. persönlicher Notizen, Bewertungen und Koch-Historie). Wähle hier, welche Quelle führend ist, wenn eine App wie Lidl / Monsieur Cuisine verbunden ist. Um ein Lidl-Konto nachträglich zu verbinden oder zu trennen, nutze **Neu konfigurieren** an der Integration.",
+        "data": {
+          "sync_mode": "Primäre Quelle & Sync-Richtung",
+          "sync_now": "Jetzt von Lidl synchronisieren"
         }
       },
       "wake": {
@@ -898,6 +907,13 @@
         "auto": "Automatisch: Produktnamen für Bring!, sonst eine Zeile pro Zutat",
         "products": "Produktnamen mit der Menge als Beschreibung",
         "lines": "Eine Zeile pro Zutat mit ihrer Summe"
+      }
+    },
+    "sync_mode": {
+      "options": {
+        "local_primary": "Home Assistant primär (lokale Änderungen bleiben erhalten; neue Rezepte aus verbundenen Apps importieren)",
+        "lidl_primary": "Lidl / Monsieur Cuisine primär (Änderungen in Home Assistant übernehmen; lokale Notizen & Bewertungen bleiben erhalten)",
+        "local_only": "Nur lokal (automatische Cloud-Synchronisierung pausieren)"
       }
     }
   }

@@ -166,6 +166,9 @@ const words = {
   ai_task_unavailable: ["No Home Assistant AI Task entity is configured.", "Es ist kein Home-Assistant-KI-Task eingerichtet."],
   ai_task_no_vision: ["The preferred AI Task entity does not support images.", "Der bevorzugte KI-Task unterstützt keine Bilder."],
   photo_scan_failed: ["Could not read a recipe from this photo.", "Aus diesem Foto konnte kein Rezept gelesen werden."],
+  notesTitle: ["Notes & rating", "Notizen & Bewertung"],
+  notesPlaceholder: ["Personal tweaks (e.g. 17 min, extra garlic)…", "Eigene Notizen (z. B. 17 Min., mehr Knoblauch)…"],
+  notesSave: ["Save note", "Notiz speichern"], notesSaved: ["Note saved", "Notiz gespeichert"],
 };
 
 // The server assigns each shopping line its aisle (mcbridge/account.py, aisle()).
@@ -676,6 +679,15 @@ class McRecipePanel extends HTMLElement {
         #remixBox>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;--mdc-icon-size:18px}
         #remixBox>summary ha-icon{color:var(--mc-accent)}
         #remixChips{padding:0 12px 10px}
+        #noteBox{width:100%;border:1px solid var(--mc-border);border-radius:12px;background:color-mix(in srgb,var(--mc-text) 5%,var(--mc-surface));overflow:hidden}
+        #noteBox>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;--mdc-icon-size:18px}
+        #noteBox>summary ha-icon{color:var(--mc-accent)}
+        #noteBody{display:grid;gap:8px;padding:0 12px 12px}
+        #noteStars{display:flex;gap:4px}
+        #noteStars button{min-width:36px;min-height:36px;padding:0;margin:0;border-radius:10px;font-size:1.2rem;background:transparent;border:1px solid var(--mc-border);color:var(--mc-muted);cursor:pointer}
+        #noteStars button[aria-checked=true]{color:#f59e0b;border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 14%,transparent)}
+        #noteBody textarea{width:100%;box-sizing:border-box;resize:vertical}
+        #noteBody .pick{justify-self:start;margin:0}
         .chip{min-height:36px;background:var(--mc-surface);border-color:var(--mc-border)}
         .chip[aria-checked=true]{background:var(--mc-text);border-color:var(--mc-text);color:var(--mc-bg)}
 
@@ -781,7 +793,7 @@ class McRecipePanel extends HTMLElement {
           background:color-mix(in srgb,var(--mc-surface) 78%,transparent);backdrop-filter:blur(14px);border:1px solid var(--mc-border)}
         #editor .bar button{margin:0}
       </style>
-      <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cuisine</h1></header>
+      <header><ha-menu-button id="menu"></ha-menu-button><span class="brand-icon"><ha-icon icon="mdi:chef-hat"></ha-icon></span><h1>Monsieur Cooking</h1></header>
       <main><fieldset id="controls"><label>${this.t("account")} <select id="account"></select></label>
       <nav id="views" hidden>${["title","lists","shopping","planner","chat"].map(key => `<button type="button" data-page="${key}"><ha-icon icon="mdi:${tabIcons[key]}"></ha-icon><span>${this.t({shopping:"tabShopping", planner:"tabPlanner", chat:"tabChat"}[key] || key)}</span></button>`).join("")}</nav>
       <div id="content" data-view="title" hidden><mc-kitchen-view id="kitchen"></mc-kitchen-view><section><h2 class="sr">${this.t("title")}</h2><label id="deviceLabel">${this.t("device")} <select id="device"></select></label>
@@ -793,6 +805,7 @@ class McRecipePanel extends HTMLElement {
       <div id="actions" hidden><button id="open"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${this.t("open")}</button><a id="web" class="button ghost icon-link" target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this.t("web")}</a><output id="status" aria-live="polite"></output>
       <button type="button" id="pantryAddMissing" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("pantryAddMissing")}</button>
       <details id="remixBox"><summary><ha-icon icon="mdi:auto-fix"></ha-icon>${this.t("remix")}</summary><div id="remixChips" class="chips"></div></details>
+      <details id="noteBox"><summary><ha-icon icon="mdi:note-edit-outline"></ha-icon>${this.t("notesTitle")}</summary><div id="noteBody"><div id="noteStars" role="radiogroup" aria-label="${this.t("notesTitle")}"></div><textarea id="noteText" rows="2" maxlength="2000" placeholder="${this.t("notesPlaceholder")}"></textarea><button type="button" id="noteSave" class="pick">${this.t("notesSave")}</button></div></details>
       <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><div id="servingsRow" hidden><span>${this.t("servings")}</span><button type="button" id="servingsLess" aria-label="${this.t("fewerServings")}">−</button><output id="servingsNow" aria-live="polite"></output><button type="button" id="servingsMore" aria-label="${this.t("moreServings")}">+</button></div><ul id="recipeIngredientList"></ul><button type="button" id="addShopping" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("addShopping")}</button></details>
       <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
@@ -881,6 +894,8 @@ class McRecipePanel extends HTMLElement {
     this.el("pantryForm").onsubmit = e => { e.preventDefault(); this.run(() => this.searchPantry()); };
     this.el("pantryReset").onclick = () => this.run(() => this.resetPantry());
     this.el("pantryAddMissing").onclick = () => this.run(() => this.addMissingIngredients());
+    this.el("noteBox").addEventListener("toggle", () => { if (this.el("noteBox").open && this.selected) this.loadRecipeNote(this.selected); });
+    this.el("noteSave").onclick = () => this.run(() => this.saveRecipeNote());
     this.el("message").onclick = () => this.message("");
     this.el("newRecipe").onclick = () => this.run(() => this.openEditor());
     this.el("back").onclick = () => this.run(() => this.search(this.page - 1));
@@ -1628,6 +1643,7 @@ class McRecipePanel extends HTMLElement {
         actions.hidden = false;
         this.renderSaveChips();
         this.renderRemixChips(recipe);
+        this.resetNoteBox();
         const addMiss = this.el("pantryAddMissing");
         addMiss.hidden = !(recipe.missing?.length && this.account?.shopping_list);
         this.showIngredients(recipe);
@@ -2635,6 +2651,7 @@ class McRecipePanel extends HTMLElement {
         button.after(actions); actions.hidden = false;
         this.renderSaveChips();
         this.renderRemixChips(recipe);
+        this.resetNoteBox();
         this.el("pantryAddMissing").hidden = !(recipe.missing?.length && this.account?.shopping_list);
         this.showIngredients(recipe);
         const photo = this.el("photoBox");
@@ -2698,6 +2715,43 @@ class McRecipePanel extends HTMLElement {
     box.style.height = "auto"; box.style.height = box.scrollHeight + "px";
     if (mode === "custom") { box.focus(); return; }
     if (!this.el("chatSend").disabled) await this.sendChat();
+  }
+  resetNoteBox() {
+    this.el("noteBox").open = false;
+    this.el("noteText").value = "";
+    this.noteRating = 0;
+    this.renderStars();
+  }
+  renderStars() {
+    const wrap = this.el("noteStars");
+    wrap.replaceChildren(...[1, 2, 3, 4, 5].map(n => {
+      const b = document.createElement("button");
+      // Not aria-pressed: result rows use that, and #actions sits between them.
+      b.type = "button"; b.textContent = "★"; b.dataset.star = String(n);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(n <= (this.noteRating || 0)));
+      b.setAttribute("aria-label", `${n} / 5`);
+      b.onclick = () => { this.noteRating = this.noteRating === n ? 0 : n; this.renderStars(); };
+      return b;
+    }));
+  }
+  async loadRecipeNote(recipe) {
+    if (!this.account || !recipe?.id) return;
+    try {
+      const data = await this.ws("recipe_note_get", {account:this.account.id, recipe_id:Number(recipe.id)});
+      if (this.selected?.id !== recipe.id) return;
+      this.el("noteText").value = data?.note || "";
+      this.noteRating = Number(data?.rating || 0);
+      this.renderStars();
+    } catch {}
+  }
+  async saveRecipeNote() {
+    if (!this.account || !this.selected?.id) return;
+    await this.ws("recipe_note_set", {
+      account:this.account.id, recipe_id:Number(this.selected.id),
+      note:this.el("noteText").value, rating:this.noteRating || 0,
+    });
+    this.message(this.t("notesSaved"), true);
   }
   async save(privately = false) {
     const extra = privately

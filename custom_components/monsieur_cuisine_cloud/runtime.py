@@ -10,13 +10,15 @@ from .const import DOMAIN
 
 if TYPE_CHECKING:
     from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
+    from .kitchen_store import KitchenStore
     from .mcbridge.client import McClient
 
 
 class McRuntimeData(TypedDict, total=False):
     """What a loaded account holds while it runs."""
 
-    client: McClient
+    client: Any
+    store: KitchenStore
     coordinator: McCoordinator
     account: McAccountCoordinator
     live: McLiveCoordinator

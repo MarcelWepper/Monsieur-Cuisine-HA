@@ -27,11 +27,13 @@ PARALLEL_UPDATES = 0
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     daten = entry.runtime_data
     coordinator = daten["coordinator"]
-    live = daten[DATA_LIVE]
+    live = daten.get(DATA_LIVE)
 
     known: set[str] = set()
 
     def new_entities() -> list[SensorEntity]:
+        if live is None:
+            return []
         # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
         entities: list[SensorEntity] = []
         for dev_id, dev in coordinator.data["devices"].items():

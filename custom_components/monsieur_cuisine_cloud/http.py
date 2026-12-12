@@ -29,6 +29,7 @@ from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from .const import (
     CONF_WAKE,
     CALLBACK_PATH,
+    COVER_PATH,
     DATA_FLOW_FINISHING,
     DATA_FLOW_STARTS,
     DATA_FLOW_TOKENS,
@@ -81,6 +82,7 @@ def ensure_views(hass: HomeAssistant) -> None:
         return
     hass.http.register_view(McCallbackView())
     hass.http.register_view(McStartView())
+    hass.http.register_view(McCoverView())
     data[DATA_VIEW_REGISTERED] = True
 
 
@@ -353,3 +355,24 @@ class McStartView(HomeAssistantView):
         # A phone never gets the Lidl link: opening it there would burn the sign-in.
         manual = request.query.get("m") == "1"
         return _start_page(language, None if mobile else lidl_url, mobile, manual)
+
+
+class McCoverView(HomeAssistantView):
+    """Serve locally stored recipe cover JPEGs for Local-First Monsieur Cooking."""
+
+    url = COVER_PATH + "/{cover_id}"
+    name = f"api:{DOMAIN}:cover"
+    requires_auth = True
+
+    async def get(self, request: web.Request, cover_id: str) -> web.Response:
+        from .kitchen_store import read_cover_bytes
+
+        hass: HomeAssistant = request.app["hass"]
+        data = await read_cover_bytes(hass, cover_id)
+        if data is None:
+            return web.Response(status=404, text="Not found")
+        return web.Response(
+            body=data,
+            content_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=86400"},
+        )

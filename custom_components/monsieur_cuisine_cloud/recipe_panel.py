@@ -331,6 +331,7 @@ PANEL_FIELDS = {
                                      "recipe_delete", "catalog_get", "shopping_add",
                                      "planner_add", "planner_move", "planner_remove",
                                      "pantry_match", "pantry_add_missing", "recipe_from_photo",
+                                     "recipe_note_get", "recipe_note_set", "cook_history",
                                      "chats", "chat_get", "chat_send", "chat_rename", "chat_delete",
                                      "skills_list", "skill_get", "skill_save", "skill_delete")),
     vol.Optional("recipe_ids"): vol.All([int], vol.Length(min=1, max=30)),
@@ -360,6 +361,8 @@ PANEL_FIELDS = {
     vol.Optional("missing"): vol.All([dict], vol.Length(min=1, max=100)),
     vol.Optional("recipe_title"): vol.All(str, vol.Length(max=200)),
     vol.Optional("image"): vol.All(str, vol.Length(min=16, max=14_000_000)),
+    vol.Optional("note"): vol.All(str, vol.Length(max=2000)),
+    vol.Optional("rating"): vol.All(int, vol.Range(min=0, max=5)),
 }
 
 
@@ -553,6 +556,22 @@ async def run_command(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
             language=msg.get("language") or runtime["client"].language,
         )
         connection.send_result(msg["id"], res)
+        return
+    if action in ("recipe_note_get", "recipe_note_set", "cook_history"):
+        from .kitchen_store import KitchenStore
+        store = runtime.get("store") or KitchenStore(hass, account)
+        if action == "cook_history":
+            connection.send_result(msg["id"], {"history": await store.history()})
+            return
+        if msg.get("recipe_id") is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+        if action == "recipe_note_get":
+            connection.send_result(msg["id"], await store.get_note(msg["recipe_id"]))
+            return
+        if not account_allowed(hass, user, account, POLICY_CONTROL):
+            raise Unauthorized
+        updated = await store.set_note(msg["recipe_id"], note=msg.get("note"), rating=msg.get("rating"))
+        connection.send_result(msg["id"], updated)
         return
     if action in ("planner_add", "planner_move", "planner_remove"):
         if not account_allowed(hass, user, account, POLICY_CONTROL):

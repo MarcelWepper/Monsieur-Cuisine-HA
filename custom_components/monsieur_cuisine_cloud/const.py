@@ -2,12 +2,16 @@
 from datetime import timedelta
 
 DOMAIN = "monsieur_cuisine_cloud"
+CONF_MODE = "mode"
+MODE_LOCAL = "local"
+MODE_LIDL = "lidl"
 CONF_REGION = "region"
 # Lidl sign-in and the recipe catalogue use different English locale codes.
 LOGIN_LANGUAGES = {"CY": "en-CY", "DE": "de-DE"}
-CLOUD_LANGUAGES = {"CY": "en-US", "DE": "de-DE"}
-REGION_LABELS = {"CY": "Cyprus (English)", "DE": "Deutschland (Deutsch)"}
+CLOUD_LANGUAGES = {"CY": "en-US", "DE": "de-DE", "LOCAL": "de-DE"}
+REGION_LABELS = {"LOCAL": "Local Kitchen (Monsieur Cooking — no account)", "CY": "Cyprus (English)", "DE": "Deutschland (Deutsch)"}
 LEGACY_REGION = "DE"
+COVER_PATH = f"/api/{DOMAIN}/cover"
 
 # Anmeldung (Tecpal-Sitzung aus dem Lidl-Login)
 CONF_JWT = "jwt"
@@ -98,3 +102,8 @@ CONF_SKIP_STAPLES = "skip_staples"
 CONF_ASLEEP_WATTS = "asleep_watts"
 AI_ACCESS_LEVELS = ("read", "shopping", "full")
 LIST_STYLES = ("auto", "products", "lines")
+CONF_SYNC_MODE = "sync_mode"
+SYNC_MODE_LOCAL_PRIMARY = "local_primary"
+SYNC_MODE_LIDL_PRIMARY = "lidl_primary"
+SYNC_MODE_LOCAL_ONLY = "local_only"
+SYNC_MODES = (SYNC_MODE_LOCAL_PRIMARY, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY)

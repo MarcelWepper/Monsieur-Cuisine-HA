@@ -32,8 +32,10 @@ from .const import (
     ATTR_RECIPE_ID,
     ATTR_URL,
     CLOUD_LANGUAGES,
+    CONF_MODE,
     CONF_REGION,
     LEGACY_REGION,
+    MODE_LOCAL,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
     CONF_SMART_PAIRINGS,
@@ -216,6 +218,27 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
+    from .kitchen_store import KitchenStore, LocalMcClient
+
+    store = KitchenStore(hass, entry.entry_id)
+    local_only = entry.data.get(CONF_MODE) == MODE_LOCAL or not entry.data.get(CONF_JWT)
+    if local_only:
+        lang = "en-US" if (hass.config.language or "").startswith("en") else "de-DE"
+        client: Any = LocalMcClient(store, language=lang)
+        coordinator = McCoordinator(hass, entry, client)
+        await coordinator.async_config_entry_first_refresh()
+        account = McAccountCoordinator(hass, entry, client)
+        await account.async_refresh()
+        entry.runtime_data = {
+            "client": client, "store": store, "coordinator": coordinator, "account": account,
+        }
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        from .llm_api import remove_api, sync_api
+        sync_api(hass, entry)
+        entry.async_on_unload(entry.add_update_listener(_entry_updated))
+        entry.async_on_unload(lambda: remove_api(hass, entry.entry_id))
+        return True
+
     session = async_get_clientsession(hass)
 
     def _save_jwt(jwt: str) -> None:
@@ -252,7 +275,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     live.async_start()
 
     entry.runtime_data = {
-        "client": client, "coordinator": coordinator,
+        "client": client, "store": store, "coordinator": coordinator,
         "account": account, "live": live,
     }
     try:
