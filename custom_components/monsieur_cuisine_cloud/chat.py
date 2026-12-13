@@ -94,22 +94,37 @@ async def chat_command(hass: HomeAssistant, user: Any, context: Context, msg: di
         return {"done": True}
     # chat_send
     text = (msg.get("text") or "").strip()
-    if not text:
+    image_b64 = msg.get("image")
+    if not text and not image_b64:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_data_invalid")
+    lang = msg.get("language") or hass.config.language or "en"
+    is_de = str(lang).lower().startswith("de")
+    display_text = f"📷 {text}" if (image_b64 and text) else (("📷 Foto" if is_de else "📷 Photo") if image_b64 else text)
+    prompt_text = text or ("Schau dir das Foto an und hilf mir passend dazu." if is_de else "Look at this photo and help me with it.")
+    if image_b64:
+        from .pantry_index import analyze_chat_photo
+        photo_summary = await analyze_chat_photo(hass, context, image_b64, user_text=text, language=str(lang))
+        prompt_text = (
+            f"{prompt_text}\n\n"
+            f"[Photo analysis]\n{photo_summary}\n\n"
+            "[Tool hint: If ingredients were detected, call find_recipes_by_ingredients with them; "
+            "if a recipe or adaptation is requested, use search_recipes, get_recipe, save_recipe, "
+            "add_to_shopping_list or add_to_weekly_planner as appropriate.]"
+        )
     data = await _load(hass)
     chat = data.get(user.id, {}).get(chat_id or "")
     if chat_id and chat is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_not_found")
     now = time.time()
     if chat is None:
-        chat = {"id": ulid_now(), "title": " ".join(text.split())[:60], "agent_id": msg.get("agent_id"),
+        chat = {"id": ulid_now(), "title": " ".join(display_text.split())[:60], "agent_id": msg.get("agent_id"),
                 "conversation_id": None, "updated": now, "messages": []}
     agent_id = msg.get("agent_id") or chat.get("agent_id")
     fresh = chat["conversation_id"] and now - chat["updated"] < FRESH_SECONDS and agent_id == chat.get("agent_id")
     try:
         result = await _converse(
-            hass, text, chat["conversation_id"] if fresh else None, context,
-            language=msg.get("language") or hass.config.language, agent_id=agent_id,
+            hass, prompt_text, chat["conversation_id"] if fresh else None, context,
+            language=lang, agent_id=agent_id,
             extra_system_prompt=None if fresh else history_prompt(chat["messages"]))
     except ValueError as err:  # unknown agent
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_agent_missing") from err
@@ -121,7 +136,7 @@ async def chat_command(hass: HomeAssistant, user: Any, context: Context, msg: di
         data = await _load(hass)
         mine = data.setdefault(user.id, {})
         stored = mine.get(chat["id"], chat)
-        stored["messages"] = (stored["messages"] + [{"role": "user", "text": text, "at": now}, reply])[-MAX_MESSAGES:]
+        stored["messages"] = (stored["messages"] + [{"role": "user", "text": display_text, "at": now}, reply])[-MAX_MESSAGES:]
         stored.update(conversation_id=result.conversation_id, agent_id=agent_id, updated=time.time())
         mine[stored["id"]] = stored
         if len(mine) > MAX_CHATS:

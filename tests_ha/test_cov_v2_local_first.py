@@ -305,3 +305,52 @@ async def test_options_sync_step_and_local_primary_adapter(hass: HomeAssistant) 
         )
     assert lopt["type"] is FlowResultType.CREATE_ENTRY
     assert (await store._ensure())["recipes"]["10"]["name"] == "Remote Overwrite"
+
+
+async def test_chat_send_with_photo_uses_vision_and_tool_hint(hass: HomeAssistant) -> None:
+    """Sending a photo in chat_send analyzes it via AI Task and injects tool guidance."""
+    import base64
+    import io
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from PIL import Image
+    from homeassistant.core import Context
+    from custom_components.monsieur_cuisine_cloud.chat import chat_command
+    from custom_components.monsieur_cuisine_cloud.pantry_index import analyze_chat_photo
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 100, 50)).save(buf, format="PNG")
+    data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    with patch(
+        "custom_components.monsieur_cuisine_cloud.pantry_index._run_vision_task",
+        new=AsyncMock(return_value="Ingredients: Zucchini, Feta, Sahne"),
+    ):
+        summary = await analyze_chat_photo(hass, Context(), data_url, user_text="Was kochen?", language="de-DE")
+    assert "Zucchini" in summary
+
+    captured: list[str] = []
+
+    async def fake_converse(hass_, prompt, conv_id, ctx, **kwargs):
+        captured.append(prompt)
+        return SimpleNamespace(
+            conversation_id="conv-1",
+            response=SimpleNamespace(
+                speech={"plain": {"speech": "Ich schaue nach passenden Rezepten."}},
+                response_type=SimpleNamespace(value="action_done"),
+            ),
+        )
+
+    user = SimpleNamespace(id="u1")
+    with (
+        patch("custom_components.monsieur_cuisine_cloud.pantry_index._run_vision_task",
+              new=AsyncMock(return_value="Ingredients: Zucchini, Feta")),
+        patch("custom_components.monsieur_cuisine_cloud.chat._converse", side_effect=fake_converse),
+    ):
+        chat = await chat_command(
+            hass, user, Context(),
+            {"action": "chat_send", "text": "Reste finden", "image": data_url, "language": "de"},
+        )
+    assert chat["messages"][0]["text"] == "📷 Reste finden"
+    assert "Ingredients: Zucchini, Feta" in captured[0]
+    assert "find_recipes_by_ingredients" in captured[0]

@@ -169,6 +169,13 @@ const words = {
   notesTitle: ["Notes & rating", "Notizen & Bewertung"],
   notesPlaceholder: ["Personal tweaks (e.g. 17 min, extra garlic)…", "Eigene Notizen (z. B. 17 Min., mehr Knoblauch)…"],
   notesSave: ["Save note", "Notiz speichern"], notesSaved: ["Note saved", "Notiz gespeichert"],
+  chatPhoto: ["Attach photo", "Foto anhängen"],
+  chatPhotoRemove: ["Remove photo", "Foto entfernen"],
+  chatQuickLeftovers: ["Match leftovers", "Reste finden"],
+  chatQuickAdapt: ["Adapt recipe", "Rezept anpassen"],
+  chatQuickImport: ["Import as recipe", "Als Rezept einlesen"],
+  chatQuickPlan: ["Weekly plan", "Wochenplan"],
+  chatQuickShop: ["Shopping list", "Einkaufsliste"],
 };
 
 // The server assigns each shopping line its aisle (mcbridge/account.py, aisle()).
@@ -428,6 +435,20 @@ class McRecipePanel extends HTMLElement {
         #chatForm button{margin:0;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:0;
           background:var(--mc-accent);color:#fff;flex:none}
         #chatForm button:disabled{opacity:.4}
+        #chatPhotoBtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;
+          width:40px;height:40px;min-height:40px;padding:0;margin:0;border-radius:50%;border:1px solid var(--mc-border);
+          background:var(--mc-surface);color:var(--mc-muted);cursor:pointer;flex:none;--mdc-icon-size:20px}
+        #chatPhotoBtn:hover{color:var(--mc-accent);border-color:var(--mc-accent)}
+        #chatPhotoBtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0;width:100%;height:100%}
+        #chatPhotoPreview{flex:none;display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:14px;
+          background:var(--mc-soft);border:1px solid var(--mc-border)}
+        #chatPhotoPreview[hidden]{display:none}
+        #chatPhotoPreview img{width:48px;height:48px;aspect-ratio:1/1;object-fit:cover;border-radius:10px;flex:none}
+        #chatPhotoPreview span{flex:1;min-width:0;font-size:13.5px;color:var(--mc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #chatPhotoClear{min-width:32px;min-height:32px;padding:0 10px;margin:0;border-radius:999px;font-size:13px}
+        #chatQuick{flex:none;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none}
+        #chatQuick:empty,#chatQuick[hidden]{display:none}
+        #chatQuick .chip{flex:none;white-space:nowrap;min-height:34px;padding:4px 12px;font-size:13px}
 
         /* Recipes tab: search bar, photo-first recipe cards, inline action drawer. */
         #find,#import{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
@@ -861,7 +882,10 @@ class McRecipePanel extends HTMLElement {
       <label>${this.t("skillContent")} <textarea id="skillContent" rows="8" maxlength="32768" required></textarea></label>
       <div class="skill-actions"><button id="skillSave" class="pick">${this.t("skillSave")}</button><button id="skillCancel" type="button" class="ghost">${this.t("skillCancel")}</button></div></form></details>
       <div id="chatLog" aria-live="polite"></div>
-      <form id="chatForm"><textarea id="chatText" rows="1" maxlength="4000" aria-label="${this.t("chatPlaceholder")}" placeholder="${this.t("chatPlaceholder")}"></textarea>
+      <div id="chatQuick" class="chips" hidden></div>
+      <div id="chatPhotoPreview" hidden><img id="chatPhotoImg" alt=""><span id="chatPhotoName"></span><button id="chatPhotoClear" type="button" class="ghost" aria-label="${this.t("chatPhotoRemove")}">×</button></div>
+      <form id="chatForm"><label id="chatPhotoBtn" title="${this.t("chatPhoto")}"><ha-icon icon="mdi:camera-plus-outline"></ha-icon><input id="chatPhoto" type="file" accept="image/*" aria-label="${this.t("chatPhoto")}"></label>
+      <textarea id="chatText" rows="1" maxlength="4000" aria-label="${this.t("chatPlaceholder")}" placeholder="${this.t("chatPlaceholder")}"></textarea>
       <button id="chatSend"><ha-icon icon="mdi:send"></ha-icon><span class="sr">${this.t("chatSend")}</span></button></form></section></div><form id="editor" hidden novalidate></form></fieldset><output id="message" aria-live="polite"></output></main>`;
     this.el("menu").hass = this.ha;
     this.el("account").onchange = () => this.run(() => this.changeAccount());
@@ -882,6 +906,22 @@ class McRecipePanel extends HTMLElement {
     this.el("skillForm").onsubmit = e => { e.preventDefault(); this.saveSkillForm(); };
     this.el("planForm").onsubmit = e => { e.preventDefault(); this.addPlanned(); };
     this.el("chatForm").onsubmit = e => { e.preventDefault(); this.sendChat(); };
+    this.el("chatPhoto").onchange = async () => {
+      const file = this.el("chatPhoto").files?.[0];
+      this.el("chatPhoto").value = "";
+      if (!file) return;
+      try {
+        const b64 = await readPhotoBase64(file);
+        this.chatPhotoData = b64;
+        this.el("chatPhotoImg").src = b64;
+        this.el("chatPhotoName").textContent = file.name || this.t("chatPhoto");
+        this.el("chatPhotoPreview").hidden = false;
+        this.renderChatQuick();
+      } catch {
+        this.message(this.t("failed"));
+      }
+    };
+    this.el("chatPhotoClear").onclick = () => this.clearChatPhoto();
     this.el("chatText").onkeydown = e => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.sendChat(); }
     };
@@ -1112,20 +1152,56 @@ class McRecipePanel extends HTMLElement {
     }
     log.replaceChildren(...bubbles);
     log.scrollTop = log.scrollHeight;
+    this.renderChatQuick(hasAgents);
+  }
+  clearChatPhoto() {
+    this.chatPhotoData = null;
+    this.el("chatPhotoPreview").hidden = true;
+    this.el("chatPhotoImg").removeAttribute("src");
+    this.el("chatPhotoName").textContent = "";
+    this.renderChatQuick();
+  }
+  renderChatQuick(hasAgents = true) {
+    const wrap = this.el("chatQuick");
+    if (!wrap) return;
+    if (!hasAgents || this.chatBusy) { wrap.hidden = true; wrap.replaceChildren(); return; }
+    const de = this.ha?.language?.startsWith("de");
+    const hasPhoto = !!this.chatPhotoData;
+    const emptyChat = !(this.chat?.messages?.length);
+    const items = hasPhoto ? [
+      ["chatQuickLeftovers", de ? "Welche meiner Rezepte passen zu den Zutaten auf dem Foto? Nutze find_recipes_by_ingredients und nenne fehlende Zutaten." : "Which of my recipes match the ingredients in this photo? Use find_recipes_by_ingredients and list missing items."],
+      ["chatQuickAdapt", de ? "Schlag mir konkrete Rezeptanpassungen anhand dieses Fotos vor." : "Suggest concrete recipe adjustments based on this photo."],
+      ["chatQuickImport", de ? "Lies das Rezept auf dem Foto ein und bereite es zum Speichern für den Monsieur Cuisine vor." : "Extract the recipe from this photo and prepare it to save for Monsieur Cuisine."],
+    ] : (emptyChat ? [
+      ["chatQuickLeftovers", de ? "Hilf mir Reste zu verwerten — frag mich nach Zutaten oder nutze find_recipes_by_ingredients." : "Help me cook with leftovers using find_recipes_by_ingredients."],
+      ["chatQuickPlan", de ? "Was steht diese Woche im Wochenplan?" : "What is on my weekly meal plan?"],
+      ["chatQuickShop", de ? "Was steht aktuell auf meiner Einkaufsliste?" : "What is currently on my shopping list?"],
+    ] : []);
+    wrap.hidden = !items.length;
+    wrap.replaceChildren(...items.map(([key, prompt]) => {
+      const btn = this.node("button", "chip", this.t(key));
+      btn.type = "button"; btn.dataset.quick = key;
+      btn.onclick = () => { this.el("chatText").value = prompt; this.sendChat(); };
+      return btn;
+    }));
   }
   async sendChat() {
-    const box = this.el("chatText"), text = box.value.trim();
-    if (!text || this.chatBusy || !this.account) return;
+    const box = this.el("chatText"), text = box.value.trim(), image = this.chatPhotoData || undefined;
+    if ((!text && !image) || this.chatBusy || !this.account) return;
     this.chatBusy = true;
     const send = this.el("chatSend");
     send.disabled = true;
+    const de = this.ha?.language?.startsWith("de");
+    const shownText = image ? (text ? "📷 " + text : (de ? "📷 Foto" : "📷 Photo")) : text;
     const shown = {...(this.chat || {messages:[]})};
-    shown.messages = [...shown.messages, {role:"user", text}];
+    shown.messages = [...shown.messages, {role:"user", text:shownText}];
     this.chat = shown;
     box.value = ""; box.style.height = "auto";
+    this.clearChatPhoto();
     this.renderChat(true, {role:"assistant", text:this.t("chatThinking"), thinking:true});
     try {
       const chat = await this.ws("chat_send", {account:this.account.id, chat_id:shown.id || undefined, text,
+        ...(image ? {image} : {}),
         agent_id:this.el("chatAgent").value || undefined, language:this.ha.language});
       this.chat = chat;
       const known = (this.chats || []).filter(c => c.id !== chat.id);
@@ -1142,7 +1218,7 @@ class McRecipePanel extends HTMLElement {
       this.renderChat();
       if (!shown.id) box.value = text;
     } finally {
-      this.chatBusy = false; send.disabled = false; box.focus();
+      this.chatBusy = false; send.disabled = false; this.renderChatQuick(true); box.focus();
     }
   }
   async deleteChat() {

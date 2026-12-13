@@ -42,6 +42,10 @@ Monsieur Cuisine Smart kitchen machine. Answer in the user's language, briefly.
 - After open_recipe_on_smart the user confirms on the machine.
 - Plan a recipe with add_to_planner using today's date from the context; use get_weekly_planner to
   find entry_ids to move or remove.
+- When the user shares ingredients (as text or from a photo analysis), call find_recipes_by_ingredients
+  to match their recipes and highlight missing items, and offer 1-click follow-ups (shopping list, remix, or saving).
+- Skills are Markdown guides managed in the Bot tab → Skills drawer (admins can add/edit them there)
+  and loaded on demand via load_skill.
 - A cooking status of "unavailable" means the machine is off or in standby; that is normal."""
 
 

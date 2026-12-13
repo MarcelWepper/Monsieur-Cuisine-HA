@@ -308,3 +308,36 @@ async def extract_recipe_from_photo(
         "options": editor_options(language),
         "warnings": recipe.warnings,
     }
+
+
+async def analyze_chat_photo(
+    hass: HomeAssistant,
+    context: Context,
+    image_b64: str,
+    user_text: str = "",
+    language: str = "de-DE",
+) -> str:
+    """Analyze a photo sent in the Cooking Bot tab via Home Assistant's AI Task vision entity."""
+    try:
+        jpeg = await hass.async_add_executor_job(_prepare_scan_jpeg, image_b64)
+    except ValueError as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_image_invalid") from err
+
+    lang_hint = "German" if str(language).lower().startswith("de") else "English"
+    user_hint = f"\nUser's question: {user_text}" if user_text else ""
+    instructions = (
+        f"Analyze this kitchen/cooking photo and answer concisely in {lang_hint}.{user_hint}\n"
+        "Identify what the photo shows:\n"
+        "1. If it shows ingredients / a fridge / pantry items: list every clearly visible ingredient "
+        "as a clean comma-separated list under 'Ingredients:' so a recipe matcher can use them.\n"
+        "2. If it shows a recipe / cookbook page: extract the title, servings, times, all ingredients "
+        "with quantities, and all preparation steps.\n"
+        "3. If it shows a cooked dish or cooking step: describe the dish, its apparent texture/state, "
+        "and any details relevant for recipe adjustments.\n"
+        "Stay factual and concise."
+    )
+    raw = await _run_vision_task(hass, context, jpeg, instructions)
+    summary = str(raw or "").strip()
+    if not summary:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="photo_scan_failed")
+    return summary[:4000]

@@ -141,6 +141,22 @@ for (const language of ["en", "de"]) {
     await page.waitForFunction(() => document.querySelector("mc-recipe-panel").shadowRoot
       .querySelectorAll("#chatPick option").length === 3);
 
+    // Attach a photo and trigger a 1-tap quick action chip ("Match leftovers" / "Reste finden").
+    const png1x1 = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await el("chatPhoto").setInputFiles({name: "fridge.png", mimeType: "image/png", buffer: png1x1});
+    await el("chatPhotoPreview").waitFor({state: "visible"});
+    const quickBtn = el("chatQuick").locator('[data-quick="chatQuickLeftovers"]');
+    await quickBtn.waitFor({state: "visible"});
+    await quickBtn.click();
+    await page.evaluate(() => window.answer());
+    const lastSend = await page.evaluate(() => calls.filter(c => c.action === "chat_send").at(-1));
+    assert.ok(lastSend.image && lastSend.image.startsWith("data:image/png;base64,"), "chat_send carries attached photo");
+    assert.match(lastSend.text, /find_recipes_by_ingredients/);
+    assert.equal(await el("chatPhotoPreview").isVisible(), false);
+
     // Skills drawer: create a Markdown skill and remove it with two-tap confirmation.
     await el("skillBox").locator("summary").click();
     await el("skillNew").click();

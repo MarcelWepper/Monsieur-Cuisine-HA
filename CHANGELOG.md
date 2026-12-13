@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.1.0] – 2026-12-13
+
+- **Send photos in the Cooking Bot + 1-tap quick actions:** attach a photo (fridge, ingredients,
+  cookbook page, or dish) directly in the **Bot** tab. Home Assistant's configured AI Task vision
+  entity analyzes the photo and passes structured context to the bot so it directly uses its
+  Monsieur Cuisine tools (`find_recipes_by_ingredients`, `save_recipe`, `add_to_shopping_list`,
+  `add_to_weekly_planner`). Includes 1-tap quick chips (*Match leftovers*, *Adapt recipe*, *Import
+  as recipe*) when a photo is attached.
+
 ## [2.0.1] – 2026-12-13
 
 - **Bot tab UI fix:** replaced the overflowing fixed-height chat log + sticky input bar with a
