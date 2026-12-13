@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import (
     CONF_COMPANION_APP_ID,
+    CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_LIDL_REFRESH_TOKEN,
     CONF_REFRESH_TOKEN,
@@ -25,6 +26,7 @@ from .const import (
 from .runtime import McConfigEntry
 
 TO_REDACT = {
+    CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_LIDL_REFRESH_TOKEN,
     CONF_REFRESH_TOKEN,

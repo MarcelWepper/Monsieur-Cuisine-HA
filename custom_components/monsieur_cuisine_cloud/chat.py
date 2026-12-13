@@ -113,19 +113,30 @@ async def chat_command(hass: HomeAssistant, user: Any, context: Context, msg: di
         )
     data = await _load(hass)
     chat = data.get(user.id, {}).get(chat_id or "")
-    if chat_id and chat is None:
+    if chat_id and chat is None and not msg.get("create_if_missing"):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_not_found")
     now = time.time()
     if chat is None:
-        chat = {"id": ulid_now(), "title": " ".join(display_text.split())[:60], "agent_id": msg.get("agent_id"),
+        chat = {"id": chat_id or ulid_now(), "title": " ".join(display_text.split())[:60], "agent_id": msg.get("agent_id"),
                 "conversation_id": None, "updated": now, "messages": []}
     agent_id = msg.get("agent_id") or chat.get("agent_id")
     fresh = chat["conversation_id"] and now - chat["updated"] < FRESH_SECONDS and agent_id == chat.get("agent_id")
+    extra_history = None if fresh else history_prompt(chat["messages"])
+    if not fresh and not extra_history and isinstance(msg.get("history"), list):
+        extra_history = history_prompt(msg["history"])
+    if msg.get("detective_mode"):
+        extra_history = "\n".join(filter(None, (
+            extra_history,
+            "Answer as Spür-Wiener, Wiener's careful food detective. Be curious and methodical, "
+            "but warm. Never claim food is safe from a description alone; ask about food type, "
+            "storage, smell, texture and date when needed, and err on the side of discarding risky food. "
+            "For substitutions, suggest practical alternatives and explain meaningful taste or texture changes.",
+        )))
     try:
         result = await _converse(
             hass, prompt_text, chat["conversation_id"] if fresh else None, context,
             language=lang, agent_id=agent_id,
-            extra_system_prompt=None if fresh else history_prompt(chat["messages"]))
+            extra_system_prompt=extra_history)
     except ValueError as err:  # unknown agent
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_agent_missing") from err
     speech = (result.response.speech or {}).get("plain", {}).get("speech") or ""

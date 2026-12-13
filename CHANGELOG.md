@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.2.0] – 2026-12-13
+
+- **Firebase kitchen sync:** optionally synchronize recipes, shopping items and planner entries
+  with IHateCooking through the existing Firebase connector.
+- **Wiener chat relay:** handle app chat through the configured Home Assistant conversation agent,
+  preserve conversation context, and report live cooking status. Food-safety questions use the
+  Spür-Wiener detective instructions.
+
 ## [2.1.1] – 2026-12-13
 
 - **AI Task auto-fallback for photos:** when no preferred AI Task entity is explicitly selected in

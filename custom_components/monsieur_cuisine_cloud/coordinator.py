@@ -18,6 +18,8 @@ from homeassistant.util.dt import utcnow
 
 from .const import (
     ACCOUNT_UPDATE_INTERVAL,
+    CONF_FIREBASE_TOKEN,
+    CONF_FIREBASE_URL,
     CONF_MODE,
     CONF_SYNC_MODE,
     DOMAIN,
@@ -109,11 +111,14 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("MC account: weekly planner unavailable: %s", err)
 
         entry = self.config_entry
-        if entry is not None and entry.data.get(CONF_MODE) != MODE_LOCAL:
-            sync_mode = entry.options.get(CONF_SYNC_MODE, SYNC_MODE_LIDL_PRIMARY)
+        if entry is not None:
+            sync_mode = entry.options.get(
+                CONF_SYNC_MODE,
+                SYNC_MODE_LOCAL_ONLY if entry.data.get(CONF_MODE) == MODE_LOCAL else SYNC_MODE_LIDL_PRIMARY,
+            )
             runtime = getattr(entry, "runtime_data", None) or {}
             store = runtime.get("store")
-            if store is not None and sync_mode != SYNC_MODE_LOCAL_ONLY:
+            if store is not None and entry.data.get(CONF_MODE) != MODE_LOCAL and sync_mode != SYNC_MODE_LOCAL_ONLY:
                 from .kitchen_store import sync_from_lidl
                 try:
                     await sync_from_lidl(
@@ -123,6 +128,37 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
                 except (McApiError, ClientError, TimeoutError) as err:
                     _LOGGER.debug("MC account: background sync skipped: %s", err)
+
+            fb_url = str(entry.options.get(CONF_FIREBASE_URL) or "").strip()
+            fb_token = str(entry.options.get(CONF_FIREBASE_TOKEN) or "").strip()
+            if store is not None and fb_url and fb_token and sync_mode != SYNC_MODE_LOCAL_ONLY:
+                from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+                from .firebase_sync import FirebaseAuthError, FirebaseSyncError, sync_with_firebase
+                try:
+                    fb_result = await sync_with_firebase(
+                        store,
+                        async_get_clientsession(self.hass),
+                        fb_url,
+                        fb_token,
+                        language=getattr(self.client, "language", "de-DE"),
+                    )
+                    if entry.data.get(CONF_MODE) == MODE_LOCAL and any(
+                        fb_result["pulled"].get(k, 0) > 0 for k in ("shopping", "planner")
+                    ):
+                        data["shopping"] = await self.client.get_shopping_list()
+                        refreshed_rows = {}
+                        for lower, upper in planner_windows(first, end, dt_util.DEFAULT_TIME_ZONE):
+                            page = await self.client.get_weekly_planner(lower, upper)
+                            for row in page["weeklyPlanner"]:
+                                event = planner_event(row)
+                                if event and first <= event.day < end:
+                                    refreshed_rows[event.uid] = row
+                        data["planner"] = list(refreshed_rows.values())
+                except FirebaseAuthError as err:
+                    _LOGGER.warning("MC account: Firebase sync authentication failed: %s", err)
+                except (FirebaseSyncError, ValueError, ClientError, TimeoutError) as err:
+                    _LOGGER.debug("MC account: Firebase background sync skipped: %s", err)
         return data
 
 

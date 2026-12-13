@@ -37,6 +37,8 @@ from .const import (
     LEGACY_REGION,
     MODE_LOCAL,
     CONF_COMPANION_APP_ID,
+    CONF_FIREBASE_URL,
+    CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_SMART_PAIRINGS,
     CONF_USER_ID,
@@ -217,6 +219,20 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _start_firebase_sync(hass: HomeAssistant, entry: McConfigEntry, account: McAccountCoordinator) -> None:
+    """The first account refresh runs before runtime_data holds the store, so sync once it does."""
+    if entry.options.get(CONF_FIREBASE_TOKEN):
+        entry.async_create_task(hass, account.async_refresh(), "mc-firebase-initial-sync")
+
+
+def _start_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
+    if not entry.options.get(CONF_FIREBASE_TOKEN) or not entry.options.get(CONF_FIREBASE_URL):
+        return
+    from .chat_relay import run_chat_relay
+
+    entry.async_create_background_task(hass, run_chat_relay(hass, entry), "mc-firebase-chat-relay")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     from .kitchen_store import KitchenStore, LocalMcClient
 
@@ -232,6 +248,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
         entry.runtime_data = {
             "client": client, "store": store, "coordinator": coordinator, "account": account,
         }
+        _start_firebase_sync(hass, entry, account)
+        _start_chat_relay(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         from .llm_api import remove_api, sync_api
         sync_api(hass, entry)
@@ -278,6 +296,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
         "client": client, "store": store, "coordinator": coordinator,
         "account": account, "live": live,
     }
+    _start_firebase_sync(hass, entry, account)
+    _start_chat_relay(hass, entry)
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:

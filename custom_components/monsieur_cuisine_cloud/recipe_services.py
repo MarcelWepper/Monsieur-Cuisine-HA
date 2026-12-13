@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError,
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN
+from .const import CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, DOMAIN, SERVICE_SYNC_FIREBASE
 from .cover_image import render_cover
 
 MAX_COVER_DOWNLOAD_BYTES = 15 * 1024 * 1024
@@ -129,6 +129,36 @@ async def _planner_remove(hass: HomeAssistant, call: ServiceCall) -> Any:
 async def _pantry_match(hass: HomeAssistant, call: ServiceCall) -> Any:
     return await _run(hass, call, action="pantry_match", have=call.data["ingredients"],
                       max_missing=call.data["max_missing"])
+
+
+async def _sync_firebase(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    from . import _loaded_account
+    from .firebase_sync import FirebaseAuthError, FirebaseSyncError, sync_with_firebase
+
+    user = await _user(hass, call)
+    if not user.is_admin:
+        raise Unauthorized
+    entry, runtime = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+    fb_url = str(entry.options.get(CONF_FIREBASE_URL) or "").strip()
+    fb_token = str(entry.options.get(CONF_FIREBASE_TOKEN) or "").strip()
+    if not fb_url or not fb_token:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="firebase_not_configured")
+    try:
+        result = await sync_with_firebase(
+            runtime["store"],
+            async_get_clientsession(hass),
+            fb_url,
+            fb_token,
+            language=getattr(runtime.get("client"), "language", "de-DE"),
+        )
+    except FirebaseAuthError as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="firebase_auth_failed") from err
+    except (FirebaseSyncError, ValueError) as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="firebase_sync_failed") from err
+    account = runtime.get("account")
+    if account is not None:
+        await account.async_refresh()
+    return result
 
 
 def _read_local_cover(path: str) -> bytes:
@@ -242,6 +272,7 @@ SERVICES: dict[str, tuple[_Handler, dict[Any, Any], SupportsResponse]] = {
         vol.Required("ingredients"): vol.Any(cv.string, vol.All(cv.ensure_list, [cv.string])),
         vol.Optional("max_missing", default=5): vol.All(vol.Coerce(int), vol.Range(min=0, max=50)),
     }, SupportsResponse.ONLY),
+    SERVICE_SYNC_FIREBASE: (_sync_firebase, {}, SupportsResponse.OPTIONAL),
 }
 
 

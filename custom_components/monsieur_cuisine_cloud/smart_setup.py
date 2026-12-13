@@ -8,11 +8,12 @@ import probatio as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
-                    CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES, CONF_SMART_PAIRINGS, CONF_SYNC_MODE,
-                    CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL, PAIR_QR_FIELD,
-                    SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODES)
+                    CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
+                    CONF_SMART_PAIRINGS, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
+                    PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODES)
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
@@ -61,15 +62,40 @@ class SmartOptionsFlow(OptionsFlow):
 
     async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Primary data source and optional cloud synchronization settings."""
+        from .firebase_sync import (
+            FirebaseSyncError,
+            sync_with_firebase,
+            validate_connector_token,
+            validate_sync_url,
+        )
+
         entry = self._account
         is_local = entry.data.get(CONF_MODE) == MODE_LOCAL
         default_mode = SYNC_MODE_LOCAL_ONLY if is_local else SYNC_MODE_LIDL_PRIMARY
         current_mode = entry.options.get(CONF_SYNC_MODE, default_mode)
+        existing_url = str(entry.options.get(CONF_FIREBASE_URL) or "").strip()
+        existing_token = str(entry.options.get(CONF_FIREBASE_TOKEN) or "").strip()
+        errors: dict[str, str] = {}
+
         if user_input is not None:
             chosen_mode = user_input.get(CONF_SYNC_MODE, default_mode)
-            if user_input.get("sync_now") and not is_local:
+            if CONF_FIREBASE_URL in user_input:
+                fb_url = str(user_input.get(CONF_FIREBASE_URL) or "").strip()
+            else:
+                fb_url = existing_url
+            raw_token = str(user_input.get(CONF_FIREBASE_TOKEN) or "").strip()
+            fb_token = raw_token or (existing_token if fb_url else "")
+
+            if fb_url and not validate_sync_url(fb_url):
+                errors[CONF_FIREBASE_URL] = "firebase_url_invalid"
+            if fb_token and not validate_connector_token(fb_token):
+                errors[CONF_FIREBASE_TOKEN] = "firebase_token_invalid"
+            if bool(fb_url) != bool(fb_token) and not errors:
+                errors["base"] = "firebase_pair_incomplete"
+
+            if not errors:
                 runtime = loaded_runtimes(self.hass).get(entry.entry_id)
-                if runtime and runtime.get("store") is not None:
+                if user_input.get("sync_now") and not is_local and runtime and runtime.get("store") is not None:
                     from .kitchen_store import sync_from_lidl
                     try:
                         await sync_from_lidl(
@@ -79,10 +105,27 @@ class SmartOptionsFlow(OptionsFlow):
                         )
                     except (McApiError, aiohttp.ClientError, TimeoutError):
                         pass
-            return self.async_create_entry(title="", data={
-                **entry.options,
-                CONF_SYNC_MODE: chosen_mode,
-            })
+                if user_input.get("sync_firebase_now") and fb_url and fb_token and runtime and runtime.get("store") is not None:
+                    try:
+                        await sync_with_firebase(
+                            runtime["store"],
+                            async_get_clientsession(self.hass),
+                            fb_url,
+                            fb_token,
+                            language=getattr(runtime.get("client"), "language", "de-DE"),
+                        )
+                    except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError):
+                        pass
+                new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode}
+                if fb_url and fb_token:
+                    new_options[CONF_FIREBASE_URL] = fb_url
+                    new_options[CONF_FIREBASE_TOKEN] = fb_token
+                else:
+                    new_options.pop(CONF_FIREBASE_URL, None)
+                    new_options.pop(CONF_FIREBASE_TOKEN, None)
+                return self.async_create_entry(title="", data=new_options)
+
+        shown_url = str((user_input or {}).get(CONF_FIREBASE_URL, existing_url) or "")
         fields: dict[Any, Any] = {
             vol.Required(CONF_SYNC_MODE, default=current_mode): selector.SelectSelector(
                 selector.SelectSelectorConfig(
@@ -91,10 +134,17 @@ class SmartOptionsFlow(OptionsFlow):
                     mode=selector.SelectSelectorMode.LIST,
                 )
             ),
+            vol.Optional(CONF_FIREBASE_URL, description={"suggested_value": shown_url}): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+            ),
+            vol.Optional(CONF_FIREBASE_TOKEN): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
+            vol.Optional("sync_firebase_now", default=False): bool,
         }
         if not is_local:
             fields[vol.Optional("sync_now", default=False)] = bool
-        return self.async_show_form(step_id="sync", data_schema=vol.Schema(fields))
+        return self.async_show_form(step_id="sync", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Recipe tools for AI assistants: on or off, how much they may do, and house rules."""

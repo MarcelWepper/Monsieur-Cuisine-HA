@@ -442,3 +442,10 @@ find_recipes_by_ingredients:
       selector:
         config_entry:
           integration: monsieur_cuisine_cloud
+
+sync_firebase:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud

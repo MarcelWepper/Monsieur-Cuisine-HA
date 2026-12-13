@@ -647,6 +647,16 @@
           "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
+    },
+    "sync_firebase": {
+      "name": "Mit IHateCooking (Firebase) synchronisieren",
+      "description": "Startet sofort eine bidirektionale Delta-Synchronisierung von Rezepten, Listen, Wochenplan, Einkaufsliste, Notizen und Koch-Historie mit dem verbundenen IHateCooking-Connector (nur Administratoren).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {
@@ -670,10 +680,17 @@
       },
       "sync": {
         "title": "Primäre Quelle & Synchronisierung",
-        "description": "Home Assistant führt immer eine lokale Küchendatenbank (inkl. persönlicher Notizen, Bewertungen und Koch-Historie). Wähle hier, welche Quelle führend ist, wenn eine App wie Lidl / Monsieur Cuisine verbunden ist. Um ein Lidl-Konto nachträglich zu verbinden oder zu trennen, nutze **Neu konfigurieren** an der Integration.",
+        "description": "Home Assistant führt immer eine lokale Küchendatenbank (inkl. persönlicher Notizen, Bewertungen und Koch-Historie). Wähle hier, welche Quelle führend ist, wenn eine App wie Lidl / Monsieur Cuisine oder IHateCooking verbunden ist. Um ein Lidl-Konto nachträglich zu verbinden oder zu trennen, nutze **Neu konfigurieren** an der Integration.",
         "data": {
           "sync_mode": "Primäre Quelle & Sync-Richtung",
+          "firebase_sync_url": "IHateCooking Sync-Endpunkt-URL",
+          "firebase_connector_token": "IHateCooking Connector-Token",
+          "sync_firebase_now": "Jetzt mit IHateCooking synchronisieren",
           "sync_now": "Jetzt von Lidl synchronisieren"
+        },
+        "data_description": {
+          "firebase_sync_url": "HTTPS-Adresse deiner IHateCooking haSyncDelta Cloud Function. Leer lassen zum Trennen.",
+          "firebase_connector_token": "Bearer-Token aus haCreateConnector in der IHateCooking-App. Leer lassen, um den gespeicherten Token zu behalten."
         }
       },
       "wake": {
@@ -721,7 +738,10 @@
       "pair_rejected": "Der Dienst hat die Kopplung abgelehnt. Prüfe das Lidl-Konto und scanne einen frischen Code.",
       "pair_unconfirmed": "Die Kopplung konnte nicht bestätigt werden. Prüfe das Gerät und das gewählte Konto.",
       "wake_no_switch": "Bitte die Steckdose wählen.",
-      "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft."
+      "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft.",
+      "firebase_url_invalid": "Bitte eine gültige HTTPS-Adresse für den IHateCooking haSyncDelta-Endpunkt eingeben.",
+      "firebase_token_invalid": "Ungültiges Token-Format. Bitte den vollständigen Connector-Token aus der IHateCooking-App einfügen.",
+      "firebase_pair_incomplete": "Bitte sowohl die IHateCooking Sync-URL als auch den Connector-Token eingeben – oder beide leer lassen zum Trennen."
     },
     "abort": {
       "account_unavailable": "Das Konto wurde neu geladen oder ist offline. Öffne die Einrichtung erneut."
@@ -886,6 +906,15 @@
     },
     "photo_scan_failed": {
       "message": "Aus diesem Foto konnte kein Rezept gelesen werden. Bitte ein schärferes Foto der Zutaten und Schritte versuchen."
+    },
+    "firebase_not_configured": {
+      "message": "Die IHateCooking-Firebase-Synchronisierung ist nicht eingerichtet. URL und Connector-Token unter Konfigurieren → Primäre Quelle & Synchronisierung eintragen."
+    },
+    "firebase_auth_failed": {
+      "message": "IHateCooking hat den Connector-Token abgelehnt. Bitte in der App einen neuen Token erstellen und unter Konfigurieren → Primäre Quelle & Synchronisierung aktualisieren."
+    },
+    "firebase_sync_failed": {
+      "message": "Die Synchronisierung mit IHateCooking ist fehlgeschlagen. Bitte Netzwerkverbindung und Sync-Endpunkt prüfen."
     }
   },
   "issues": {

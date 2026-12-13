@@ -56,3 +56,28 @@ async def test_chats_are_separate_and_keep_their_history(hass: HomeAssistant) ->
 async def test_a_chat_needs_a_user(hass: HomeAssistant) -> None:
     with pytest.raises(HomeAssistantError):
         await chat.chat_command(hass, SimpleNamespace(id=None), Context(), {"action": "chats"})
+
+
+async def test_firebase_chat_reuses_a_stable_chat_and_adds_detective_instructions(
+    hass: HomeAssistant,
+) -> None:
+    user = SimpleNamespace(id="firebase:anonymous-user")
+    converse = AsyncMock(return_value=_answer("Ich prüfe das vorsichtig."))
+    with patch.object(chat, "_converse", converse):
+        result = await chat.chat_command(
+            hass,
+            user,
+            Context(),
+            {
+                "action": "chat_send",
+                "chat_id": "wiener-a1b2c3",
+                "create_if_missing": True,
+                "text": "Ist das noch gut?",
+                "history": [{"role": "user", "text": "Ich habe Käse im Kühlschrank."}],
+                "detective_mode": True,
+            },
+        )
+
+    assert result["id"] == "wiener-a1b2c3"
+    assert "Answer as Spür-Wiener" in converse.await_args.kwargs["extra_system_prompt"]
+    assert "User: Ich habe Käse im Kühlschrank." in converse.await_args.kwargs["extra_system_prompt"]
