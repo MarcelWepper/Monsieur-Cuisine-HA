@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.2.1] – 2026-12-13
+
+- **Recipe sync:** preserve catalogue ingredients stored beside heading-only ingredient groups and
+  use the recipe's default serving size when syncing to Firebase.
+- **App chat voice:** make Wiener lightly goofy and vary phrasing while keeping recipe facts accurate.
+
 ## [2.2.0] – 2026-12-13
 
 - **Firebase kitchen sync:** optionally synchronize recipes, shopping items and planner entries

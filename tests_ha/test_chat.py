@@ -80,4 +80,6 @@ async def test_firebase_chat_reuses_a_stable_chat_and_adds_detective_instruction
 
     assert result["id"] == "wiener-a1b2c3"
     assert "Answer as Spür-Wiener" in converse.await_args.kwargs["extra_system_prompt"]
+    assert "Vary your openings and phrasing" in converse.await_args.kwargs["extra_system_prompt"]
+    assert "never make fun of the user" in converse.await_args.kwargs["extra_system_prompt"]
     assert "User: Ich habe Käse im Kühlschrank." in converse.await_args.kwargs["extra_system_prompt"]

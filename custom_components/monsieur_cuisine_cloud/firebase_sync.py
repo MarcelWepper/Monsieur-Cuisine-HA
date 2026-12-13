@@ -31,7 +31,9 @@ from .mcbridge.models import (
     Recipe,
     Step,
 )
+from .mcbridge.local_list import ingredients_of
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain
+from .mcbridge.steps import portionsgroesse_waehlen
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -173,8 +175,7 @@ def ha_recipe_to_firebase(
     if not title:
         title = f"Recipe {doc_id}"[:200]
 
-    ss_list = rec.get("servingSizes") or []
-    ss = ss_list[0] if isinstance(ss_list, list) and ss_list and isinstance(ss_list[0], dict) else {}
+    ss = portionsgroesse_waehlen(rec, None) or {}
 
     servings = _clamp_int(ss.get("amount") or rec.get("servings"), 1, 100, 4)
     prep_min = _clamp_int(ss.get("preparationTime"), 0, 1440, 0)
@@ -187,11 +188,14 @@ def ha_recipe_to_firebase(
     difficulty = _DIFFICULTY_BY_COMPLEXITY.get(int(comp_id), "medium") if isinstance(comp_id, int) else "medium"
 
     ingredients: list[dict[str, Any]] = []
-    groups = ss.get("ingredientGroups") or []
-    if isinstance(groups, list) and groups:
-        for group in groups:
-            if not isinstance(group, dict):
-                continue
+    raw_groups = ss.get("ingredientGroups")
+    groups = raw_groups if isinstance(raw_groups, list) else []
+    nested_groups = [
+        group for group in groups
+        if isinstance(group, dict) and isinstance(group.get("ingredients"), list) and group["ingredients"]
+    ]
+    if nested_groups:
+        for group in nested_groups:
             group_name = plain(group.get("name") or "").strip()[:100]
             for ing in group.get("ingredients") or []:
                 if not isinstance(ing, dict):
@@ -212,17 +216,30 @@ def ha_recipe_to_firebase(
             if len(ingredients) >= 200:
                 break
     else:
-        for ing in ss.get("ingredients") or []:
-            if not isinstance(ing, dict):
+        flat_rows = ingredients_of(ss)
+        flat_ingredients = ss.get("ingredients")
+        group_names: dict[str, str] = {}
+        for group in groups:
+            if not isinstance(group, dict) or group.get("id") is None:
                 continue
-            name = plain(ing.get("name") or "").strip()[:200]
-            if not name:
-                continue
-            ingredients.append({
-                "amount": plain(ing.get("amount") or "").strip()[:40],
-                "unit": plain(ing.get("unit") or "").strip()[:40],
-                "name": name,
-            })
+            group_name = plain(group.get("name") or "").strip()[:100]
+            if group_name:
+                group_names[str(group["id"])] = group_name
+        aligned_flat_rows = (
+            flat_ingredients
+            if isinstance(flat_ingredients, list)
+            and len(flat_ingredients) == len(flat_rows)
+            and all(isinstance(ing, dict) for ing in flat_ingredients)
+            else []
+        )
+        for index, (amount, unit, name) in enumerate(flat_rows):
+            item: dict[str, Any] = {"amount": amount[:40], "unit": unit[:40], "name": name[:200]}
+            if aligned_flat_rows:
+                group_id = aligned_flat_rows[index].get("ingredientGroupId")
+                group_name = group_names.get(str(group_id)) if group_id is not None else None
+                if group_name:
+                    item["group"] = group_name
+            ingredients.append(item)
             if len(ingredients) >= 200:
                 break
 

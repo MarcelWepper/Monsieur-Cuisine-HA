@@ -229,6 +229,42 @@ async def test_validation_timestamp_and_mapper_edge_cases() -> None:
     assert grouped["source"] == "friend"
     assert grouped["visibility"] == "link"
 
+    catalogue = ha_recipe_to_firebase(
+        {
+            "id": 89,
+            "defaultServingSizeId": 2,
+            "servingSizes": [
+                {
+                    "id": 1,
+                    "amount": 4,
+                    "ingredientGroups": [{"id": 1, "name": "Falsche Gruppe"}],
+                    "ingredients": [{"name": "Falsche Zutat", "amount": "1"}],
+                },
+                {
+                    "id": 2,
+                    "amount": 2,
+                    "ingredientGroups": [{"id": 7, "name": "Teig"}],
+                    "ingredients": [
+                        {"name": "Mehl", "amount": "200", "unit": "g", "ingredientGroupId": 7},
+                        {"name": "Wasser", "amount": "100", "unit": "ml"},
+                    ],
+                },
+            ],
+        }
+    )
+    assert catalogue["servings"] == 2
+    assert catalogue["ingredients"] == [
+        {"amount": "200", "unit": "g", "name": "Mehl", "group": "Teig"},
+        {"amount": "100", "unit": "ml", "name": "Wasser"},
+    ]
+    catalogue_round_trip = ha_recipe_to_firebase(
+        firebase_recipe_to_ha(catalogue, local_id=89)
+    )
+    assert catalogue_round_trip["ingredients"] == [
+        {"amount": "200", "unit": "g", "name": "Mehl", "group": "Teig"},
+        {"amount": "100", "unit": "ml", "name": "Wasser", "group": "Zutaten"},
+    ]
+
 
 async def test_kitchen_store_shopping_crud_and_local_client_todo(hass: HomeAssistant) -> None:
     store = KitchenStore(hass, "shop_crud")

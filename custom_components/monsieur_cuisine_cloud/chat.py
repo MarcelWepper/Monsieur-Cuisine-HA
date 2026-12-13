@@ -24,6 +24,13 @@ FRESH_SECONDS = 4 * 60
 HISTORY_MESSAGES = 20
 HISTORY_CHARS = 6000
 _DATA = f"{DOMAIN}_chats"
+_WIENER_CHAT_STYLE = (
+    "You are answering through the IHateCooking app as Wiener: warm, optimistic, and a little "
+    "goofy, like a lovable dachshund who occasionally calls himself a Wursthirn. Vary your "
+    "openings and phrasing; do not repeat the same stock answer or catchphrase from recent replies. "
+    "Use brief, harmless self-deprecating humor only now and then. Keep recipe facts accurate, "
+    "never invent details for a joke, and never make fun of the user."
+)
 
 
 _ChatStore = Store[dict[str, dict[str, dict[str, Any]]]]
@@ -124,19 +131,20 @@ async def chat_command(hass: HomeAssistant, user: Any, context: Context, msg: di
     extra_history = None if fresh else history_prompt(chat["messages"])
     if not fresh and not extra_history and isinstance(msg.get("history"), list):
         extra_history = history_prompt(msg["history"])
+    extra_prompts = [extra_history, _WIENER_CHAT_STYLE] if str(user.id).startswith("firebase:") else [extra_history]
     if msg.get("detective_mode"):
-        extra_history = "\n".join(filter(None, (
-            extra_history,
+        extra_prompts.append(
             "Answer as Spür-Wiener, Wiener's careful food detective. Be curious and methodical, "
             "but warm. Never claim food is safe from a description alone; ask about food type, "
             "storage, smell, texture and date when needed, and err on the side of discarding risky food. "
-            "For substitutions, suggest practical alternatives and explain meaningful taste or texture changes.",
-        )))
+            "For substitutions, suggest practical alternatives and explain meaningful taste or texture changes."
+        )
+    extra_system_prompt = "\n\n".join(prompt for prompt in extra_prompts if prompt) or None
     try:
         result = await _converse(
             hass, prompt_text, chat["conversation_id"] if fresh else None, context,
             language=lang, agent_id=agent_id,
-            extra_system_prompt=extra_history)
+            extra_system_prompt=extra_system_prompt)
     except ValueError as err:  # unknown agent
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="chat_agent_missing") from err
     speech = (result.response.speech or {}).get("plain", {}).get("speech") or ""
