@@ -81,10 +81,14 @@ class _FakeSession:
 async def test_validation_timestamp_and_mapper_edge_cases() -> None:
     assert validate_connector_token("hh.conn.sec")
     assert not validate_connector_token("bad")
+    assert not validate_connector_token("hh.conn.")
+    assert not validate_connector_token("hh .conn.sec")
     assert validate_sync_url("https://europe-west3-demo.cloudfunctions.net/haSyncDelta")
     assert validate_sync_url("http://localhost:5001/haSyncDelta")
     assert not validate_sync_url("http://example.com/haSyncDelta")
+    assert not validate_sync_url("https://")
     assert not validate_sync_url("")
+    assert not validate_sync_url("x" * 2001)
 
     assert _clamp_int("bad", 1, 10, 5) == 5
     assert _parse_timestamp_ms(True, 7) == 7
@@ -118,13 +122,16 @@ async def test_validation_timestamp_and_mapper_edge_cases() -> None:
                 "ingredients": [
                     {"name": ""},
                     {"name": "Salz", "amount": "1", "unit": "Prise"},
+                    None,
                 ],
                 "steps": [
                     {"title": "", "description": ""},
                     {"title": "Mix", "description": "Mix well", "mode": {"type": "customized", "deviceSettings": [{"time": 60, "temperature": 90, "speed": 3, "clockwise": True}]}},
+                    None,
                 ],
             }
         ],
+        "description": "A simple soup.",
     }
     fb = ha_recipe_to_firebase(rec)
     assert fb["title"] == "Recipe 77"
@@ -150,12 +157,77 @@ async def test_validation_timestamp_and_mapper_edge_cases() -> None:
             "tags": ["fast"],
         },
         local_id=77,
+        existing={
+            "languageLocale": "en-GB",
+            "detailsImage": "local-cover.jpg",
+            "thumbnail": "local-thumb.jpg",
+            "remote": {"provider": "lidl", "recipe_id": 77},
+            "nutrients": {"energy": 10},
+        },
         language="en-US",
     )
     assert ha_back["firebaseSource"] == "photo_scan"
     assert ha_back["firebaseVisibility"] == "friends"
     assert ha_back["firebaseCategory"] == "Soups"
     assert ha_back["firebaseCoverPath"] == "households/h1/covers/77.jpg"
+    assert ha_back["languageLocale"] == "en-GB"
+    assert ha_back["remote"] == {"provider": "lidl", "recipe_id": 77}
+
+    grouped = ha_recipe_to_firebase(
+        {
+            "id": 88,
+            "servings": 2,
+            "complexityId": 999,
+            "firebaseSource": "friend",
+            "firebaseVisibility": "link",
+            "updatedAtMs": "2026-12-13T12:00:00Z",
+            "tags": ["Quick", "quick"],
+            "categories": [{"name": "Soup"}, {"name": "quick"}, "invalid"],
+            "servingSizes": [
+                {
+                    "ingredientGroups": [
+                        {
+                            "name": "Sauce",
+                            "ingredients": [
+                                {"name": "Tomato", "amount": "2", "unit": "pcs"},
+                                {"name": ""},
+                                None,
+                            ],
+                        },
+                        None,
+                    ],
+                    "steps": [
+                        {
+                            "title": "Stir",
+                            "description": "until smooth",
+                            "mode": {
+                                "type": "blend",
+                                "deviceSettings": [
+                                    {"time": -1, "temperature": 300, "speed": 99, "clockwise": False}
+                                ],
+                            },
+                        },
+                        {"title": "", "description": ""},
+                        {"title": "Serve", "description": "Serve"},
+                    ],
+                }
+            ],
+        }
+    )
+    assert grouped["ingredients"] == [
+        {"amount": "2", "unit": "pcs", "name": "Tomato", "group": "Sauce"}
+    ]
+    assert grouped["steps"][0] == {
+        "text": "Stir: until smooth",
+        "mode": "blend",
+        "durationSec": 0,
+        "tempC": 250,
+        "speed": 10,
+        "reverse": True,
+    }
+    assert grouped["tags"] == ["Quick", "Soup"]
+    assert grouped["source"] == "friend"
+    assert grouped["visibility"] == "link"
 
 
 async def test_kitchen_store_shopping_crud_and_local_client_todo(hass: HomeAssistant) -> None:
@@ -297,6 +369,345 @@ async def test_firebase_sync_conflict_tombstones_echo_and_errors(hass: HomeAssis
     for _ in range(4):
         with pytest.raises(FirebaseSyncError):
             await err_adapter.sync(store)
+
+    for status in (401, 403):
+        auth_adapter = FirebaseSyncAdapter(
+            _FakeSession([_FakeResp(status, {"error": "unauthorized"})]),
+            "https://example.com/haSyncDelta",
+            "hh1.conn1.sec1",
+        )
+        with pytest.raises(FirebaseAuthError):
+            await auth_adapter.sync(store)
+
+
+async def test_collect_push_covers_all_collections_and_filters_invalid_rows(
+    hass: HomeAssistant,
+) -> None:
+    store = KitchenStore(hass, "fb_all_push")
+    data = await store._ensure()
+    data["recipes"].update(
+        {
+            "1": {"id": 1, "title": "Soup", "firebaseId": "fb-soup", "updatedAtMs": 101},
+            "2": {"id": 2, "title": "Old", "updatedAtMs": 1},
+            "broken": "not-a-recipe",
+            "missing-id": {"title": "No id"},
+        }
+    )
+    data["firebase_sync"]["id_map"]["recipes"]["fb-mapped"] = 3
+    data["lists"].update(
+        {
+            "0": {"id": 0, "name": "default", "items": [1], "updatedAtMs": 101},
+            "2": {"id": 2, "name": "  ", "items": [1], "updatedAtMs": 101},
+            "broken": "not-a-list",
+            "missing-id": {"name": "No id"},
+        }
+    )
+    data["firebase_sync"]["id_map"]["lists"]["fb-list"] = 2
+    data["planner"] = [
+        {
+            "id": 4,
+            "plannedTime": "2026-12-20 00:00:00",
+            "recipeId": 1,
+            "updatedAtMs": 101,
+            "mealType": "dinner",
+            "servings": 2,
+        },
+        {"id": 5, "plannedTime": "invalid", "recipeId": 2},
+        None,
+        {"plannedTime": "2026-12-20"},
+    ]
+    data["shopping"].update(
+        {
+            "s1": {
+                "id": "s1",
+                "name": " Flour ",
+                "amount": "1",
+                "unit": "kg",
+                "source": "unexpected",
+                "category": "dry",
+                "recipeId": "fb-soup",
+                "updatedAtMs": 101,
+            },
+            "blank": {"id": "blank", "name": " "},
+            "broken": "not-an-item",
+        }
+    )
+    data["notes"].update(
+        {
+            "1": {
+                "note": "Good",
+                "rating": 6,
+                "cook_count": 2,
+                "last_cooked": "2026-12-10T00:00:00Z",
+                "updatedAtMs": 101,
+            },
+            "remote-note": {"note": "Remote", "updatedAtMs": 101},
+            "broken": "not-a-note",
+        }
+    )
+    data["history"] = [
+        {"recipe_id": 1, "title": "Soup", "cooked_at": "2026-12-10T00:00:00Z"},
+        {"recipe_id": "fb-soup", "title": "Soup", "cooked_at": "2026-12-11T00:00:00Z", "id": "history-1"},
+        {"recipe_id": 1, "title": "Invalid", "cooked_at": "not-a-date"},
+        None,
+    ]
+    data["tombstones"]["recipes"]["deleted-recipe"] = 101
+    data["tombstones"]["lists"].update({"deleted-list": 101, "default": 101})
+    data["tombstones"]["planner"]["deleted-plan"] = 101
+
+    adapter = FirebaseSyncAdapter(
+        _FakeSession([]),
+        "https://example.test/haSyncDelta",
+        "hh.conn.secret",
+        language="en-US",
+    )
+    payloads, pushed = adapter._collect_push(data, since_ms=5000, now_ms=999)
+
+    assert [row["id"] for row in payloads["recipes"]] == ["fb-soup", "deleted-recipe"]
+    assert [row["name"] for row in payloads["lists"]] == ["Favourites", "Favoriten", "Deleted"]
+    assert payloads["planner"][0]["mealType"] == "dinner"
+    assert payloads["planner"][0]["servings"] == 2
+    assert payloads["planner"][1]["deleted"] is True
+    assert payloads["shopping"][0]["source"] == "ha"
+    assert payloads["shopping"][0]["category"] == "dry"
+    assert payloads["notes"][0]["rating"] == 5
+    assert payloads["notes"][0]["lastCookedMs"] > 0
+    assert len(payloads["history"]) == 2
+    assert payloads["history"][1]["id"] == "history-1"
+    assert pushed["recipes"] == {"fb-soup", "deleted-recipe"}
+    assert pushed["lists"] == {"default", "fb-list", "deleted-list"}
+
+
+async def test_sync_chunks_large_recipe_pushes(hass: HomeAssistant) -> None:
+    store = KitchenStore(hass, "fb_chunks")
+    data = await store._ensure()
+    data["recipes"].update(
+        {
+            str(recipe_id): {
+                "id": recipe_id,
+                "title": f"Recipe {recipe_id}",
+                "updatedAtMs": 1,
+            }
+            for recipe_id in range(1, 102)
+        }
+    )
+    session = _FakeSession(
+        [
+            _FakeResp(
+                200,
+                {
+                    "serverTimeMs": 2_000_000_000_000,
+                    "syncMode": "local_primary",
+                    "accepted": {"recipes": 100},
+                    "pull": {},
+                },
+            ),
+            _FakeResp(
+                200,
+                {
+                    "serverTimeMs": 2_000_000_000_001,
+                    "syncMode": "cloud_primary",
+                    "accepted": {"recipes": 1},
+                    "pull": {},
+                },
+            ),
+        ]
+    )
+    adapter = FirebaseSyncAdapter(session, "https://example.test/haSyncDelta", "hh.conn.secret")
+
+    result = await adapter.sync(store)
+
+    assert len(session.calls) == 2
+    assert len(session.calls[0]["json"]["push"]["recipes"]) == 100
+    assert len(session.calls[1]["json"]["push"]["recipes"]) == 1
+    assert result["accepted"]["recipes"] == 101
+    assert result["sync_mode"] == "cloud_primary"
+
+    wrapper_session = _FakeSession(
+        [
+            _FakeResp(
+                200,
+                {
+                    "serverTimeMs": 2_000_000_000_002,
+                    "syncMode": "local_primary",
+                    "accepted": {},
+                    "pull": {},
+                },
+            )
+        ]
+    )
+    wrapped = await sync_with_firebase(
+        store,
+        wrapper_session,  # type: ignore[arg-type]
+        "https://example.test/haSyncDelta",
+        "hh.conn.secret",
+    )
+    assert wrapped["server_time_ms"] == 2_000_000_000_002
+
+
+async def test_firebase_adapter_id_resolution_branches(hass: HomeAssistant) -> None:
+    store = KitchenStore(hass, "fb_id_resolution")
+    data = await store._ensure()
+    data["recipes"].update({"10": {"id": 10}, "89": {"id": 89, "firebaseId": "other-recipe"}})
+    data["lists"].update({"10": {"id": 10, "firebaseId": "fb-list-10"}, "89": {"id": 89, "firebaseId": "other-list"}})
+    data["planner"] = [{"id": 10}, {"id": 89, "firebaseId": "other-plan"}]
+    data["firebase_sync"]["id_map"]["recipes"].update({"mapped-recipe": 11, "mapped-10": 10})
+    data["firebase_sync"]["id_map"]["lists"]["mapped-list"] = 11
+    data["firebase_sync"]["id_map"]["planner"]["mapped-plan"] = 11
+    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://example.test/haSyncDelta", "hh.conn.secret")
+
+    assert adapter._recipe_fb_id(data, 10) == "mapped-10"
+    assert adapter._recipe_fb_id(data, 11) == "mapped-recipe"
+    assert adapter._recipe_fb_id(data, 99) == "99"
+    assert adapter._list_fb_id(data, 0) == "default"
+    assert adapter._list_fb_id(data, 10) == "fb-list-10"
+    assert adapter._list_fb_id(data, 11) == "mapped-list"
+    assert adapter._list_fb_id(data, 99) == "99"
+    assert adapter._planner_fb_id(data, {"id": 10, "firebaseId": "explicit-plan"}) == "explicit-plan"
+    assert adapter._planner_fb_id(data, {"id": 11}) == "mapped-plan"
+    assert adapter._planner_fb_id(data, {"id": 99}) == "99"
+
+    assert adapter._resolve_local_recipe_id(store, data, "mapped-recipe") == 11
+    assert adapter._resolve_local_recipe_id(store, data, "linked-recipe", remote_refs={"haRecipeId": 12}) == 12
+    assert adapter._resolve_local_recipe_id(store, data, "88") == 88
+    assert adapter._resolve_local_recipe_id(store, data, "89", create_if_missing=False) is None
+    assert adapter._resolve_local_recipe_id(store, data, "new-recipe") is not None
+    assert adapter._resolve_local_list_id(store, data, "default", is_default=True) == 0
+    assert adapter._resolve_local_list_id(store, data, "mapped-list") == 11
+    assert adapter._resolve_local_list_id(store, data, "88") == 88
+    assert adapter._resolve_local_list_id(store, data, "89", create_if_missing=False) is None
+    assert adapter._resolve_local_list_id(store, data, "new-list") is not None
+    assert adapter._resolve_local_planner_id(store, data, "mapped-plan") == 11
+    assert adapter._resolve_local_planner_id(store, data, "88") == 88
+    assert adapter._resolve_local_planner_id(store, data, "89", create_if_missing=False) is None
+    assert adapter._resolve_local_planner_id(store, data, "new-plan") is not None
+
+
+async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAssistant) -> None:
+    store = KitchenStore(hass, "fb_apply_pull")
+    data = await store._ensure()
+    data["recipes"].update(
+        {
+            "1": {"id": 1, "title": "Local", "updatedAtMs": 10, "firebaseId": "fb-r1"},
+            "2": {"id": 2, "title": "Delete me", "updatedAtMs": 10},
+        }
+    )
+    data["firebase_sync"]["id_map"]["recipes"].update({"fb-r1": 1})
+    data["lists"].update(
+        {
+            "0": {"id": 0, "name": "default", "items": [1, 2], "updatedAtMs": 10},
+            "3": {"id": 3, "name": "Delete me", "items": [], "updatedAtMs": 10},
+            "4": {"id": 4, "name": "Keep local", "items": [], "updatedAtMs": 50},
+        }
+    )
+    data["firebase_sync"]["id_map"]["lists"].update({"fb-list-del": 3, "fb-list-stale": 4})
+    data["planner"] = [
+        {"id": 5, "recipeId": 1, "updatedAtMs": 10},
+        {"id": 6, "recipeId": 1, "updatedAtMs": 50},
+        {"id": 7, "recipeId": 1, "updatedAtMs": 10},
+    ]
+    data["firebase_sync"]["id_map"]["planner"].update(
+        {"fb-plan-del": 5, "fb-plan-stale": 6, "fb-plan-echo": 7}
+    )
+    data["shopping"].update(
+        {
+            "s-stale": {"id": "s-stale", "name": "Keep local", "updatedAtMs": 50},
+            "s-echo": {"id": "s-echo", "name": "Echo", "updatedAtMs": 10},
+        }
+    )
+    data["notes"]["1"] = {
+        "note": "Old note",
+        "cook_count": 3,
+        "last_cooked": "2026-12-01T00:00:00Z",
+        "updatedAtMs": 10,
+    }
+    data["notes"]["2"] = {"note": "Keep local", "updatedAtMs": 50}
+    data["history"] = [
+        {"id": "h-existing", "recipe_id": 1, "title": "Already cooked", "cooked_at": "2026-12-01T00:00:00Z"}
+    ]
+
+    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://example.test/haSyncDelta", "hh.conn.secret")
+    pushed = {
+        "recipes": set(),
+        "lists": set(),
+        "planner": {"fb-plan-echo"},
+        "shopping": {"s-echo"},
+        "notes": set(),
+        "history": set(),
+    }
+    pulled = {
+        "recipes": [
+            {"id": "fb-r1", "title": "Updated soup", "updatedAtMs": 20},
+            {"id": "fb-r1", "title": "Stale soup", "updatedAtMs": 10},
+            {"id": "fb-r2", "deleted": True, "remoteRefs": {"haRecipeId": 2}, "updatedAtMs": 20},
+            {"title": "Missing id"},
+        ],
+        "lists": [
+            {"id": "default", "isDefault": True, "recipeIds": ["fb-r1", "unknown", "fb-r1"], "updatedAtMs": 20},
+            {"id": "fb-list-del", "deleted": True, "updatedAtMs": 20},
+            {"id": "fb-list-stale", "name": "Cloud old", "updatedAtMs": 20},
+            {"id": "fb-list-new", "name": "From app", "recipeIds": ["fb-r1", "unknown"], "updatedAtMs": 20},
+            {"id": "fb-list-invalid"},
+        ],
+        "planner": [
+            {"id": "fb-plan-del", "deleted": True, "updatedAtMs": 20},
+            {"id": "fb-plan-stale", "day": "2026-12-20", "recipeId": "fb-r1", "updatedAtMs": 20},
+            {"id": "fb-plan-echo", "day": "2026-12-22", "recipeId": "fb-r1", "updatedAtMs": 20},
+            {
+                "id": "fb-plan-new",
+                "day": "2026-12-21",
+                "recipeId": "fb-r1",
+                "recipeTitle": "Soup",
+                "mealType": "dinner",
+                "servings": 2,
+                "updatedAtMs": 20,
+            },
+            {"id": "fb-plan-invalid", "day": "bad", "recipeId": "fb-r1"},
+        ],
+        "shopping": [
+            {"id": "s-echo", "updatedAtMs": 20},
+            {"id": "s-stale", "name": "Cloud old", "updatedAtMs": 20},
+            {"id": "s-new", "name": "Milk", "source": "invalid", "category": "dairy", "recipeId": "fb-r1", "updatedAtMs": 20},
+            {"id": "s-deleted", "deleted": True, "updatedAtMs": 20},
+        ],
+        "notes": [
+            {"recipeId": "fb-r1", "note": "New note", "rating": 0, "cookCount": 2, "updatedAtMs": 20},
+            {"recipeId": "unmapped-recipe", "note": "Remote note", "rating": 5, "lastCookedMs": 1_765_000_000_000, "updatedAtMs": 20},
+            {"recipeId": "2", "note": "Stale note", "updatedAtMs": 10},
+        ],
+        "history": [
+            {"id": "h-existing", "recipeId": "fb-r1", "title": "Duplicate", "cookedAtMs": 1_765_000_000_000},
+            {"id": "h-new", "recipeId": "fb-r1", "title": "New cook", "cookedAtMs": 1_765_000_000_001},
+            {"title": "Missing id"},
+        ],
+    }
+
+    counts = adapter._apply_pull(
+        store,
+        data,
+        pulled,
+        cloud_wins=True,
+        pushed_ids=pushed,
+        server_time_ms=30,
+    )
+
+    assert data["recipes"]["1"]["title"] == "Updated soup"
+    assert "2" not in data["recipes"]
+    assert data["lists"]["0"]["items"] == [1]
+    assert "3" not in data["lists"]
+    assert data["lists"]["4"]["name"] == "Keep local"
+    assert any(row.get("firebaseId") == "fb-list-new" and len(row["items"]) == 1 for row in data["lists"].values())
+    assert all(row["id"] != 5 for row in data["planner"])
+    assert any(row["id"] == 6 for row in data["planner"])
+    assert next(row for row in data["planner"] if row["id"] == 7)["updatedAtMs"] == 20_000
+    assert data["shopping"]["s-echo"]["updatedAtMs"] == 20_000
+    assert data["shopping"]["s-new"]["source"] == "app"
+    assert data["shopping"]["s-deleted"]["name"] == "Deleted"
+    assert data["notes"]["1"]["rating"] is None
+    assert data["notes"]["1"]["cook_count"] == 3
+    assert data["notes"]["unmapped-recipe"]["rating"] == 5
+    assert len(data["history"]) == 2
+    assert counts["history"] == 1
 
 
 async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeAssistant) -> None:
