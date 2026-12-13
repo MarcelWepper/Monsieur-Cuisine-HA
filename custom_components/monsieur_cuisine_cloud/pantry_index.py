@@ -209,6 +209,19 @@ async def _run_vision_task(
     component = hass.data.get(DATA_COMPONENT)
     entity_id = getattr(prefs, "gen_data_entity_id", None) if prefs is not None else None
     entity = component.get_entity(entity_id) if (component is not None and entity_id) else None
+    if entity is None and component is not None:
+        candidates = list(getattr(component, "entities", ()) or ())
+        entity = next(
+            (
+                cand for cand in candidates
+                if AITaskEntityFeature.GENERATE_DATA in cand.supported_features
+                and AITaskEntityFeature.SUPPORT_ATTACHMENTS in cand.supported_features
+            ),
+            next(
+                (cand for cand in candidates if AITaskEntityFeature.GENERATE_DATA in cand.supported_features),
+                None,
+            ),
+        )
     if entity is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_unavailable")
     if AITaskEntityFeature.GENERATE_DATA not in entity.supported_features:

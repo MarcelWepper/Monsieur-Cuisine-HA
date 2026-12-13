@@ -1216,7 +1216,7 @@ class McRecipePanel extends HTMLElement {
       shown.messages = [...shown.messages, {role:"assistant", text:key ? this.t(key) : this.t("failed") + ". " + (err.message || ""), error:true}];
       this.chat = shown;
       this.renderChat();
-      if (!shown.id) box.value = text;
+      if (!shown.id) { box.value = text; box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; }
     } finally {
       this.chatBusy = false; send.disabled = false; this.renderChatQuick(true); box.focus();
     }

@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.1.1] – 2026-12-13
+
+- **AI Task auto-fallback for photos:** when no preferred AI Task entity is explicitly selected in
+  Home Assistant's General settings, cookbook photo scan and Bot photo analysis now automatically
+  fall back to the first available vision-capable `ai_task.*` entity (e.g. `ai_task.google_ai_task`).
+- **Bot input resize on error:** properly resizes the chat input textarea when restoring multi-line
+  text after an error.
+
 ## [2.1.0] – 2026-12-13
 
 - **Send photos in the Cooking Bot + 1-tap quick actions:** attach a photo (fridge, ingredients,
