@@ -358,11 +358,18 @@ class McRecipePanel extends HTMLElement {
         #content[data-view="shopping"]>:not(#shoppingPane),#content[data-view="planner"]>:not(#planPane),
         #content[data-view="lists"]>:not(#listsPane){display:none}
 
-        /* Cooking bot tab: chat picker, messages, and the input pinned to the bottom. */
-        .chat-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
-        .chat-bar label{min-width:0}.chat-bar select{width:100%}.chat-bar button{margin:0}
-        #skillBox{margin:10px 0 0;border:1px solid var(--mc-border);border-radius:14px;background:var(--mc-surface);padding:0 12px}
-        #skillBox>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 0;font-size:14px;color:var(--mc-muted)}
+        /* Cooking bot tab: compact 1-row bar, non-overlapping flex chat area, pinned composer. */
+        #chatPane{display:flex;flex-direction:column;
+          height:calc(100dvh - 10.5rem - var(--safe-area-inset-top,env(safe-area-inset-top,0px)) - var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));
+          min-height:24rem;max-height:58rem;padding:12px 14px;gap:8px;overflow:hidden}
+        .chat-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:none}
+        .chat-bar #chatPick{flex:1 1 9rem;min-width:0;min-height:40px;padding:6px 12px;font-size:15px}
+        .chat-bar #chatAgentWrap{display:flex;align-items:center;gap:6px;flex:1 1 100%;margin:0;font-size:13px;color:var(--mc-muted)}
+        .chat-bar #chatAgentWrap[hidden]{display:none}
+        .chat-bar #chatAgent{flex:1;min-width:0;min-height:36px;padding:4px 10px;font-size:14px}
+        .chat-bar button{margin:0;min-height:40px;padding:6px 12px;font-size:14px;flex:none}
+        #skillBox{margin:0;border:1px solid var(--mc-border);border-radius:12px;background:var(--mc-soft);padding:0 12px;flex:none;max-height:42%;overflow-y:auto}
+        #skillBox>summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 0;font-size:13.5px;color:var(--mc-muted)}
         #skillList{display:grid;gap:8px;padding:4px 0 10px}
         .skill-row{display:flex;align-items:start;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--mc-soft);border:1px solid var(--mc-border)}
         .skill-row .skill-meta{min-width:0;flex:1}
@@ -402,18 +409,25 @@ class McRecipePanel extends HTMLElement {
           background:color-mix(in srgb,var(--mc-text) 8%,var(--mc-surface));border:1px solid var(--mc-border)}
         #servingsRow button:disabled{opacity:.35;cursor:default}
         #servingsNow{min-width:2ch;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-        #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0;height:clamp(16rem,calc(100dvh - 21rem),60rem);overflow-y:auto;overscroll-behavior:contain;
-          padding:4px 2px;scrollbar-width:thin}
-        #chatLog .bubble{max-width:min(85%,44rem);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
-        #chatLog .user{align-self:flex-end;background:color-mix(in srgb,var(--mc-accent) 18%,var(--mc-surface));border-bottom-right-radius:6px}
-        #chatLog .assistant{align-self:flex-start;background:var(--mc-surface);border:1px solid var(--mc-border);border-bottom-left-radius:6px}
+        #chatLog{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;margin:0;overflow-y:auto;overscroll-behavior:contain;
+          padding:6px 2px 10px;scrollbar-width:thin}
+        #chatLog .bubble{max-width:min(86%,44rem);padding:11px 15px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.48;
+          box-shadow:0 1px 3px rgb(0 0 0/.08)}
+        #chatLog .user{align-self:flex-end;background:color-mix(in srgb,var(--mc-accent) 22%,var(--mc-surface));
+          border:1px solid color-mix(in srgb,var(--mc-accent) 32%,transparent);border-bottom-right-radius:6px}
+        #chatLog .assistant{align-self:flex-start;background:color-mix(in srgb,var(--mc-text) 6%,var(--mc-surface));
+          border:1px solid var(--mc-border);border-bottom-left-radius:6px}
         #chatLog .error{border-color:var(--error-color,#db4437)}
         #chatLog .thinking{opacity:.65;font-style:italic}
-        #chatLog p.hint{color:var(--mc-muted);margin:24px 0;text-align:center}
-        #chatForm{display:flex;gap:8px;align-items:end;position:sticky;bottom:calc(6px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));
-          padding:8px;border-radius:22px;background:color-mix(in srgb,var(--mc-surface) 85%,transparent);backdrop-filter:blur(14px);border:1px solid var(--mc-border)}
-        #chatForm textarea{flex:1;resize:none;min-height:44px;max-height:40vh;font:inherit;border:0;background:transparent;color:inherit;padding:10px}
-        #chatForm button{margin:0}
+        #chatLog p.hint{color:var(--mc-muted);margin:auto 0;padding:24px 8px;text-align:center}
+        #chatForm{flex:none;display:flex;gap:8px;align-items:end;padding:6px 6px 6px 12px;border-radius:24px;
+          background:var(--mc-soft);border:1px solid var(--mc-border-strong);box-shadow:0 2px 10px rgb(0 0 0/.08)}
+        #chatForm:focus-within{border-color:var(--mc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--mc-accent) 20%,transparent)}
+        #chatForm textarea{flex:1;resize:none;min-height:40px;max-height:28vh;font:inherit;font-size:15px;border:0;background:transparent;color:inherit;padding:8px 4px;box-shadow:none}
+        #chatForm textarea:focus{box-shadow:none;border:0}
+        #chatForm button{margin:0;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:0;
+          background:var(--mc-accent);color:#fff;flex:none}
+        #chatForm button:disabled{opacity:.4}
 
         /* Recipes tab: search bar, photo-first recipe cards, inline action drawer. */
         #find,#import{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
@@ -837,10 +851,10 @@ class McRecipePanel extends HTMLElement {
       <button id="renameList" type="button" class="ghost">${this.t("renameList")}</button><button id="deleteList" type="button" class="ghost danger">${this.t("deleteList")}</button></div>
       <div id="listItems" class="rgrid"></div>
       <div class="pager"><button id="listBack" type="button" class="ghost" hidden>${this.t("back")}</button><button id="listMore" type="button" class="ghost" hidden>${this.t("more")}</button></div></section><section id="planPane"><h2 class="sr">${this.t("planner")}</h2><form id="planForm" class="plan-bar" hidden><label>${this.t("planRecipe")} <select id="planRecipe"></select></label><label>${this.t("planDate")} <span class="date-wrap"><input id="planDate" type="date" required></span></label><button id="planAdd" class="pick">${this.t("planAdd")}</button></form><p id="planHead"></p><div id="today"></div><div id="days" aria-live="polite"></div></section>
-      <section id="chatPane"><h2 class="sr">${this.t("tabChat")}</h2><div class="chat-bar"><label>${this.t("chatPick")} <select id="chatPick"></select></label>
+      <section id="chatPane"><h2 class="sr">${this.t("tabChat")}</h2><div class="chat-bar"><select id="chatPick" aria-label="${this.t("chatPick")}"></select>
       <button id="chatNew" type="button" class="ghost"><ha-icon icon="mdi:plus"></ha-icon>${this.t("chatNew")}</button>
-      <label>${this.t("chatAgent")} <select id="chatAgent"></select></label>
-      <button id="chatDelete" type="button" class="ghost danger" hidden>${this.t("chatDelete")}</button></div>
+      <button id="chatDelete" type="button" class="ghost danger" hidden>${this.t("chatDelete")}</button>
+      <label id="chatAgentWrap" hidden>${this.t("chatAgent")} <select id="chatAgent"></select></label></div>
       <details id="skillBox" hidden><summary><ha-icon icon="mdi:book-open-variant"></ha-icon><span id="skillSummary">${this.t("skills")}</span></summary>
       <div id="skillList"></div><button id="skillNew" type="button" class="ghost" hidden><ha-icon icon="mdi:plus"></ha-icon>${this.t("skillNew")}</button>
       <form id="skillForm" hidden><label>${this.t("skillSlug")} <input id="skillSlug" pattern="[a-z0-9][a-z0-9_\\-]{0,49}" maxlength="50" required></label>
@@ -993,6 +1007,7 @@ class McRecipePanel extends HTMLElement {
     const pick = [chosen, saved, this.account?.chat_agent, agents[0]?.id].find(id => id && agents.some(a => a.id === id));
     select.replaceChildren(...agents.map(a => new Option(a.name, a.id)));
     if (pick) select.value = pick;
+    this.el("chatAgentWrap").hidden = !!this.account?.chat_agent || agents.length < 2;
     return agents.length;
   }
   async loadChats(keep = true) {

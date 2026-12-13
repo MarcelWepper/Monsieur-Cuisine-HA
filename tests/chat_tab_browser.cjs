@@ -71,12 +71,13 @@ for (const language of ["en", "de"]) {
     const el = id => page.locator("#" + id);
     const bubbles = () => el("chatLog").locator(".bubble").allTextContents();
 
-    // The tab opens the newest chat, with the agent it used.
+    // The tab opens the newest chat, with the configured default agent (picker stays hidden).
     await page.locator("[data-page=chat][aria-current=page]").waitFor();
     assert.equal(await page.locator("[data-page=chat]").textContent(), "Bot");
     await el("chatLog").getByText("Lauch, Hack, Brühe.").waitFor();
     assert.deepEqual(await bubbles(), ["Zutaten Lauchsuppe?", "Lauch, Hack, Brühe."]);
     assert.equal(await el("chatAgent").inputValue(), "conversation.koch");
+    assert.equal(await el("chatAgentWrap").isVisible(), false);
     assert.equal(await el("find").isVisible(), false);
 
     // Switching shows the other chat; sending shows a pending answer, then the reply.
@@ -105,12 +106,20 @@ for (const language of ["en", "de"]) {
       log.scrollTop = log.scrollHeight;
     });
     const box = await page.evaluate(() => {
-      const log = document.querySelector("mc-recipe-panel").shadowRoot.getElementById("chatLog");
-      return {scrolls: log.scrollHeight > log.clientHeight + 200, height: log.clientHeight, atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 2,
-        page: document.documentElement.scrollHeight <= window.innerHeight + 400};
+      const root = document.querySelector("mc-recipe-panel").shadowRoot;
+      const log = root.getElementById("chatLog");
+      const form = root.getElementById("chatForm");
+      return {
+        scrolls: log.scrollHeight > log.clientHeight + 200,
+        height: log.clientHeight,
+        atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 2,
+        page: document.documentElement.scrollHeight <= window.innerHeight + 400,
+        noOverlap: log.getBoundingClientRect().bottom <= form.getBoundingClientRect().top + 1,
+      };
     });
     assert.equal(box.scrolls, true);
     assert.equal(box.atEnd, true);
+    assert.equal(box.noOverlap, true, "chat messages must never bleed behind #chatForm");
     assert.ok(box.height < 800, "the chat box is shorter than the screen");
     await el("chatNew").click();
     // A new chat starts empty and becomes its own entry; Shift+Enter writes a new line.

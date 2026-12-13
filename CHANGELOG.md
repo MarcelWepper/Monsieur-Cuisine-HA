@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.0.1] – 2026-12-13
+
+- **Bot tab UI fix:** replaced the overflowing fixed-height chat log + sticky input bar with a
+  proper flex column so messages never scroll behind the input bar on phones.
+- **Cleaner Bot header:** hides the Agent selector when a default agent is already configured
+  (or only one agent exists) and condenses the chat switcher + buttons into a single compact row.
+
 ## [2.0.0] – 2026-12-13
 
 - **Monsieur Cooking — Local-First mode (no Lidl account required):** choosing *Local kitchen*
