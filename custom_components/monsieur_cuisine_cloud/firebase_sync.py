@@ -233,12 +233,12 @@ def ha_recipe_to_firebase(
             else []
         )
         for index, (amount, unit, name) in enumerate(flat_rows):
-            item: dict[str, Any] = {"amount": amount[:40], "unit": unit[:40], "name": name[:200]}
+            item = {"amount": amount[:40], "unit": unit[:40], "name": name[:200]}
             if aligned_flat_rows:
                 group_id = aligned_flat_rows[index].get("ingredientGroupId")
-                group_name = group_names.get(str(group_id)) if group_id is not None else None
-                if group_name:
-                    item["group"] = group_name
+                row_group = group_names.get(str(group_id)) if group_id is not None else None
+                if row_group:
+                    item["group"] = row_group
             ingredients.append(item)
             if len(ingredients) >= 200:
                 break

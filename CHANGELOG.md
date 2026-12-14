@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.2.2] – 2026-12-14
+
+- **Recipe sync:** fix two type errors in the ingredient mapping that failed the strict typing check.
+  No change in behaviour.
+
 ## [2.2.1] – 2026-12-13
 
 - **Recipe sync:** preserve catalogue ingredients stored beside heading-only ingredient groups and
