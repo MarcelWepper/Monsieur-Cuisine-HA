@@ -689,18 +689,24 @@
         }
       },
       "sync": {
-        "title": "Primäre Quelle & Synchronisierung",
-        "description": "Home Assistant führt immer eine lokale Küchendatenbank (inkl. persönlicher Notizen, Bewertungen und Koch-Historie). Wähle hier, welche Quelle führend ist, wenn eine App wie Lidl / Monsieur Cuisine oder IHateCooking verbunden ist. Um ein Lidl-Konto nachträglich zu verbinden oder zu trennen, nutze **Neu konfigurieren** an der Integration.",
+        "title": "Verbindung & Abgleich",
+        "description": "Nicht verbunden. Nächster Schritt: Verbinde Home Assistant in der IHateCooking-App.",
         "data": {
-          "sync_mode": "Primäre Quelle & Sync-Richtung",
-          "firebase_sync_url": "IHateCooking Sync-Endpunkt-URL",
-          "firebase_connector_token": "IHateCooking Connector-Token",
-          "sync_firebase_now": "Jetzt mit IHateCooking synchronisieren",
-          "sync_now": "Jetzt von Lidl synchronisieren"
+          "sync_mode": "Bei Konflikten mit Lidl gilt",
+          "firebase_sync_url": "Adresse (nur für manuelle Einrichtung)",
+          "firebase_connector_token": "Schlüssel aus der IHateCooking-App",
+          "sync_firebase_now": "Jetzt mit IHateCooking abgleichen",
+          "sync_now": "Jetzt von Lidl abgleichen"
         },
         "data_description": {
-          "firebase_sync_url": "HTTPS-Adresse deiner IHateCooking haSyncDelta Cloud Function. Leer lassen zum Trennen.",
-          "firebase_connector_token": "Bearer-Token aus haCreateConnector in der IHateCooking-App. Leer lassen, um den gespeicherten Token zu behalten."
+          "firebase_sync_url": "Nur nötig, wenn du die Verbindung von Hand einrichtest. Leer lassen, um zu trennen.",
+          "firebase_connector_token": "Leer lassen, um den gespeicherten Schlüssel zu behalten."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "description": "Nur nötig, wenn du die Verbindung von Hand einrichtest oder den Lidl-Abgleich anpasst."
+          }
         }
       },
       "wake": {
@@ -741,6 +747,30 @@
         "data_description": {
           "skip_staples": "Salz, Pfeffer, Zucker, Öl, Essig, Wasser sowie getrocknete Kräuter und Gewürze kommen nicht auf die Liste."
         }
+      },
+      "sync_connected": {
+        "title": "Verbunden mit IHateCooking",
+        "description": "Letzter Abgleich: {last_sync}. Nächster Schritt: nichts – der Abgleich läuft automatisch.",
+        "data": {
+          "sync_firebase_now": "Jetzt abgleichen",
+          "disconnect_firebase": "Verbindung trennen",
+          "shared_device_ids": "Geräte mit IHateCooking teilen"
+        },
+        "data_description": {
+          "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden.",
+          "shared_device_ids": "Nur angehakte Geräte verlassen Home Assistant. Schlösser und Alarme werden nie geteilt."
+        }
+      },
+      "sync_paused": {
+        "title": "Abgleich ist pausiert",
+        "description": "Der Abgleich mit IHateCooking ist ausgeschaltet. Nächster Schritt: „Abgleich wieder starten“ antippen.",
+        "data": {
+          "resume_firebase": "Abgleich wieder starten",
+          "disconnect_firebase": "Verbindung trennen"
+        },
+        "data_description": {
+          "disconnect_firebase": "Die Verbindung wird entfernt. Du kannst jederzeit neu verbinden."
+        }
       }
     },
     "error": {
@@ -749,9 +779,9 @@
       "pair_unconfirmed": "Die Kopplung konnte nicht bestätigt werden. Prüfe das Gerät und das gewählte Konto.",
       "wake_no_switch": "Bitte die Steckdose wählen.",
       "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft.",
-      "firebase_url_invalid": "Bitte eine gültige HTTPS-Adresse für den IHateCooking haSyncDelta-Endpunkt eingeben.",
-      "firebase_token_invalid": "Ungültiges Token-Format. Bitte den vollständigen Connector-Token aus der IHateCooking-App einfügen.",
-      "firebase_pair_incomplete": "Bitte sowohl die IHateCooking Sync-URL als auch den Connector-Token eingeben – oder beide leer lassen zum Trennen."
+      "firebase_url_invalid": "Die Adresse muss mit https:// beginnen. Bitte prüfen oder leer lassen.",
+      "firebase_token_invalid": "Der Schlüssel passt nicht. Bitte den kompletten Schlüssel aus der IHateCooking-App einfügen.",
+      "firebase_pair_incomplete": "Bitte Adresse und Schlüssel beide ausfüllen – oder beide leer lassen, um zu trennen."
     },
     "abort": {
       "account_unavailable": "Das Konto wurde neu geladen oder ist offline. Öffne die Einrichtung erneut."
@@ -950,9 +980,9 @@
     },
     "sync_mode": {
       "options": {
-        "local_primary": "Home Assistant primär (lokale Änderungen bleiben erhalten; neue Rezepte aus verbundenen Apps importieren)",
-        "lidl_primary": "Lidl / Monsieur Cuisine primär (Änderungen in Home Assistant übernehmen; lokale Notizen & Bewertungen bleiben erhalten)",
-        "local_only": "Nur lokal (automatische Cloud-Synchronisierung pausieren)"
+        "local_primary": "Meine Änderungen in Home Assistant behalten",
+        "lidl_primary": "Lidl-Änderungen übernehmen",
+        "local_only": "Nichts abgleichen"
       }
     }
   }

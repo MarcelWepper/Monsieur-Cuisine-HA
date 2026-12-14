@@ -7,13 +7,14 @@ import aiohttp
 import probatio as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
                     CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
-                    CONF_SMART_PAIRINGS, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
-                    PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODES)
+                    CONF_SHARED_DEVICES, CONF_SMART_PAIRINGS, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
+                    PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODE_LOCAL_PRIMARY, SYNC_MODES)
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
@@ -65,14 +66,25 @@ class SmartOptionsFlow(OptionsFlow):
         menu = ["sync", "shopping", "assistant"] if is_local else ["sync", "pair", "wake", "shopping", "assistant"]
         return self.async_show_menu(step_id="init", menu_options=menu)
 
+    async def async_step_sync_connected(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Submit of the connected view: the same handler decides what to do."""
+        return await self.async_step_sync(user_input)
+
+    async def async_step_sync_paused(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Submit of the paused view (connected, but syncing is switched off)."""
+        return await self.async_step_sync(user_input)
+
     async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Primary data source and optional cloud synchronization settings."""
+        """Connection status first. Connected: no address, token or source choice to show."""
+        from homeassistant.util import dt as dt_util
+
         from .firebase_sync import (
             FirebaseSyncError,
             sync_with_firebase,
             validate_connector_token,
             validate_sync_url,
         )
+        from .home_devices import SHAREABLE_DOMAINS
 
         entry = self._account
         is_local = entry.data.get(CONF_MODE) == MODE_LOCAL
@@ -80,40 +92,63 @@ class SmartOptionsFlow(OptionsFlow):
         current_mode = entry.options.get(CONF_SYNC_MODE, default_mode)
         existing_url = str(entry.options.get(CONF_FIREBASE_URL) or "").strip()
         existing_token = str(entry.options.get(CONF_FIREBASE_TOKEN) or "").strip()
+        connected = bool(existing_url and existing_token)
+        current_shared = list(entry.options.get(CONF_SHARED_DEVICES) or [])
+        shared_now = current_shared
         errors: dict[str, str] = {}
+        runtime = loaded_runtimes(self.hass).get(entry.entry_id)
+        store = runtime.get("store") if runtime else None
 
         if user_input is not None:
-            chosen_mode = user_input.get(CONF_SYNC_MODE, default_mode)
-            if CONF_FIREBASE_URL in user_input:
-                fb_url = str(user_input.get(CONF_FIREBASE_URL) or "").strip()
+            # The manual fields sit under "Erweitert" (a collapsed section); flat input stays accepted.
+            user_input = {**user_input, **(user_input.get("advanced") or {})}
+            if connected:
+                # Nothing to choose while connected: the stored mode, address and token stay as they are.
+                chosen_mode = current_mode
+                fb_url, fb_token = existing_url, existing_token
+                if user_input.get("resume_firebase"):
+                    chosen_mode = SYNC_MODE_LOCAL_PRIMARY
+                if user_input.get("disconnect_firebase"):
+                    fb_url, fb_token = "", ""
+                    # Disconnecting removes what was shared: nothing stays in the cloud.
+                    from .home_devices import async_clear_shared_devices
+                    await async_clear_shared_devices(self.hass, existing_url, existing_token)
+                    shared_now = []
+                else:
+                    shared_now = list(user_input.get(CONF_SHARED_DEVICES, current_shared) or [])
             else:
-                fb_url = existing_url
-            raw_token = str(user_input.get(CONF_FIREBASE_TOKEN) or "").strip()
-            fb_token = raw_token or (existing_token if fb_url else "")
-
-            if fb_url and not validate_sync_url(fb_url):
-                errors[CONF_FIREBASE_URL] = "firebase_url_invalid"
-            if fb_token and not validate_connector_token(fb_token):
-                errors[CONF_FIREBASE_TOKEN] = "firebase_token_invalid"
-            if bool(fb_url) != bool(fb_token) and not errors:
-                errors["base"] = "firebase_pair_incomplete"
+                chosen_mode = user_input.get(CONF_SYNC_MODE, default_mode) if not is_local else current_mode
+                if is_local and CONF_SYNC_MODE not in entry.options:
+                    # A local account never gets a silent "pause": connecting it syncs.
+                    chosen_mode = SYNC_MODE_LOCAL_PRIMARY
+                if CONF_FIREBASE_URL in user_input:
+                    fb_url = str(user_input.get(CONF_FIREBASE_URL) or "").strip()
+                else:
+                    fb_url = existing_url
+                raw_token = str(user_input.get(CONF_FIREBASE_TOKEN) or "").strip()
+                fb_token = raw_token or (existing_token if fb_url else "")
+                if fb_url and not validate_sync_url(fb_url):
+                    errors[CONF_FIREBASE_URL] = "firebase_url_invalid"
+                if fb_token and not validate_connector_token(fb_token):
+                    errors[CONF_FIREBASE_TOKEN] = "firebase_token_invalid"
+                if bool(fb_url) != bool(fb_token) and not errors:
+                    errors["base"] = "firebase_pair_incomplete"
 
             if not errors:
-                runtime = loaded_runtimes(self.hass).get(entry.entry_id)
-                if user_input.get("sync_now") and not is_local and runtime and runtime.get("store") is not None:
+                if user_input.get("sync_now") and not is_local and not connected and store is not None:
                     from .kitchen_store import sync_from_lidl
                     try:
                         await sync_from_lidl(
-                            runtime["store"],
+                            store,
                             runtime["client"],
                             overwrite_local=(chosen_mode == SYNC_MODE_LIDL_PRIMARY),
                         )
                     except (McApiError, aiohttp.ClientError, TimeoutError):
                         pass
-                if user_input.get("sync_firebase_now") and fb_url and fb_token and runtime and runtime.get("store") is not None:
+                if user_input.get("sync_firebase_now") and fb_url and fb_token and store is not None:
                     try:
                         await sync_with_firebase(
-                            runtime["store"],
+                            store,
                             async_get_clientsession(self.hass),
                             fb_url,
                             fb_token,
@@ -121,7 +156,7 @@ class SmartOptionsFlow(OptionsFlow):
                         )
                     except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError):
                         pass
-                new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode}
+                new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode, CONF_SHARED_DEVICES: shared_now}
                 if fb_url and fb_token:
                     new_options[CONF_FIREBASE_URL] = fb_url
                     new_options[CONF_FIREBASE_TOKEN] = fb_token
@@ -130,23 +165,55 @@ class SmartOptionsFlow(OptionsFlow):
                     new_options.pop(CONF_FIREBASE_TOKEN, None)
                 return self.async_create_entry(title="", data=new_options)
 
+        if connected and current_mode == SYNC_MODE_LOCAL_ONLY:
+            return self.async_show_form(
+                step_id="sync_paused",
+                data_schema=vol.Schema({
+                    vol.Optional("resume_firebase", default=False): bool,
+                    vol.Optional("disconnect_firebase", default=False): bool,
+                }),
+                errors=errors,
+            )
+        if connected:
+            last_ms = 0
+            if store is not None:
+                last_ms = int((await store._ensure())["firebase_sync"].get("last_sync_ms") or 0)
+            last_sync = (
+                dt_util.as_local(dt_util.utc_from_timestamp(last_ms / 1000)).strftime("%d.%m.%Y %H:%M")
+                if last_ms else "noch nie"
+            )
+            return self.async_show_form(
+                step_id="sync_connected",
+                data_schema=vol.Schema({
+                    vol.Optional(CONF_SHARED_DEVICES, default=current_shared): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain=list(SHAREABLE_DOMAINS), multiple=True)
+                    ),
+                    vol.Optional("sync_firebase_now", default=False): bool,
+                    vol.Optional("disconnect_firebase", default=False): bool,
+                }),
+                description_placeholders={"last_sync": last_sync},
+                errors=errors,
+            )
+
         shown_url = str((user_input or {}).get(CONF_FIREBASE_URL, existing_url) or "")
-        fields: dict[Any, Any] = {
-            vol.Required(CONF_SYNC_MODE, default=current_mode): selector.SelectSelector(
+        advanced: dict[Any, Any] = {}
+        # The source only matters for Lidl accounts without an app: it decides whether Lidl overwrites local changes.
+        if not is_local:
+            advanced[vol.Required(CONF_SYNC_MODE, default=current_mode)] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=list(SYNC_MODES),
+                    options=[SYNC_MODE_LOCAL_PRIMARY, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY],
                     translation_key=CONF_SYNC_MODE,
                     mode=selector.SelectSelectorMode.LIST,
                 )
-            ),
-            vol.Optional(CONF_FIREBASE_URL, description={"suggested_value": shown_url}): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-            ),
-            vol.Optional(CONF_FIREBASE_TOKEN): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-            ),
-            vol.Optional("sync_firebase_now", default=False): bool,
-        }
+            )
+        advanced[vol.Optional(CONF_FIREBASE_URL, description={"suggested_value": shown_url})] = selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+        )
+        advanced[vol.Optional(CONF_FIREBASE_TOKEN)] = selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        )
+        advanced[vol.Optional("sync_firebase_now", default=False)] = bool
+        fields: dict[Any, Any] = {vol.Optional("advanced"): section(vol.Schema(advanced), {"collapsed": True})}
         if not is_local:
             fields[vol.Optional("sync_now", default=False)] = bool
         return self.async_show_form(step_id="sync", data_schema=vol.Schema(fields), errors=errors)

@@ -787,13 +787,19 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     assert diag["entry"]["options"][CONF_FIREBASE_TOKEN] == "**REDACTED**"
     assert diag["entry"]["options"][CONF_FIREBASE_URL] == fb_url
 
-    # Options flow validation errors & saving
+    # Options flow validation errors & saving. Connected, the flow shows only status and disconnect,
+    # so disconnect first; the manual fields come back only when not connected.
     opt = await hass.config_entries.options.async_init(entry.entry_id)
     opt = await hass.config_entries.options.async_configure(opt["flow_id"], {"next_step_id": "sync"})
+    assert opt["step_id"] == "sync_connected"
+    await hass.config_entries.options.async_configure(opt["flow_id"], {"disconnect_firebase": True})
+    opt = await hass.config_entries.options.async_init(entry.entry_id)
+    opt = await hass.config_entries.options.async_configure(opt["flow_id"], {"next_step_id": "sync"})
+    assert opt["step_id"] == "sync"
     # Invalid URL & token
     bad = await hass.config_entries.options.async_configure(
         opt["flow_id"],
-        {CONF_SYNC_MODE: SYNC_MODE_LOCAL_PRIMARY, CONF_FIREBASE_URL: "http://bad.local", CONF_FIREBASE_TOKEN: "bad"},
+        {"advanced": {CONF_FIREBASE_URL: "http://bad.local", CONF_FIREBASE_TOKEN: "bad"}},
     )
     assert bad["type"] is FlowResultType.FORM
     assert bad["errors"][CONF_FIREBASE_URL] == "firebase_url_invalid"
@@ -802,7 +808,7 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     # Incomplete pair (token without URL)
     inc = await hass.config_entries.options.async_configure(
         opt["flow_id"],
-        {CONF_SYNC_MODE: SYNC_MODE_LOCAL_PRIMARY, CONF_FIREBASE_URL: "", CONF_FIREBASE_TOKEN: fb_token},
+        {"advanced": {CONF_FIREBASE_URL: "", CONF_FIREBASE_TOKEN: fb_token}},
     )
     assert inc["type"] is FlowResultType.FORM
     assert inc["errors"]["base"] == "firebase_pair_incomplete"
@@ -815,9 +821,11 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
         ok = await hass.config_entries.options.async_configure(
             opt["flow_id"],
             {
-                CONF_SYNC_MODE: SYNC_MODE_LOCAL_PRIMARY,
-                CONF_FIREBASE_URL: fb_url,
-                "sync_firebase_now": True,
+                "advanced": {
+                    CONF_FIREBASE_URL: fb_url,
+                    CONF_FIREBASE_TOKEN: fb_token,
+                    "sync_firebase_now": True,
+                },
             },
         )
     assert ok["type"] is FlowResultType.CREATE_ENTRY
@@ -874,7 +882,7 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     opt2 = await hass.config_entries.options.async_init(entry.entry_id)
     opt2 = await hass.config_entries.options.async_configure(opt2["flow_id"], {"next_step_id": "sync"})
     cleared = await hass.config_entries.options.async_configure(
-        opt2["flow_id"], {CONF_SYNC_MODE: SYNC_MODE_LOCAL_ONLY, CONF_FIREBASE_URL: ""},
+        opt2["flow_id"], {"disconnect_firebase": True},
     )
     assert cleared["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_FIREBASE_URL not in entry.options

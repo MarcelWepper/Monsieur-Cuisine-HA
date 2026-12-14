@@ -15,6 +15,16 @@ DEVICES = [{"id": "smart-1", "modelName": "MC3.0", "iotConnectionStatus": "CONNE
 
 
 @pytest.fixture(autouse=True)
+def no_shared_device_network() -> Generator[None]:
+    """Sharing and clearing devices talk to the cloud; tests that check them patch them explicitly."""
+    with (
+        patch("custom_components.monsieur_cuisine_cloud.home_devices.async_clear_shared_devices", new=AsyncMock()),
+        patch("custom_components.monsieur_cuisine_cloud.async_push_shared_devices", new=AsyncMock()),
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Load the integration from custom_components/."""
     yield

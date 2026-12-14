@@ -37,7 +37,9 @@ class FirebaseRelayError(Exception):
 def relay_url_from_sync_url(sync_url: str) -> str:
     """Map the configured haSyncDelta endpoint to its matching chat relay."""
     parsed = urlsplit((sync_url or "").strip())
-    if parsed.scheme != "https" or not parsed.netloc or not parsed.path.rstrip("/").endswith("/haSyncDelta"):
+    # Like the data sync: plain http only towards an emulator on this very machine.
+    local = parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1")
+    if not (parsed.scheme == "https" or local) or not parsed.netloc or not parsed.path.rstrip("/").endswith("/haSyncDelta"):
         raise ValueError("Firebase sync URL must end in /haSyncDelta")
     path = parsed.path.rstrip("/")[:-len("haSyncDelta")] + "haChatRelay"
     return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
@@ -102,6 +104,19 @@ async def _handle_job(
     job: dict[str, Any],
 ) -> None:
     job_id = job.get("id")
+    if job.get("kind") == "switch_device" and isinstance(job_id, str) and job_id:
+        allowed = entry.options.get(CONF_SWITCHABLE_DEVICES) or []
+        try:
+            body = {"action": "complete", "jobId": job_id, "text": await switch_device(hass, allowed, job)}
+        except asyncio.CancelledError:
+            raise
+        except SwitchRefused as err:
+            body = {"action": "complete", "jobId": job_id, "error": err.translation_key}
+        except Exception as err:
+            _LOGGER.warning("Switching a device for the app failed (%s)", type(err).__name__)
+            body = {"action": "complete", "jobId": job_id, "error": "failed"}
+        await _post(session, endpoint, token, body)
+        return
     if job.get("kind") == "open_recipe" and isinstance(job_id, str) and job_id:
         try:
             body = {"action": "complete", "jobId": job_id, "text": await _open_on_smart(hass, job)}

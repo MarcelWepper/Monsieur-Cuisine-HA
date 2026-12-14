@@ -50,6 +50,8 @@ LIVE_WATCHDOG = timedelta(minutes=15)
 
 SERVICE_SEND_RECIPE = "send_recipe"
 SERVICE_OPEN_RECIPE = "open_recipe_on_smart"
+# Lights, sockets and fans the app may switch. Empty by default: nothing switches until the household allows it.
+CONF_SWITCHABLE_DEVICES = "switchable_device_ids"
 SERVICE_COPY_SHOPPING = "copy_shopping_list"
 SERVICE_LIST_RECIPE_LISTS = "list_recipe_lists"
 SERVICE_CREATE_RECIPE_LIST = "create_recipe_list"
@@ -109,4 +111,5 @@ SYNC_MODE_LOCAL_ONLY = "local_only"
 SYNC_MODES = (SYNC_MODE_LOCAL_PRIMARY, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY)
 CONF_FIREBASE_URL = "firebase_sync_url"
 CONF_FIREBASE_TOKEN = "firebase_connector_token"
+CONF_SHARED_DEVICES = "shared_device_ids"
 SERVICE_SYNC_FIREBASE = "sync_firebase"

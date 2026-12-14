@@ -265,7 +265,8 @@ async def test_options_sync_step_and_local_primary_adapter(hass: HomeAssistant) 
 
     opt = await hass.config_entries.options.async_configure(opt["flow_id"], {"next_step_id": "sync"})
     assert opt["type"] is FlowResultType.FORM
-    opt = await hass.config_entries.options.async_configure(opt["flow_id"], {CONF_SYNC_MODE: SYNC_MODE_LOCAL_PRIMARY})
+    # Local accounts have no source choice any more; connecting them later syncs (local_primary).
+    opt = await hass.config_entries.options.async_configure(opt["flow_id"], {})
     assert opt["type"] is FlowResultType.CREATE_ENTRY
     assert local_entry.options[CONF_SYNC_MODE] == SYNC_MODE_LOCAL_PRIMARY
 
@@ -301,7 +302,7 @@ async def test_options_sync_step_and_local_primary_adapter(hass: HomeAssistant) 
         lopt = await hass.config_entries.options.async_init(lidl_entry.entry_id)
         lopt = await hass.config_entries.options.async_configure(lopt["flow_id"], {"next_step_id": "sync"})
         lopt = await hass.config_entries.options.async_configure(
-            lopt["flow_id"], {CONF_SYNC_MODE: SYNC_MODE_LIDL_PRIMARY, "sync_now": True}
+            lopt["flow_id"], {"advanced": {CONF_SYNC_MODE: SYNC_MODE_LIDL_PRIMARY}, "sync_now": True}
         )
     assert lopt["type"] is FlowResultType.CREATE_ENTRY
     assert (await store._ensure())["recipes"]["10"]["name"] == "Remote Overwrite"

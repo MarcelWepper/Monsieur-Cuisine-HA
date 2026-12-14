@@ -19,6 +19,7 @@ from homeassistant.util.dt import utcnow
 from .const import (
     ACCOUNT_UPDATE_INTERVAL,
     CONF_FIREBASE_TOKEN,
+    CONF_SHARED_DEVICES,
     CONF_FIREBASE_URL,
     CONF_MODE,
     CONF_SYNC_MODE,
@@ -140,12 +141,14 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
                 from .firebase_sync import FirebaseAuthError, FirebaseSyncError, sync_with_firebase
                 try:
+                    from .home_devices import build_home_devices
                     fb_result = await sync_with_firebase(
                         store,
                         async_get_clientsession(self.hass),
                         fb_url,
                         fb_token,
                         language=getattr(self.client, "language", "de-DE"),
+                        devices=build_home_devices(self.hass, list(entry.options.get(CONF_SHARED_DEVICES) or [])),
                     )
                     from .auto_sync import run as auto_sync
                     self._polls += 1

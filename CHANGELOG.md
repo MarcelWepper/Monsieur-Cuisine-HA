@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+
+### Changed
+- The chat relay also accepts plain `http` towards `127.0.0.1`/`localhost`, like the data sync, so it
+  can be tested against local Firebase emulators. Other hosts still need `https`.
+
 ## [2.6.0] – 2026-12-14
 
 ### Added

@@ -242,3 +242,14 @@ async def test_open_recipe_job_calls_the_action_and_reports_why_it_failed(hass: 
             await _handle_job(hass, entry, object(), "https://x", "token", job)
     assert [call["recipe_id"] for call in calls] == [1, 2]
     assert [c.args[3].get("text") or c.args[3].get("error") for c in post.call_args_list] == ["sent", "pair_first", "failed"]
+
+
+def test_local_emulator_may_use_plain_http() -> None:
+    from custom_components.monsieur_cuisine_cloud.chat_relay import FirebaseRelayError, relay_url_from_sync_url
+
+    assert relay_url_from_sync_url("http://127.0.0.1:5001/p/r/haSyncDelta") == "http://127.0.0.1:5001/p/r/haChatRelay"
+    try:
+        relay_url_from_sync_url("http://example.org/haSyncDelta")
+    except (ValueError, FirebaseRelayError):
+        return
+    raise AssertionError("plain http to another machine must be refused")
