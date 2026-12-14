@@ -754,11 +754,13 @@
         "data": {
           "sync_firebase_now": "Sync now",
           "disconnect_firebase": "Disconnect",
-          "shared_device_ids": "Share devices with IHateCooking"
+          "shared_device_ids": "Share devices with IHateCooking",
+          "switchable_device_ids": "Devices the app may switch"
         },
         "data_description": {
           "disconnect_firebase": "Syncing stops. You can reconnect at any time.",
-          "shared_device_ids": "Only ticked devices leave Home Assistant. Locks and alarms are never shared."
+          "shared_device_ids": "Only ticked devices leave Home Assistant. Locks and alarms are never shared.",
+          "switchable_device_ids": "Only shared devices can be listed here. The app switches only what you tick here, and only on a tap."
         }
       },
       "sync_paused": {

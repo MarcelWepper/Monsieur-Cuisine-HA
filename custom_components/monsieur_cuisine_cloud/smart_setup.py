@@ -13,7 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
                     CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
-                    CONF_SHARED_DEVICES, CONF_SMART_PAIRINGS, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
+                    CONF_SHARED_DEVICES, CONF_SMART_PAIRINGS, CONF_SWITCHABLE_DEVICES, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
                     PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODE_LOCAL_PRIMARY, SYNC_MODES)
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
@@ -84,6 +84,7 @@ class SmartOptionsFlow(OptionsFlow):
             validate_connector_token,
             validate_sync_url,
         )
+        from .device_switch import SWITCH_DOMAINS as SWITCHABLE_DOMAINS
         from .home_devices import SHAREABLE_DOMAINS
 
         entry = self._account
@@ -95,6 +96,9 @@ class SmartOptionsFlow(OptionsFlow):
         connected = bool(existing_url and existing_token)
         current_shared = list(entry.options.get(CONF_SHARED_DEVICES) or [])
         shared_now = current_shared
+        # Empty by default: the app may switch only what the household ticks here, and only shared devices.
+        current_switchable = list(entry.options.get(CONF_SWITCHABLE_DEVICES) or [])
+        switchable_now = current_switchable
         errors: dict[str, str] = {}
         runtime = loaded_runtimes(self.hass).get(entry.entry_id)
         store = runtime.get("store") if runtime else None
@@ -114,8 +118,12 @@ class SmartOptionsFlow(OptionsFlow):
                     from .home_devices import async_clear_shared_devices
                     await async_clear_shared_devices(self.hass, existing_url, existing_token)
                     shared_now = []
+                    switchable_now = []
                 else:
                     shared_now = list(user_input.get(CONF_SHARED_DEVICES, current_shared) or [])
+                    picked = user_input.get(CONF_SWITCHABLE_DEVICES, current_switchable) or []
+                    # Only a shared device can be switchable: a switch for a device that is not shared is dropped.
+                    switchable_now = [entity for entity in picked if entity in shared_now]
             else:
                 chosen_mode = user_input.get(CONF_SYNC_MODE, default_mode) if not is_local else current_mode
                 if is_local and CONF_SYNC_MODE not in entry.options:
@@ -156,7 +164,8 @@ class SmartOptionsFlow(OptionsFlow):
                         )
                     except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError):
                         pass
-                new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode, CONF_SHARED_DEVICES: shared_now}
+                new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode, CONF_SHARED_DEVICES: shared_now,
+                               CONF_SWITCHABLE_DEVICES: switchable_now}
                 if fb_url and fb_token:
                     new_options[CONF_FIREBASE_URL] = fb_url
                     new_options[CONF_FIREBASE_TOKEN] = fb_token
@@ -187,6 +196,9 @@ class SmartOptionsFlow(OptionsFlow):
                 data_schema=vol.Schema({
                     vol.Optional(CONF_SHARED_DEVICES, default=current_shared): selector.EntitySelector(
                         selector.EntitySelectorConfig(domain=list(SHAREABLE_DOMAINS), multiple=True)
+                    ),
+                    vol.Optional(CONF_SWITCHABLE_DEVICES, default=current_switchable): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain=list(SWITCHABLE_DOMAINS), multiple=True)
                     ),
                     vol.Optional("sync_firebase_now", default=False): bool,
                     vol.Optional("disconnect_firebase", default=False): bool,

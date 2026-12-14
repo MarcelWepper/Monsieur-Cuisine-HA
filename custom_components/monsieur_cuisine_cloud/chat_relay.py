@@ -18,9 +18,11 @@ from .const import (
     CONF_CHAT_AGENT,
     CONF_FIREBASE_TOKEN,
     CONF_FIREBASE_URL,
+    CONF_SWITCHABLE_DEVICES,
     DOMAIN,
     SERVICE_OPEN_RECIPE,
 )
+from .device_switch import SwitchRefused, switch_device
 from .runtime import McConfigEntry
 
 _LOGGER = logging.getLogger(__name__)

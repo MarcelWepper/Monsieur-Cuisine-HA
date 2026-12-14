@@ -41,6 +41,22 @@ class SwitchRefused(Exception):
         self.translation_key = reason
 
 
+# Locks, alarms, doors and gates: a plain socket can be named like one, so the name decides.
+# Whole words only ("Torte", "Motor" are harmless). Lights are never locks or alarms ("Alarm-Lampe").
+# Mirrored in backend/functions/src/device-switch.ts.
+_PROTECTED = re.compile(
+    r"schloss|lock|alarm|sirene|siren|tür|tuer|door|(^|[^a-zäöüß])(garten|garagen|hof|einfahrts)?tor([^a-zäöüß]|$)",
+    re.IGNORECASE,
+)
+_LIGHT_NAME = re.compile(r"licht|lampe|leuchte|light|lamp", re.IGNORECASE)
+
+
+def is_protected(entity_id: str, name: str) -> bool:
+    if entity_id.startswith("light.") or _LIGHT_NAME.search(entity_id) or _LIGHT_NAME.search(name):
+        return False
+    return bool(_PROTECTED.search(entity_id) or _PROTECTED.search(name))
+
+
 def is_heating(entity_id: str, name: str) -> bool:
     return bool(_HEATING.search(entity_id) or _HEATING.search(name))
 
@@ -54,6 +70,8 @@ def refusal(
     """The reason this action may not run, or None when it may."""
     domain = entity_id.partition(".")[0]
     if domain not in SWITCH_DOMAINS:
+        return "not_switchable"
+    if is_protected(entity_id, name):
         return "not_switchable"
     if action not in ACTIONS_BY_DOMAIN[domain]:
         return "action_not_allowed"

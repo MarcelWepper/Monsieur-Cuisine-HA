@@ -754,11 +754,13 @@
         "data": {
           "sync_firebase_now": "Jetzt abgleichen",
           "disconnect_firebase": "Verbindung trennen",
-          "shared_device_ids": "Geräte mit IHateCooking teilen"
+          "shared_device_ids": "Geräte mit IHateCooking teilen",
+          "switchable_device_ids": "Geräte, die die App schalten darf"
         },
         "data_description": {
           "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden.",
-          "shared_device_ids": "Nur angehakte Geräte verlassen Home Assistant. Schlösser und Alarme werden nie geteilt."
+          "shared_device_ids": "Nur angehakte Geräte verlassen Home Assistant. Schlösser und Alarme werden nie geteilt.",
+          "switchable_device_ids": "Nur geteilte Geräte kommen in diese Liste. Die App schaltet nur, was du hier angehakt hast, und nur auf Tipp."
         }
       },
       "sync_paused": {

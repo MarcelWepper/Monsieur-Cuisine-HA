@@ -252,3 +252,37 @@ async def test_options_save_keeps_or_changes_the_shared_set_and_disconnect_clear
     await hass.config_entries.options.async_configure(flow["flow_id"], {"disconnect_firebase": True})
     assert entry.options[CONF_SHARED_DEVICES] == []
     home_devices.async_clear_shared_devices.assert_awaited_once_with(hass, FB_URL, FB_TOKEN)
+
+
+async def test_switchable_devices_default_empty_and_only_shared_ones_are_kept(hass: HomeAssistant) -> None:
+    """Switching is a choice: nothing is switchable by default, and only a shared device can be picked."""
+    from custom_components.monsieur_cuisine_cloud.const import CONF_SWITCHABLE_DEVICES
+
+    entry = _entry({CONF_FIREBASE_URL: FB_URL, CONF_FIREBASE_TOKEN: FB_TOKEN, CONF_SHARED_DEVICES: ["light.kitchen"]})
+    entry.add_to_hass(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "sync"})
+    assert flow["step_id"] == "sync_connected"
+    await hass.config_entries.options.async_configure(flow["flow_id"], {"shared_device_ids": ["light.kitchen"]})
+    assert entry.options.get(CONF_SWITCHABLE_DEVICES, []) == []
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "sync"})
+    done = await hass.config_entries.options.async_configure(flow["flow_id"], {
+        "shared_device_ids": ["light.kitchen"],
+        CONF_SWITCHABLE_DEVICES: ["light.kitchen", "light.not_shared"],
+    })
+    assert done["type"].value == "create_entry"
+    assert entry.options[CONF_SWITCHABLE_DEVICES] == ["light.kitchen"]
+
+
+async def test_disconnect_clears_switchable_devices_too(hass: HomeAssistant) -> None:
+    from custom_components.monsieur_cuisine_cloud.const import CONF_SWITCHABLE_DEVICES
+
+    entry = _entry({CONF_FIREBASE_URL: FB_URL, CONF_FIREBASE_TOKEN: FB_TOKEN, CONF_SHARED_DEVICES: ["light.kitchen"],
+                    CONF_SWITCHABLE_DEVICES: ["light.kitchen"]})
+    entry.add_to_hass(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "sync"})
+    await hass.config_entries.options.async_configure(flow["flow_id"], {"disconnect_firebase": True})
+    assert entry.options[CONF_SWITCHABLE_DEVICES] == []

@@ -5,6 +5,7 @@ linked to the appliance, which openRecipeOnSmart needs.
 """
 from __future__ import annotations
 
+import copy
 import uuid
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -49,7 +50,8 @@ async def _export(hass: HomeAssistant, rec: dict[str, Any]) -> AsyncMock:
     key = str(rec.get("firebaseId"))
     async with store._lock:
         data = await store._ensure()
-        data["recipes"][key] = rec
+        # A copy: the export writes its marks into the stored record, and APP_RECIPE must stay untouched.
+        data["recipes"][key] = copy.deepcopy(rec)
     client = _client()
     with patch.object(lidl_export, "default_cover", return_value={"details": b"d", "thumbnail": b"t"}):
         written = await lidl_export.export_to_lidl(hass, client, store)
