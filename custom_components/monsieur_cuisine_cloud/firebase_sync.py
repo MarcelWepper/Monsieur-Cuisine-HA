@@ -360,7 +360,7 @@ def ha_recipe_to_firebase(
         doc["coverPath"] = cover_path
     if remote_refs:
         doc["remoteRefs"] = remote_refs
-    if rec.get("firebaseCollections"):
+    if "firebaseCollections" in rec:
         doc["collections"] = [str(name)[:60] for name in rec["firebaseCollections"]][:20]
     image = recipe_image(rec)
     if image:
@@ -922,7 +922,10 @@ class FirebaseSyncAdapter:
                     continue
                 local_ms = _parse_timestamp_ms(existing.get("updatedAtMs") or existing.get("lastUpdated"), default=0)
                 if _should_apply(local_ms, remote_ms):
-                    data["recipes"].pop(str(lid), None)
+                    dropped = data["recipes"].pop(str(lid), None) or {}
+                    linked = (dropped.get("remote") or {}).get("recipe_id")
+                    if linked is not None:  # so the automatic Lidl sync does not bring it back
+                        data["lidl_removed"] = [*(data.get("lidl_removed") or []), linked][-500:]
                     for lst in data["lists"].values():
                         lst["items"] = [i for i in lst.get("items", []) if i != lid]
                     data["planner"] = [p for p in data["planner"] if p.get("recipeId") != lid]

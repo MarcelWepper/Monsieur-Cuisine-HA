@@ -82,6 +82,7 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, name=f"{DOMAIN}_account",
                          update_interval=ACCOUNT_UPDATE_INTERVAL, config_entry=entry)
         self.client = client
+        self._polls = 0
 
     async def _async_update_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {"shopping": None, "planner": None}
@@ -118,7 +119,10 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             runtime = getattr(entry, "runtime_data", None) or {}
             store = runtime.get("store")
-            if store is not None and entry.data.get(CONF_MODE) != MODE_LOCAL and sync_mode != SYNC_MODE_LOCAL_ONLY:
+            fb_ready = bool(entry.options.get(CONF_FIREBASE_URL) and entry.options.get(CONF_FIREBASE_TOKEN))
+            # With IHateCooking connected, auto_sync below pulls complete recipes instead.
+            if (store is not None and not fb_ready and entry.data.get(CONF_MODE) != MODE_LOCAL
+                    and sync_mode != SYNC_MODE_LOCAL_ONLY):
                 from .kitchen_store import sync_from_lidl
                 try:
                     await sync_from_lidl(
@@ -143,9 +147,13 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         fb_token,
                         language=getattr(self.client, "language", "de-DE"),
                     )
-                    if entry.data.get(CONF_MODE) != MODE_LOCAL:
-                        from .lidl_export import export_to_lidl
-                        await export_to_lidl(self.hass, self.client, store)
+                    from .auto_sync import run as auto_sync
+                    self._polls += 1
+                    if await auto_sync(self.hass, entry, self.client, store, self._polls):
+                        await sync_with_firebase(
+                            store, async_get_clientsession(self.hass), fb_url, fb_token,
+                            language=getattr(self.client, "language", "de-DE"),
+                        )
                     if entry.data.get(CONF_MODE) == MODE_LOCAL and any(
                         fb_result["pulled"].get(k, 0) > 0 for k in ("shopping", "planner")
                     ):

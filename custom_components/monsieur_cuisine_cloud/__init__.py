@@ -16,7 +16,8 @@ import probatio as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.helpers.event import EventStateChangedData, async_track_state_change_event
+from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
@@ -24,6 +25,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    CONF_SHOPPING_LIST,
     ATTR_CONFIG_ENTRY_ID,
     ATTR_CONNECT_IF_NEEDED,
     ATTR_DRY_RUN,
@@ -221,8 +223,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 def _start_firebase_sync(hass: HomeAssistant, entry: McConfigEntry, account: McAccountCoordinator) -> None:
     """The first account refresh runs before runtime_data holds the store, so sync once it does."""
-    if entry.options.get(CONF_FIREBASE_TOKEN):
-        entry.async_create_task(hass, account.async_refresh(), "mc-firebase-initial-sync")
+    if not entry.options.get(CONF_FIREBASE_TOKEN):
+        return
+    entry.async_create_task(hass, account.async_refresh(), "mc-firebase-initial-sync")
+    if target := entry.options.get(CONF_SHOPPING_LIST):
+        # A change on the shared list goes on to the app without waiting for the next poll.
+        async def _changed(event: Event[EventStateChangedData]) -> None:
+            await account.async_request_refresh()
+
+        entry.async_on_unload(async_track_state_change_event(hass, [target], _changed))
 
 
 def _start_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:

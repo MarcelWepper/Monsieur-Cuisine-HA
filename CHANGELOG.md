@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.6.0] – 2026-12-14
+
+### Added
+- **Shopping list in step:** with IHateCooking connected and a to-do list chosen in the options
+  (e.g. Bring!), new entries, ticks and removals travel both ways; the newest change wins.
+- **Recipes in step:** own recipes created or changed in the Monsieur Cuisine account reach the app
+  within a few minutes, list memberships within half an hour. If both sides changed, the newer wins.
+  A recipe deleted in the app is not brought back by this.
+
 ## [2.5.0] – 2026-12-14
 
 - **Send to the Smart from the app:** IHateCooking can ask Home Assistant to open a recipe on the Smart.

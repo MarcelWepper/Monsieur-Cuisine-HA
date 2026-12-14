@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
-from .firebase_sync import _now_ms, ha_recipe_to_firebase, recipe_from_doc
+from .firebase_sync import _parse_timestamp_ms, _now_ms, ha_recipe_to_firebase, recipe_from_doc
 from .mcbridge.client import McApiError
 from .mcbridge.cover import default_cover
 from .mcbridge.payload import STATUS_DRAFT, STATUS_PRIVATE, build_payload
@@ -110,7 +110,8 @@ async def export_to_lidl(hass: HomeAssistant, client: Any, store: KitchenStore) 
             _LOGGER.warning("MC export: could not write recipe %s to the account: %s", key, err)
             await _mark(store, key, lidlExportFailures=_failures(rec) + 1, lidlExportRevision=REVISION)
             continue
-        await _mark(store, key, lidlExportedMs=int(rec.get("updatedAtMs") or _now_ms()), lidlExportFailures=0)
+        await _mark(store, key, lidlExportedMs=int(rec.get("updatedAtMs") or _now_ms()), lidlExportFailures=0,
+                    lidlSeenUpdated=None)
         written += 1
     return written
 
@@ -166,6 +167,8 @@ async def _label(store: KitchenStore, recipe_id: int, lists: list[str]) -> bool:
         rec = next((r for r in data["recipes"].values() if linked_id(r) == recipe_id and r.get("firebaseId")), None)
         if rec is None:
             return False
+        if rec.get("firebaseCollections", []) == lists[:20]:
+            return True
         waiting = is_due(rec)
         rec["firebaseCollections"] = lists[:20]
         rec["updatedAtMs"] = _now_ms()
@@ -175,7 +178,7 @@ async def _label(store: KitchenStore, recipe_id: int, lists: list[str]) -> bool:
         return True
 
 
-async def import_own_recipes(client: Any, store: KitchenStore) -> dict[str, int]:
+async def import_own_recipes(client: Any, store: KitchenStore, *, restore: bool = True) -> dict[str, int]:
     """Take over the account's own recipes and everything saved in favourites and lists."""
     own: list[int] = []
     for page in range(1, 11):
@@ -185,8 +188,18 @@ async def import_own_recipes(client: Any, store: KitchenStore) -> dict[str, int]
         if not rows or len(own) >= int(answer.get("total") or 0):
             break
     lists = await _saved_lists(client)
+    async with store._lock:
+        data = await store._ensure()
+        removed = set() if restore else set(data.get("lidl_removed") or [])
+        gone = [linked_id(r) for r in data["recipes"].values()
+                if r.get("firebaseCollections") and linked_id(r) not in lists]
+    for recipe_id in gone:  # taken off all lists over there
+        if recipe_id is not None:
+            await _label(store, recipe_id, [])
     imported = updated = empty = failed = 0
     for recipe_id in dict.fromkeys([*own, *lists]):
+        if recipe_id in removed:
+            continue  # deleted in the app; the automatic run does not bring it back
         if await _label(store, recipe_id, lists.get(recipe_id, [])):
             updated += 1
             continue
@@ -207,6 +220,60 @@ async def import_own_recipes(client: Any, store: KitchenStore) -> dict[str, int]
             failed += 1
     return {"total": imported + updated + empty + failed, "imported": imported, "updated": updated,
             "empty": empty, "failed": failed}
+
+
+async def refresh_from_lidl(client: Any, store: KitchenStore) -> int:
+    """Take over own recipes that are new or were changed in the account since the last look.
+
+    If the app changed the same recipe too, the newer change wins.
+    """
+    rows: list[dict[str, Any]] = []
+    for page in range(1, 11):
+        answer = await client.list_own_recipes(query="", page=page, size=30)
+        batch = answer.get("recipes") or []
+        rows.extend(batch)
+        if not batch or len(rows) >= int(answer.get("total") or 0):
+            break
+    fetch: list[tuple[int, str]] = []
+    async with store._lock:
+        data = await store._ensure()
+        removed = set(data.get("lidl_removed") or [])
+        for row in rows:
+            if row.get("id") is None:
+                continue
+            recipe_id, stamp = int(row["id"]), str(row.get("lastUpdated") or "")
+            rec = next((r for r in data["recipes"].values() if linked_id(r) == recipe_id), None)
+            if recipe_id in removed:
+                continue
+            if rec is None or not rec.get("firebaseId"):
+                fetch.append((recipe_id, stamp))
+            elif stamp and rec.get("lidlSeenUpdated") is None:
+                rec["lidlSeenUpdated"] = stamp  # first look: remember, take nothing over
+            elif stamp and stamp != rec["lidlSeenUpdated"]:
+                if is_due(rec) and int(rec.get("updatedAtMs") or 0) > _parse_timestamp_ms(stamp):
+                    rec["lidlSeenUpdated"] = stamp  # the app is newer and gets written next
+                else:
+                    fetch.append((recipe_id, stamp))
+        await store._save()
+    taken = 0
+    for recipe_id, stamp in fetch[:BATCH]:
+        try:
+            stored = {**await client.get_own_recipe(recipe_id), "id": recipe_id}
+            doc = ha_recipe_to_firebase(stored)
+            if not doc["ingredients"] and not doc["steps"]:
+                continue
+            await remember(store, stored)
+        except _ERRORS as err:
+            _LOGGER.warning("MC sync: recipe %s not read: %s", recipe_id, err)
+            continue
+        async with store._lock:
+            data = await store._ensure()
+            for rec in data["recipes"].values():
+                if linked_id(rec) == recipe_id:
+                    rec["lidlSeenUpdated"] = stamp
+            await store._save()
+        taken += 1
+    return taken
 
 
 async def forget(store: KitchenStore, recipe_id: int) -> None:
