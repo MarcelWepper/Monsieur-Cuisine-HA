@@ -136,13 +136,70 @@ def test_one_off_import_takes_own_recipes_over_completely_and_only_once() -> Non
         async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
             return {**full, "id": recipe_id} if recipe_id == 1 else {"id": recipe_id, "name": "leer"}
 
+        async def list_custom_lists(self) -> list[dict[str, Any]]:
+            return []
+
+        async def list_recipes_in_list(self, list_id: int, **kwargs: Any) -> dict[str, Any]:
+            return {"bookmarks": [], "totalPage": 1}
+
     store = _store({"1": {"id": 1, "name": "Titel", "remote": {"provider": "lidl", "recipe_id": 1}}})
-    for _ in range(2):
-        result = asyncio.run(export.import_own_recipes(Own(), store))
-    assert result == {"total": 2, "imported": 1, "empty": 1, "failed": 0}
+    first = asyncio.run(export.import_own_recipes(Own(), store))
+    assert first == {"total": 2, "imported": 1, "updated": 0, "empty": 1, "failed": 0}
+    again = asyncio.run(export.import_own_recipes(Own(), store))
+    assert again == {"total": 2, "imported": 0, "updated": 1, "empty": 1, "failed": 0}
     data = asyncio.run(store._ensure())
     assert list(data["recipes"]) == ["1"], "no duplicates"
     assert not export.is_due(data["recipes"]["1"]), "never written back"
     adapter = FS.FirebaseSyncAdapter(None, "https://x.example/sync", "hh.conn.secretsecretsecretsecret")
     push, _ = adapter._collect_push(data, 0, 20)
     assert [r["title"] for r in push["recipes"]] and push["recipes"][0]["ingredients"]
+
+
+def test_export_sends_existing_picture_ids_and_retries_after_the_fix() -> None:
+    export = _export_module()
+    recipe = _app_recipe(lidlExportFailures=3)  # given up on by the old version
+    store, account = _store({"7": recipe}), _Account()
+
+    async def with_pictures(recipe_id: int) -> dict[str, Any]:
+        picture = {"landscapeMedia": {"id": 5, "url": "https://img.example/a.jpg"}}
+        return {"id": recipe_id, "detailsImage": picture, "thumbnail": picture}
+
+    account.get_own_recipe = with_pictures  # type: ignore[method-assign]
+    assert asyncio.run(export.export_to_lidl(_Hass(), account, store)) == 1
+    assert account.updated[0]["detailsImage"]["landscapeMediaId"] == 5
+    assert account.updated[0]["thumbnail"] == account.updated[0]["detailsImage"]
+
+
+def test_import_takes_lists_along_and_never_writes_catalogue_recipes_back() -> None:
+    export = _export_module()
+    store = _store({})
+
+    class Account(_Account):
+        async def list_own_recipes(self, **kwargs: Any) -> dict[str, Any]:
+            return {"recipes": [], "total": 0}
+
+        async def list_custom_lists(self) -> list[dict[str, Any]]:
+            return [{"id": 5, "name": "One Pot"}]
+
+        async def list_recipes_in_list(self, list_id: int, **kwargs: Any) -> dict[str, Any]:
+            return {"bookmarks": [{"recipe": {"id": 42}}], "totalPage": 1}
+
+        async def get_recipe(self, recipe_id: int, web: bool = False) -> dict[str, Any]:
+            doc = {"id": "x", "title": "Orzo", "servings": 2, "totalMinutes": 20, "source": "own",
+                   "ingredients": [{"amount": "1", "unit": "", "name": "Orzo"}],
+                   "steps": [{"text": "Kochen."}], "updatedAtMs": 1}
+            return {**FS.firebase_recipe_to_ha(doc, local_id=recipe_id), "id": recipe_id}
+
+    account = Account()
+    assert asyncio.run(export.import_own_recipes(account, store))["imported"] == 1
+    assert asyncio.run(export.import_own_recipes(account, store))["updated"] == 1
+    saved = asyncio.run(store._ensure())["recipes"]["42"]
+    doc = FS.ha_recipe_to_firebase(saved)
+    assert doc["collections"] == ["Favoriten", "One Pot"] and doc["source"] == "lidl"
+    assert not export.is_due({**saved, "updatedAtMs": saved["updatedAtMs"] + 1})
+
+
+def test_picture_address_reaches_firebase_and_survives_the_way_back() -> None:
+    doc = FS.ha_recipe_to_firebase(_app_recipe(thumbnail={"landscapeMedia": {"url": "https://img.example/a.jpg"}}))
+    assert doc["imageUrl"] == "https://img.example/a.jpg"
+    assert FS.ha_recipe_to_firebase(FS.firebase_recipe_to_ha(doc, local_id=7))["imageUrl"] == doc["imageUrl"]

@@ -34,6 +34,36 @@ def is_cooking(hass: HomeAssistant) -> bool:
                for entity in kitchen_sensors(hass))
 
 
+def cooking_details(hass: HomeAssistant) -> dict[str, object] | None:
+    """What the running Smart is doing, for the app: step, settings and time."""
+    registry = er.async_get(hass)
+    for entity in kitchen_sensors(hass):
+        state = hass.states.get(entity)
+        if state is None or state.state not in COOKING:
+            continue
+        entry = registry.async_get(entity)
+        device = entry.unique_id.removesuffix("_kitchen_status") if entry else ""
+        details: dict[str, object] = {"state": state.state}
+        for name, key, limit in (("recipe", "recipe", 200), ("instruction", "instruction", 2000)):
+            if isinstance(value := state.attributes.get(name), str):
+                details[key] = value[:limit]
+        for name, key in (("step", "step"), ("steps", "steps"), ("remaining_seconds", "remainingSec"),
+                          ("elapsed_seconds", "elapsedSec")):
+            if isinstance(value := state.attributes.get(name), int) and value >= 0:
+                details[key] = value
+        for suffix, key in (("target_temperature", "tempC"), ("speed", "speed")):
+            other = registry.async_get_entity_id("sensor", DOMAIN, f"{device}_{suffix}")
+            reading = hass.states.get(other) if other else None
+            try:
+                number = float(reading.state) if reading else 0
+            except ValueError:
+                continue
+            if number > 0:
+                details[key] = number
+        return details
+    return None
+
+
 async def _show(hass: HomeAssistant, wanted: bool) -> None:
     store = hass.data.setdefault(DOMAIN, {})
     shown = store.get(_STATE, False)

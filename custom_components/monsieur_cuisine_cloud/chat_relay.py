@@ -12,11 +12,21 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .chat import chat_command
-from .const import CONF_CHAT_AGENT, CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL
+from .const import (
+    ATTR_CONNECT_IF_NEEDED,
+    ATTR_RECIPE_ID,
+    CONF_CHAT_AGENT,
+    CONF_FIREBASE_TOKEN,
+    CONF_FIREBASE_URL,
+    DOMAIN,
+    SERVICE_OPEN_RECIPE,
+)
 from .runtime import McConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 _POLL_WAIT_MS = 25_000
+# While someone cooks the app shows the step, so report more often.
+_COOKING_WAIT_MS = 4_000
 _TIMEOUT = aiohttp.ClientTimeout(total=35)
 
 
@@ -71,6 +81,18 @@ def _assistant_reply(chat: dict[str, Any]) -> str:
     return ""
 
 
+async def _open_on_smart(hass: HomeAssistant, job: dict[str, Any]) -> str:
+    """The app's "send to the Smart" button: the same action the panel uses."""
+    recipe_id = job.get("recipeId")
+    if not isinstance(recipe_id, int) or isinstance(recipe_id, bool):
+        raise FirebaseRelayError("Open request without a recipe id")
+    await hass.services.async_call(
+        DOMAIN, SERVICE_OPEN_RECIPE, {ATTR_RECIPE_ID: recipe_id, ATTR_CONNECT_IF_NEEDED: True},
+        blocking=True, context=Context(), return_response=True,
+    )
+    return "sent"
+
+
 async def _handle_job(
     hass: HomeAssistant,
     entry: McConfigEntry,
@@ -80,6 +102,18 @@ async def _handle_job(
     job: dict[str, Any],
 ) -> None:
     job_id = job.get("id")
+    if job.get("kind") == "open_recipe" and isinstance(job_id, str) and job_id:
+        try:
+            body = {"action": "complete", "jobId": job_id, "text": await _open_on_smart(hass, job)}
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
+            _LOGGER.warning("Opening a recipe for the app failed (%s)", type(err).__name__)
+            # The key says why (pair_first, connection_unconfirmed, ...); the app words it.
+            reason = str(getattr(err, "translation_key", None) or "failed")[:100]
+            body = {"action": "complete", "jobId": job_id, "error": reason}
+        await _post(session, endpoint, token, body)
+        return
     try:
         uid = job.get("uid")
         message = job.get("message")
@@ -136,16 +170,18 @@ async def run_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
     session = async_get_clientsession(hass)
     while not hass.is_stopping:
         try:
-            from .cooking_panel import is_cooking
+            from .cooking_panel import cooking_details, is_cooking
 
+            cooking = cooking_details(hass)
             response = await _post(
                 session,
                 endpoint,
                 token,
                 {
                     "action": "poll",
-                    "waitMs": _POLL_WAIT_MS,
+                    "waitMs": _COOKING_WAIT_MS if cooking else _POLL_WAIT_MS,
                     "cookingActive": is_cooking(hass),
+                    "cooking": cooking,
                 },
             )
             job = response.get("job")

@@ -219,3 +219,26 @@ async def test_relay_exits_without_configuration_and_rethrows_task_cancellation(
             pytest.raises(asyncio.CancelledError),
         ):
             await run_chat_relay(hass, entry)
+
+
+async def test_open_recipe_job_calls_the_action_and_reports_why_it_failed(hass: HomeAssistant) -> None:
+    from homeassistant.core import ServiceCall, SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError
+
+    calls: list[dict[str, object]] = []
+
+    async def opened(call: ServiceCall) -> dict[str, object]:
+        calls.append(dict(call.data))
+        if call.data["recipe_id"] == 2:
+            raise HomeAssistantError(translation_domain="monsieur_cuisine_cloud", translation_key="pair_first")
+        return {}
+
+    hass.services.async_register("monsieur_cuisine_cloud", "open_recipe_on_smart", opened,
+                                 supports_response=SupportsResponse.OPTIONAL)
+    entry = SimpleNamespace(options={})
+    with patch.object(chat_relay, "_post", AsyncMock()) as post:
+        for job_id, recipe_id in (("a", 1), ("b", 2), ("c", None)):
+            job = {"id": job_id, "kind": "open_recipe", "recipeId": recipe_id}
+            await _handle_job(hass, entry, object(), "https://x", "token", job)
+    assert [call["recipe_id"] for call in calls] == [1, 2]
+    assert [c.args[3].get("text") or c.args[3].get("error") for c in post.call_args_list] == ["sent", "pair_first", "failed"]

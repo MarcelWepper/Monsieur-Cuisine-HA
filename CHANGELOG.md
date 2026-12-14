@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.5.0] – 2026-12-14
+
+- **Send to the Smart from the app:** IHateCooking can ask Home Assistant to open a recipe on the Smart.
+- **Live cooking in the app:** while the Smart cooks, step, instruction, temperature, speed and time are reported.
+- **Lists and favourites:** `import_lidl_recipes` now also copies everything saved in favourites and
+  recipe lists, labelled with the list names. Recipes already in the app keep their content.
+- **Recipe pictures:** the account's picture address reaches the app.
+- **Fixed:** saving app recipes to the Lidl account failed with `detailsImage must be a non-empty object`.
+  Recipes that had been given up on are tried again.
+
 ## [2.4.0] – 2026-12-14
 
 IHateCooking's Firebase is now the source for recipes.

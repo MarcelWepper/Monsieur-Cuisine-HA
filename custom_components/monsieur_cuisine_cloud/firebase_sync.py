@@ -159,6 +159,19 @@ def _history_id(entry: dict[str, Any], cooked_ms: int) -> str:
 # --- HA KitchenStore <-> IHateCooking haSyncDelta Mappers ---
 
 
+def recipe_image(rec: dict[str, Any]) -> str | None:
+    """The account's picture of a recipe: a public https address, or what the app sent before."""
+    for field in ("detailsImage", "thumbnail"):
+        candidate = rec.get(field)
+        if isinstance(candidate, dict):
+            media = candidate.get("landscapeMedia")
+            candidate = media.get("url") if isinstance(media, dict) else candidate.get("landscape")
+        if isinstance(candidate, str) and candidate.startswith("https://") and len(candidate) <= 1000:
+            return candidate
+    previous = rec.get("firebaseImageUrl")
+    return previous if isinstance(previous, str) and previous.startswith("https://") else None
+
+
 def ha_recipe_to_firebase(
     rec: dict[str, Any],
     *,
@@ -347,6 +360,11 @@ def ha_recipe_to_firebase(
         doc["coverPath"] = cover_path
     if remote_refs:
         doc["remoteRefs"] = remote_refs
+    if rec.get("firebaseCollections"):
+        doc["collections"] = [str(name)[:60] for name in rec["firebaseCollections"]][:20]
+    image = recipe_image(rec)
+    if image:
+        doc["imageUrl"] = image
     return doc
 
 
@@ -444,6 +462,10 @@ def firebase_recipe_to_ha(
         payload["firebaseCategory"] = str(doc["category"])[:100]
     if doc.get("coverPath"):
         payload["firebaseCoverPath"] = str(doc["coverPath"])[:300]
+    if isinstance(doc.get("collections"), list):
+        payload["firebaseCollections"] = [str(name)[:60] for name in doc["collections"]][:20]
+    if str(doc.get("imageUrl") or "").startswith("https://"):
+        payload["firebaseImageUrl"] = str(doc["imageUrl"])[:1000]
     if doc.get("source") in _VALID_RECIPE_SOURCES:
         payload["firebaseSource"] = doc["source"]
     if doc.get("visibility") in _VALID_VISIBILITIES:
@@ -451,7 +473,7 @@ def firebase_recipe_to_ha(
 
     # Preserve local HA assets & external provider tags (e.g., local cover or Lidl ref).
     if existing:
-        for keep in ("detailsImage", "thumbnail", "remote", "nutrients", "lidlExportedMs"):
+        for keep in ("detailsImage", "thumbnail", "remote", "nutrients", "lidlExportedMs", "lidlCatalogue"):
             if keep in existing and keep not in payload:
                 payload[keep] = existing[keep]
     return payload

@@ -174,6 +174,8 @@ async def _import_lidl(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]
     entry, runtime = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
     if entry.data.get(CONF_MODE) == MODE_LOCAL:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable")
+    # Take in what the app changed first, so that nothing newer gets overwritten.
+    await _sync_firebase(hass, call)
     try:
         found = await import_own_recipes(runtime["client"], runtime["store"])
     except (McApiError, aiohttp.ClientError, TimeoutError) as err:
