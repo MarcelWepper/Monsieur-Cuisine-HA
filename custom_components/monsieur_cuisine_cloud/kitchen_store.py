@@ -643,6 +643,14 @@ class LidlSyncAdapter:
                     continue
                 key = str(rid)
                 existing = data["recipes"].get(key)
+                # Written from Firebase (or saved here): Firebase is the source, leave it.
+                if existing and existing.get("lidlExportedMs") is not None:
+                    continue
+                if any(
+                    other != key and (rec.get("remote") or {}).get("recipe_id") == rid
+                    for other, rec in data["recipes"].items()
+                ):
+                    continue
                 if existing and not overwrite_local:
                     continue
                 remote_updated = str(row.get("lastUpdated") or "")

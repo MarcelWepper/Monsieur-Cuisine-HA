@@ -29,6 +29,7 @@ from .mcbridge.local_list import (_number, ingredients_of, lines_from_steps, loa
 from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain, recipe_from_api
 from .mcbridge.steps import portionsgroesse_waehlen
 from .mcbridge.translator import split_amounts
+from .lidl_export import forget, remember
 from .recipe_edit import edit_command, media_id, rewrite_would_lose
 from .runtime import McRuntimeData, loaded_runtimes
 from .wake import wake_switch
@@ -36,6 +37,21 @@ from .wake import wake_switch
 _LOGGER = logging.getLogger(__name__)
 
 COMMAND = f"{DOMAIN}/recipes"
+
+
+async def _mirror(runtime: McRuntimeData, action: str, msg: dict[str, Any], result: dict[str, Any]) -> None:
+    """Carry an editor change into the store that IHateCooking syncs with. Never fail the save."""
+    store = runtime.get("store")
+    if store is None:
+        return
+    try:
+        if action == "recipe_delete":
+            await forget(store, int(result["deleted"]))
+        else:
+            recipe_id = result.get("recipe_id") or msg.get("recipe_id")
+            await remember(store, await runtime["client"].get_own_recipe(int(str(recipe_id))))
+    except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError, ValueError) as err:
+        _LOGGER.warning("MC export: saved recipe not passed on to IHateCooking: %s", err)
 
 
 def account_allowed(hass: HomeAssistant, user: Any, entry_id: str, policy: str) -> bool:
@@ -467,8 +483,10 @@ async def run_command(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
     if action in ("recipe_new", "recipe_get", "recipe_save", "recipe_create", "recipe_delete"):
         if not account_allowed(hass, user, account, POLICY_CONTROL):
             raise Unauthorized
-        connection.send_result(msg["id"], await edit_command(hass, runtime["client"], msg))
+        edited = await edit_command(hass, runtime["client"], msg)
+        connection.send_result(msg["id"], edited)
         if action in ("recipe_save", "recipe_create", "recipe_delete"):
+            await _mirror(runtime, action, msg, edited)
             await runtime["coordinator"].async_request_refresh()
         return
     if action == "catalog_get":

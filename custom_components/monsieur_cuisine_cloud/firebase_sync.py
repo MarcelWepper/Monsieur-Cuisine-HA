@@ -298,10 +298,10 @@ def ha_recipe_to_firebase(
     raw_remote = rec.get("remote")
     remote: dict[str, Any] = raw_remote if isinstance(raw_remote, dict) else {}
     raw_source = str(rec.get("firebaseSource") or "").strip()
-    if remote.get("provider") == "lidl":
-        source = "lidl"
-    elif raw_source in _VALID_RECIPE_SOURCES:
+    if raw_source in _VALID_RECIPE_SOURCES:
         source = raw_source
+    elif remote.get("provider") == "lidl":
+        source = "lidl"
     else:
         source = "own"
 
@@ -350,16 +350,10 @@ def ha_recipe_to_firebase(
     return doc
 
 
-def firebase_recipe_to_ha(
-    doc: dict[str, Any],
-    *,
-    local_id: int,
-    existing: dict[str, Any] | None = None,
-    language: str = "de-DE",
-) -> dict[str, Any]:
-    """Convert a Firebase RecipeDoc into a full MC-compatible KitchenStore recipe dict."""
+def recipe_from_doc(doc: dict[str, Any], *, language: str = "de-DE") -> Recipe:
+    """The recipe in a Firebase RecipeDoc."""
     english = language.startswith("en")
-    title = str(doc.get("title") or f"Recipe {local_id}").strip() or f"Recipe {local_id}"
+    title = str(doc.get("title") or "Recipe").strip() or "Recipe"
     summary = str(doc.get("summary") or "").strip()
     servings = _clamp_int(doc.get("servings"), 1, 100, 4)
     prep_min = _clamp_int(doc.get("prepMinutes"), 0, 1440, 0)
@@ -408,7 +402,7 @@ def firebase_recipe_to_ha(
             )
         steps.append(Step(title=text[:80], description=text, setting=setting))
 
-    recipe = Recipe(
+    return Recipe(
         title=title,
         description=summary,
         servings=servings,
@@ -418,7 +412,21 @@ def firebase_recipe_to_ha(
         complexity_id=complexity_id,
         groups=groups,
         steps=steps,
-        language=(existing or {}).get("languageLocale") or language,
+        language=language,
+    )
+
+
+def firebase_recipe_to_ha(
+    doc: dict[str, Any],
+    *,
+    local_id: int,
+    existing: dict[str, Any] | None = None,
+    language: str = "de-DE",
+) -> dict[str, Any]:
+    """Convert a Firebase RecipeDoc into a full MC-compatible KitchenStore recipe dict."""
+    title = str(doc.get("title") or f"Recipe {local_id}").strip() or f"Recipe {local_id}"
+    recipe = recipe_from_doc(
+        {**doc, "title": title}, language=(existing or {}).get("languageLocale") or language,
     )
     payload = build_payload(recipe, status=STATUS_PRIVATE, existing=existing)
 
@@ -443,7 +451,7 @@ def firebase_recipe_to_ha(
 
     # Preserve local HA assets & external provider tags (e.g., local cover or Lidl ref).
     if existing:
-        for keep in ("detailsImage", "thumbnail", "remote", "nutrients"):
+        for keep in ("detailsImage", "thumbnail", "remote", "nutrients", "lidlExportedMs"):
             if keep in existing and keep not in payload:
                 payload[keep] = existing[keep]
     return payload
@@ -658,7 +666,11 @@ class FirebaseSyncAdapter:
             updated_ms = _parse_timestamp_ms(rec.get("updatedAtMs") or rec.get("lastUpdated"), default=now_ms)
             if since_ms == 0 or updated_ms > since_ms:
                 fb_id = self._recipe_fb_id(data, int(rec["id"]))
-                recipes_out.append(ha_recipe_to_firebase(rec, firebase_id=fb_id, fallback_updated_ms=updated_ms))
+                doc = ha_recipe_to_firebase(rec, firebase_id=fb_id, fallback_updated_ms=updated_ms)
+                # The account's list only gives titles; an empty recipe helps nobody.
+                if doc["source"] == "lidl" and not doc["ingredients"] and not doc["steps"]:
+                    continue
+                recipes_out.append(doc)
                 pushed_ids["recipes"].add(fb_id)
 
         for fb_id, deleted_ms in list(data["tombstones"]["recipes"].items()):

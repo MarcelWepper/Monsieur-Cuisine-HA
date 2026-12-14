@@ -161,6 +161,27 @@ async def _sync_firebase(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     return result
 
 
+async def _import_lidl(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Copy the account's own recipes into the IHateCooking household, once."""
+    from . import _loaded_account
+    from .const import CONF_MODE, MODE_LOCAL
+    from .lidl_export import import_own_recipes
+    from .mcbridge.client import McApiError
+
+    user = await _user(hass, call)
+    if not user.is_admin:
+        raise Unauthorized
+    entry, runtime = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+    if entry.data.get(CONF_MODE) == MODE_LOCAL:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable")
+    try:
+        found = await import_own_recipes(runtime["client"], runtime["store"])
+    except (McApiError, aiohttp.ClientError, TimeoutError) as err:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_list_unavailable") from err
+    # Hand them on to Firebase right away.
+    return {**found, "sync": await _sync_firebase(hass, call)}
+
+
 def _read_local_cover(path: str) -> bytes:
     file_path = Path(path)
     if file_path.stat().st_size > MAX_COVER_DOWNLOAD_BYTES:
@@ -273,6 +294,7 @@ SERVICES: dict[str, tuple[_Handler, dict[Any, Any], SupportsResponse]] = {
         vol.Optional("max_missing", default=5): vol.All(vol.Coerce(int), vol.Range(min=0, max=50)),
     }, SupportsResponse.ONLY),
     SERVICE_SYNC_FIREBASE: (_sync_firebase, {}, SupportsResponse.OPTIONAL),
+    "import_lidl_recipes": (_import_lidl, {}, SupportsResponse.OPTIONAL),
 }
 
 

@@ -657,6 +657,16 @@
           "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
+    },
+    "import_lidl_recipes": {
+      "name": "Lidl-Rezepte in IHateCooking übernehmen",
+      "description": "Kopiert die eigenen Rezepte des Kontos mit Zutaten und Schritten in den verbundenen IHateCooking-Haushalt und gleicht dann ab (nur Admins).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
+        }
+      }
     }
   },
   "options": {

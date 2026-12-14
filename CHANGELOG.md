@@ -4,6 +4,17 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.4.0] – 2026-12-14
+
+IHateCooking's Firebase is now the source for recipes.
+
+- **App to Lidl:** complete recipes created in the app are saved to the Lidl account as private
+  recipes, a few per update cycle. Nothing is deleted on the Lidl side.
+- **Home Assistant to app:** recipes saved through the panel or the actions reach IHateCooking with
+  ingredients and steps. The account's bare title list is no longer sent.
+- **One-off import:** the new admin action `monsieur_cuisine_cloud.import_lidl_recipes` copies the
+  account's own recipes into the connected household.
+
 ## [2.3.0] – 2026-12-14
 
 - Connect IHateCooking from the app: a hidden page `/mc-connect` takes the connector token, asks

@@ -582,6 +582,12 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_save_failed") from err
 
         response.update(recipe_id=result.get("id"), status=result.get("status"))
+        if (store := account.get("store")) is not None and result.get("id") is not None:
+            from .lidl_export import remember
+            try:
+                await remember(store, await client.get_own_recipe(result["id"]))
+            except (McApiError, aiohttp.ClientError, TimeoutError, KeyError, TypeError, ValueError) as err:
+                _LOGGER.warning("MC export: saved recipe not passed on to IHateCooking: %s", err)
         hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title})
         await account["coordinator"].async_request_refresh()
         return response

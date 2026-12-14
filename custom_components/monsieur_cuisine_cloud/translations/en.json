@@ -657,6 +657,16 @@
           "description": "Required when more than one account is loaded."
         }
       }
+    },
+    "import_lidl_recipes": {
+      "name": "Import Lidl recipes into IHateCooking",
+      "description": "Copies the account's own recipes with ingredients and steps into the connected IHateCooking household, then syncs (admin only).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
     }
   },
   "options": {

@@ -143,6 +143,9 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         fb_token,
                         language=getattr(self.client, "language", "de-DE"),
                     )
+                    if entry.data.get(CONF_MODE) != MODE_LOCAL:
+                        from .lidl_export import export_to_lidl
+                        await export_to_lidl(self.hass, self.client, store)
                     if entry.data.get(CONF_MODE) == MODE_LOCAL and any(
                         fb_result["pulled"].get(k, 0) > 0 for k in ("shopping", "planner")
                     ):

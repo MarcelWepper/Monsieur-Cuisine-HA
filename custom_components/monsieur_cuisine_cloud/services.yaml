@@ -449,3 +449,10 @@ sync_firebase:
       selector:
         config_entry:
           integration: monsieur_cuisine_cloud
+
+import_lidl_recipes:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine_cloud
