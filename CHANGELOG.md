@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.3.0] – 2026-12-14
+
+- Connect IHateCooking from the app: a hidden page `/mc-connect` takes the connector token, asks
+  an administrator to confirm, sends the full kitchen to the household and restarts the chat relay.
+
 ## [2.2.2] – 2026-12-14
 
 - **Recipe sync:** fix two type errors in the ingredient mapping that failed the strict typing check.

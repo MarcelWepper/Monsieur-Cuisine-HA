@@ -22,6 +22,8 @@ from .wake import wake_options, wake_problem, wake_schema
 
 async def register_pairing_panel(hass: HomeAssistant) -> None:
     """Serve the camera reader locally. Its submit uses HA's authenticated options API."""
+    from .connect import register_connect_command
+    register_connect_command(hass)
     if "frontend" not in hass.config.components:
         return
     from homeassistant.components.panel_custom import async_register_panel
@@ -42,6 +44,9 @@ async def register_pairing_panel(hass: HomeAssistant) -> None:
 
     from .recipe_panel import register_commands
     register_commands(hass)
+    # Hidden page that the IHateCooking app opens to connect its household.
+    await async_register_panel(hass, "mc-connect", "mc-connect-panel",
+                               module_url=f"{url}/connect.js", require_admin=True)
     # The recipe panel leaves room for the phone's clock itself. Without this, Home Assistant
     # pads it as well and the header sits too low.
     safe_area: dict[str, Any] = ({"handle_safe_area": True}
