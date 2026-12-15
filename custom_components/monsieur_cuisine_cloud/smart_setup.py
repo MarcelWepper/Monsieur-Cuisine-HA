@@ -143,7 +143,7 @@ class SmartOptionsFlow(OptionsFlow):
                     errors["base"] = "firebase_pair_incomplete"
 
             if not errors:
-                if user_input.get("sync_now") and not is_local and not connected and store is not None:
+                if user_input.get("sync_now") and not is_local and not connected and store is not None and runtime is not None:
                     from .kitchen_store import sync_from_lidl
                     try:
                         await sync_from_lidl(
@@ -153,7 +153,7 @@ class SmartOptionsFlow(OptionsFlow):
                         )
                     except (McApiError, aiohttp.ClientError, TimeoutError):
                         pass
-                if user_input.get("sync_firebase_now") and fb_url and fb_token and store is not None:
+                if user_input.get("sync_firebase_now") and fb_url and fb_token and store is not None and runtime is not None:
                     try:
                         await sync_with_firebase(
                             store,

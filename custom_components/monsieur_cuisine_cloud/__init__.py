@@ -236,7 +236,7 @@ def _start_device_share(hass: HomeAssistant, entry: McConfigEntry) -> None:
         await async_push_shared_devices(hass, entry)
 
     @callback
-    def _changed(event: Event) -> None:
+    def _changed(event: Event[EventStateChangedData]) -> None:
         if event.data.get("entity_id") not in (entry.options.get(CONF_SHARED_DEVICES) or []):
             return
         if cancel := pending.pop("cancel", None):
