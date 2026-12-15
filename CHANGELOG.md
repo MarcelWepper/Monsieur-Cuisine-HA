@@ -6,6 +6,17 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+## [2.7.0] – 2026-12-14
+
+### Added
+- **Devices in the app:** you choose which devices IHateCooking may show (“Geräte mit IHateCooking teilen”,
+  default: none). Lights, sockets, fans, extractor hoods and the vacuum robot can be shared. Locks and
+  alarms are never shared. Changes reach the app within about 10 seconds.
+- **Switching from the app:** a light, socket or fan that you also tick under “Geräte, die die App schalten
+  darf” can be switched on or off from the app with one tap (default: none). The switch path also
+  knows the vacuum robot (start, pause, back to base). Heating is never switched on. Names that sound like a lock,
+  alarm, door or gate are refused, lights are not affected.
+
 ### Changed
 - The chat relay also accepts plain `http` towards `127.0.0.1`/`localhost`, like the data sync, so it
   can be tested against local Firebase emulators. Other hosts still need `https`.
