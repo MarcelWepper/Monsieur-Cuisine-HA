@@ -48,6 +48,12 @@ Wiener, the dachshund mascot, guides you through dinner whether you’re using a
 
 *German iPhone alpha screens with a sample recipe. The phone is on step one while the appliance is already on step two.*
 
+**Follow the cook from your iPhone Lock Screen.** A Live Activity shows the current step, remaining time, temperature and speed without opening I Hate Cooking.
+
+<p align="center">
+  <img src="docs/images/ihc-live-activity.png" width="516" alt="Bihunsuppe on step 5 of 5 with 9:03 remaining at 120 °C and speed 1.">
+</p>
+
 One idea we’re exploring is a Tamagotchi-style companion that grows as you cook together. Take a week off and Wiener will be just as happy to see you.
 
 ### Designed for AI agents and MCP
