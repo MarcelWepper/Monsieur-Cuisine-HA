@@ -24,6 +24,36 @@
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
 
+## The I Hate Cooking project
+
+**I Hate Cooking is an AI companion first.** Our goal is to make Home Assistant feel more personal and useful in everyday life. Starting in the kitchen, Wiener brings personality to meal planning, shopping and cooking.
+
+This integration specializes in the **Monsieur Cuisine Smart**. You can open a recipe on the appliance and follow its progress in Home Assistant without installing the IHateCooking app.
+
+**The IHateCooking app is in very early alpha.** If you’d like to try it on your iPhone, ask the project maintainer for a TestFlight invitation.
+
+### Cooking with Wiener
+
+Wiener, the dachshund mascot, guides you through dinner whether you’re using a pot on the stove or a Monsieur Cuisine Smart. You can use the app on its own.
+
+- **Plan the week.** Pick recipes for upcoming meals and share a shopping list with your household.
+- **Get ready.** Check the ingredients and quantities for your servings before you start. You can reopen the list from any cooking step.
+- **Cook hands-free.** Have the app read instructions aloud. Say “Hey Wiener” to repeat a step, move forward or back, or set a timer.
+- **Follow your Monsieur Cuisine with Home Assistant.** See the appliance’s current step, remaining time, temperature and speed alongside your instructions. If the machine is ahead, tap its step to catch up.
+
+<p>
+  <img src="docs/images/ihc-ingredients.png" width="240" alt="Wiener shows the ingredients for two servings of potato soup alongside the Monsieur Cuisine timer.">
+  <img src="docs/images/ihc-cooking.png" width="240" alt="The app shows how to prepare the potatoes and offers a shortcut to the appliance’s second step.">
+</p>
+
+*German iPhone alpha screens with a sample recipe. The phone is on step one while the appliance is already on step two.*
+
+One idea we’re exploring is a Tamagotchi-style companion that grows as you cook together. Take a week off and Wiener will be just as happy to see you.
+
+### Designed for AI agents and MCP
+
+We designed this integration so AI assistants can use kitchen features through the **Model Context Protocol (MCP)**. A separately configured MCP server provides the endpoint. You choose which Home Assistant actions and sensors to expose. With the appropriate permissions, an assistant can search recipes, manage shopping lists, plan meals and follow cooking progress independently of the I Hate Cooking app.
+
 ## Recipes in Home Assistant
 
 Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
