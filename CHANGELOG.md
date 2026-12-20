@@ -6,7 +6,7 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
-## [2.7.0] – 2026-12-14
+## [2.7.0] – 2026-12-20
 
 ### Added
 - **Devices in the app:** you choose which devices IHateCooking may show (“Geräte mit IHateCooking teilen”,
@@ -18,8 +18,18 @@ affiliated with Lidl, SilverCrest or Tecpal.
   alarm, door or gate are refused, lights are not affected.
 
 ### Changed
+- The IHateCooking relay has a separate opt-in and is off by default. It requires an explicitly
+  selected conversation agent and a dedicated active Home Assistant account without administrator
+  rights. Chat and recipe-open requests use that account's permissions. The relay stops polling if
+  the account or agent is no longer eligible.
+- The README explains who operates the IHateCooking Firebase project, what data is shared, what
+  the relay can do in Home Assistant, and how to disconnect it.
+- The Lidl sign-in state token now uses 16 random bytes.
 - The chat relay also accepts plain `http` towards `127.0.0.1`/`localhost`, like the data sync, so it
   can be tested against local Firebase emulators. Other hosts still need `https`.
+
+### Fixed
+- Deleting a recipe from the Local Kitchen editor removes the local recipe.
 
 ## [2.6.0] – 2026-12-14
 

@@ -45,10 +45,11 @@ class _Connection:
 
 
 async def _user(hass: HomeAssistant, call: ServiceCall) -> Any:
-    if call.context.user_id:
+    if call.context.user_id is not None:
         user = await hass.auth.async_get_user(call.context.user_id)
-        if user is not None:
-            return user
+        if user is None or not user.is_active:
+            raise Unauthorized(context=call.context)
+        return user
     # Automations and scripts run without a user; Home Assistant trusts them like its other actions.
     return SimpleNamespace(is_admin=True, id=None, permissions=None)
 

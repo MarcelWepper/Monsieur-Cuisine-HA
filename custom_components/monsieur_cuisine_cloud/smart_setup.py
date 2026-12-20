@@ -12,7 +12,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF_AI_TOOLS, CONF_CHAT_AGENT, CONF_COMPANION_APP_ID,
-                    CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
+                    CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_RELAY_AGENT, CONF_RELAY_ENABLED, CONF_RELAY_USER, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
                     CONF_SHARED_DEVICES, CONF_SMART_PAIRINGS, CONF_SWITCHABLE_DEVICES, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
                     PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODE_LOCAL_PRIMARY, SYNC_MODES)
 from .mcbridge.client import McApiError
@@ -64,7 +64,44 @@ class SmartOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         is_local = self._account.data.get(CONF_MODE) == MODE_LOCAL
         menu = ["sync", "shopping", "assistant"] if is_local else ["sync", "pair", "wake", "shopping", "assistant"]
+        menu.append("relay")
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def async_step_relay(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure separate opt-in and execution identity for the app relay."""
+        from .chat_relay import eligible_relay_user, relay_agent_allowed
+
+        current = self._account.options
+        users = {user.id: user for user in await self.hass.auth.async_get_users()
+                 if eligible_relay_user(user)}
+        errors = {}
+        values = current if user_input is None else user_input
+        enabled = values.get(CONF_RELAY_ENABLED) is True
+        agent_id = values.get(CONF_RELAY_AGENT) or None
+        user_id = values.get(CONF_RELAY_USER) or None
+        if user_input is not None:
+            if enabled:
+                user = users.get(user_id) if isinstance(user_id, str) else None
+                if user is None:
+                    errors[CONF_RELAY_USER] = "relay_user_invalid"
+                if not agent_id or (user is not None and not relay_agent_allowed(self.hass, user, agent_id)):
+                    errors[CONF_RELAY_AGENT] = "relay_agent_invalid"
+            if not errors:
+                return self.async_create_entry(title="", data={
+                    **current, CONF_RELAY_ENABLED: enabled, CONF_RELAY_AGENT: agent_id,
+                    CONF_RELAY_USER: user_id,
+                })
+        return self.async_show_form(step_id="relay", errors=errors, data_schema=vol.Schema({
+            vol.Required(CONF_RELAY_ENABLED, default=enabled): bool,
+            vol.Optional(CONF_RELAY_AGENT, description={"suggested_value": agent_id}):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="conversation")),
+            vol.Optional(CONF_RELAY_USER, description={"suggested_value": user_id if user_id in users else None}):
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=[selector.SelectOptionDict(value=user.id, label=user.name or user.id)
+                             for user in users.values()],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )),
+        }))
 
     async def async_step_sync_connected(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Submit of the connected view: the same handler decides what to do."""
@@ -172,6 +209,8 @@ class SmartOptionsFlow(OptionsFlow):
                 else:
                     new_options.pop(CONF_FIREBASE_URL, None)
                     new_options.pop(CONF_FIREBASE_TOKEN, None)
+                    if connected:
+                        new_options[CONF_RELAY_ENABLED] = False
                 return self.async_create_entry(title="", data=new_options)
 
         if connected and current_mode == SYNC_MODE_LOCAL_ONLY:

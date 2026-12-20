@@ -305,7 +305,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     # --- state mit Flow-ID, HA-Empfangsadresse und Token ---------------------
     def _new_state(self) -> str | None:
         """Erzeugt den ``state``; None, wenn HA seine eigene Adresse nicht kennt."""
-        token = secrets.token_urlsafe(8)
+        token = secrets.token_urlsafe(16)
         self.hass.data.setdefault(DOMAIN, {}).setdefault(DATA_FLOW_TOKENS, {})[
             self.flow_id
         ] = (token, LOGIN_LANGUAGES[self._region])

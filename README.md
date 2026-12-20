@@ -177,6 +177,46 @@ Choose a Home Assistant to-do list under **Configure → Shopping list**. Recipe
 - **How items are written.** *Automatic* (default): a **Bring!** list (Bring! integration) gets plain product names in Bring!'s own catalogue wording with the amount as the description, so the app sorts them into supermarket sections; repeated recipes add up, and items ticked off in the app start afresh. Other lists, such as **Local To-do**, get one line per ingredient with its total. *Product names* or *one line per ingredient* use that style for any list.
 - **Leave out staples.** Salt, pepper, sugar, oil, vinegar, water and dried herbs and spices are not added.
 
+### IHateCooking app and Firebase (optional)
+
+IHateCooking is a companion app for managing recipes, shopping and meal planning
+in a shared household. Dr. Marcel-René Wepper operates its Firebase project.
+Connecting the app under **Configure → Sync** lets the integration exchange data
+with that household. The connector uses the Firebase endpoint and token saved in
+Home Assistant.
+
+- **Recipes** sync between the integration and Firebase with ingredients, steps,
+  available images and list memberships.
+- **Shopping lists** sync item names, quantities and checked status.
+- **Weekly planner** syncs scheduled recipes and dates.
+- **Live cooking status** is sent while the relay polls, including the current
+  recipe and step when available.
+
+Sync also exchanges notes and cooking history. If you choose to share Home
+Assistant devices, the app receives their names and current states.
+
+The app relay is off by default. To enable it, first connect Firebase, then go to
+**Configure → IHateCooking relay**. Select a conversation agent and a dedicated
+active Home Assistant account without administrator rights, enable the relay and
+save. The relay uses that account's permissions to run the selected agent, open
+recipes on the paired Smart and switch devices approved under **Sync**. Opening
+a recipe requires control of the Smart and read access to private recipes. If
+automatic wake is configured, the account also needs control of the wake plug.
+The relay pauses when the selected agent or account is unavailable or loses
+access. Recipe sync can run independently.
+
+To disconnect the app:
+
+1. In Home Assistant, go to **Settings → Devices & services → Monsieur Cuisine**.
+   Open **Configure → Sync** on the connected entry.
+2. Select **Disconnect from Firebase** and submit. This clears the saved Firebase
+   endpoint and token, turns off the relay and requests removal of the shared
+   Home Assistant devices from Firebase.
+3. Reopen **Sync** to confirm the connector setup form is shown. Under
+   **IHateCooking relay**, verify that **Enable relay** is off. Home Assistant
+   stops syncing and forwarding app requests for that entry. Previously synced
+   household data can still be present in Firebase.
+
 ### Wake a sleeping Smart automatically (optional)
 
 A Smart in standby cannot receive recipes. If it is plugged into a smart plug with a power meter, turn on **Settings → Devices & services → Monsieur Cuisine → Configure → Wake the Smart automatically** and choose that plug. The same question is the last step of a new setup.

@@ -89,7 +89,7 @@ async def test_configure_offers_pairing_and_waking(hass: HomeAssistant, config_e
     _plug(hass, meter=False)
 
     menu = await hass.config_entries.options.async_init(config_entry.entry_id)
-    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["sync", "pair", "wake", "shopping", "assistant"]
+    assert menu["type"] is FlowResultType.MENU and menu["menu_options"] == ["sync", "pair", "wake", "shopping", "assistant", "relay"]
     form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "wake"})
     assert form["step_id"] == "wake"
     missing = await hass.config_entries.options.async_configure(form["flow_id"], {"wake_smart": True})
@@ -101,3 +101,27 @@ async def test_configure_offers_pairing_and_waking(hass: HomeAssistant, config_e
     assert saved["type"] is FlowResultType.CREATE_ENTRY
     assert wake.wake_switch(config_entry) is None
     await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize("allowed", [False, True])
+async def test_wake_requires_plug_control(hass: HomeAssistant, hass_admin_user, hass_read_only_user, allowed) -> None:
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    calls = _plug(hass)
+    user = hass_admin_user if allowed else hass_read_only_user
+    context = Context(user_id=user.id)
+    if not allowed:
+        with pytest.raises(Unauthorized):
+            await wake.wake_if_asleep(hass, PLUG, None, context=context)
+        assert not calls
+        return
+
+    contexts = []
+    for service in ("turn_off", "turn_on"):
+        async def record(call: ServiceCall) -> None:
+            contexts.append(call.context)
+
+        hass.services.async_register("switch", service, record)
+    assert await wake.wake_if_asleep(hass, PLUG, None, context=context)
+    assert contexts == [context, context]

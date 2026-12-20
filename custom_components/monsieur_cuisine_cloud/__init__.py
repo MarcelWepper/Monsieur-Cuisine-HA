@@ -42,6 +42,9 @@ from .const import (
     MODE_LOCAL,
     CONF_COMPANION_APP_ID,
     CONF_FIREBASE_URL,
+    CONF_RELAY_AGENT,
+    CONF_RELAY_ENABLED,
+    CONF_RELAY_USER,
     CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_SMART_PAIRINGS,
@@ -265,12 +268,47 @@ def _start_firebase_sync(hass: HomeAssistant, entry: McConfigEntry, account: McA
         entry.async_on_unload(async_track_state_change_event(hass, [target], _changed))
 
 
-def _start_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
-    if not entry.options.get(CONF_FIREBASE_TOKEN) or not entry.options.get(CONF_FIREBASE_URL):
-        return
-    from .chat_relay import run_chat_relay
+async def _setup_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
+    """Keep one poller per loaded entry and reconcile it on options changes."""
+    lock = asyncio.Lock()
+    task: asyncio.Task[None] | None = None
+    active_options = None
+    unloading = False
 
-    entry.async_create_background_task(hass, run_chat_relay(hass, entry), "mc-firebase-chat-relay")
+    async def reconcile(hass: HomeAssistant, entry: McConfigEntry) -> None:
+        nonlocal task, active_options
+        async with lock:
+            while not unloading:
+                options = entry.options
+                configured = tuple(options.get(key) for key in (
+                    CONF_FIREBASE_URL, CONF_FIREBASE_TOKEN, CONF_RELAY_AGENT, CONF_RELAY_USER,
+                ))
+                desired = configured if options.get(CONF_RELAY_ENABLED) is True and all(configured) else None
+                if task is not None and not task.done():
+                    if desired == active_options:
+                        return
+                    task.cancel()
+                    await asyncio.wait((task,))
+                    # Options may have changed again while the old poller stopped.
+                    continue
+                if desired is not None:
+                    from .chat_relay import run_chat_relay
+
+                    task = entry.async_create_background_task(
+                        hass, run_chat_relay(hass, entry), "mc-firebase-chat-relay",
+                    )
+                    active_options = desired
+                return
+
+    def stop() -> None:
+        nonlocal unloading
+        unloading = True
+        if task is not None:
+            task.cancel()
+
+    entry.async_on_unload(stop)
+    entry.async_on_unload(entry.add_update_listener(reconcile))
+    await reconcile(hass, entry)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
@@ -289,7 +327,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
             "client": client, "store": store, "coordinator": coordinator, "account": account,
         }
         _start_firebase_sync(hass, entry, account)
-        _start_chat_relay(hass, entry)
+        await _setup_chat_relay(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         from .llm_api import remove_api, sync_api
         sync_api(hass, entry)
@@ -337,7 +375,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
         "account": account, "live": live,
     }
     _start_firebase_sync(hass, entry, account)
-    _start_chat_relay(hass, entry)
+    await _setup_chat_relay(hass, entry)
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
@@ -417,7 +455,7 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     device_id = eligible[0]
     if call.context.user_id is not None:
         user = await hass.auth.async_get_user(call.context.user_id)
-        if user is None:
+        if user is None or not user.is_active:
             raise Unauthorized(context=call.context)
         if not user.is_admin:
             device_entry = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, device_id), entry.entry_id)
@@ -460,7 +498,9 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
             device_id, allow_switch=call.data[ATTR_CONNECT_IF_NEEDED],
             fresh_since=time.time() - LIVE_STALE_AFTER.total_seconds(),
             connect=lambda: client.connect_smart(device_id, pairing["token"]),
-            wake=(lambda: wake_if_asleep(hass, plug, kitchen, asleep_watts(entry))) if plug else None,
+            wake=(lambda: wake_if_asleep(
+                hass, plug, kitchen, asleep_watts(entry), context=call.context
+            )) if plug else None,
         )
     except McApiError as err:
         _LOGGER.warning("The Smart connection request was declined: %s, %s", _service_reason(err), err.message)

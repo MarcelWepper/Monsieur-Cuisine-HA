@@ -9,12 +9,16 @@ import aiohttp
 import pytest
 
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.monsieur_cuisine_cloud import chat_relay
 from custom_components.monsieur_cuisine_cloud.const import (
-    CONF_CHAT_AGENT,
+    CONF_RELAY_AGENT,
+    CONF_RELAY_ENABLED,
+    CONF_RELAY_USER,
     CONF_FIREBASE_TOKEN,
     CONF_FIREBASE_URL,
+    DOMAIN,
 )
 from custom_components.monsieur_cuisine_cloud.chat_relay import (
     FirebaseRelayError,
@@ -24,6 +28,31 @@ from custom_components.monsieur_cuisine_cloud.chat_relay import (
     relay_url_from_sync_url,
     run_chat_relay,
 )
+
+
+AGENT = "conversation.koch"
+RELAY_OPTIONS = {
+    CONF_RELAY_ENABLED: True,
+    CONF_RELAY_AGENT: AGENT,
+    CONF_RELAY_USER: "relay-user",
+    CONF_FIREBASE_URL: "https://example.test/haSyncDelta",
+    CONF_FIREBASE_TOKEN: "hh.conn.secret",
+}
+
+
+@pytest.fixture
+def relay_user(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch):
+    from homeassistant.components import conversation
+
+    user = SimpleNamespace(
+        id=RELAY_OPTIONS[CONF_RELAY_USER], is_active=True, is_admin=False,
+        system_generated=False, permissions=SimpleNamespace(check_entity=lambda *_: True),
+    )
+    get_user = AsyncMock(side_effect=lambda user_id: user if user_id == user.id else None)
+    monkeypatch.setattr(hass.auth, "async_get_user", get_user)
+    monkeypatch.setattr(conversation, "async_get_agent", lambda hass, agent_id: SimpleNamespace(available=True))
+    hass.states.async_set(AGENT, "unknown")
+    return user
 
 
 class _FakeResponse:
@@ -104,8 +133,8 @@ def test_assistant_reply_handles_missing_text_errors_and_truncation() -> None:
         _assistant_reply({"messages": [{"role": "assistant", "error": True}]})
 
 
-async def test_handle_job_completes_or_reports_invalid_jobs(hass: HomeAssistant) -> None:
-    entry = SimpleNamespace(options={CONF_CHAT_AGENT: "conversation.koch"})
+async def test_handle_job_completes_or_reports_invalid_jobs(hass: HomeAssistant, relay_user) -> None:
+    entry = SimpleNamespace(options=RELAY_OPTIONS)
     session = object()
     job = {
         "id": "job1",
@@ -128,6 +157,8 @@ async def test_handle_job_completes_or_reports_invalid_jobs(hass: HomeAssistant)
         await _handle_job(hass, entry, session, "https://example.test/relay", "token", job)
 
     assert chat_command.await_args.args[1].id == "firebase:firebase-user"
+    assert chat_command.await_args.args[2].user_id == relay_user.id
+    assert chat_command.await_args.args[3]["agent_id"] == AGENT
     assert chat_command.await_args.args[3]["detective_mode"] is True
     assert post.await_args.args[3] == {
         "action": "complete",
@@ -163,7 +194,7 @@ async def test_handle_job_completes_or_reports_invalid_jobs(hass: HomeAssistant)
     assert post.await_args.args[3]["error"] == "Home Assistant could not process this request."
 
 
-async def test_handle_job_propagates_cancellation(hass: HomeAssistant) -> None:
+async def test_handle_job_propagates_cancellation(hass: HomeAssistant, relay_user) -> None:
     job = {"id": "job1", "uid": "u1", "chatId": "c1", "message": "hello"}
     with (
         patch.object(chat_relay, "chat_command", new=AsyncMock(side_effect=asyncio.CancelledError())),
@@ -172,7 +203,7 @@ async def test_handle_job_propagates_cancellation(hass: HomeAssistant) -> None:
     ):
         await _handle_job(
             hass,
-            SimpleNamespace(options={}),
+            SimpleNamespace(options=RELAY_OPTIONS),
             object(),
             "https://example.test/relay",
             "token",
@@ -182,7 +213,7 @@ async def test_handle_job_propagates_cancellation(hass: HomeAssistant) -> None:
 
 
 async def test_relay_exits_without_configuration_and_rethrows_task_cancellation(
-    hass: HomeAssistant,
+    hass: HomeAssistant, relay_user,
 ) -> None:
     await run_chat_relay(
         hass,
@@ -198,12 +229,7 @@ async def test_relay_exits_without_configuration_and_rethrows_task_cancellation(
         ),
     )
 
-    entry = SimpleNamespace(
-        options={
-            CONF_FIREBASE_URL: "https://example.test/haSyncDelta",
-            CONF_FIREBASE_TOKEN: "hh.conn.secret",
-        }
-    )
+    entry = SimpleNamespace(options=RELAY_OPTIONS)
     with (
         patch("custom_components.monsieur_cuisine_cloud.cooking_panel.is_cooking", return_value=False),
         patch.object(chat_relay, "_post", new=AsyncMock(side_effect=asyncio.CancelledError())),
@@ -221,13 +247,14 @@ async def test_relay_exits_without_configuration_and_rethrows_task_cancellation(
             await run_chat_relay(hass, entry)
 
 
-async def test_open_recipe_job_calls_the_action_and_reports_why_it_failed(hass: HomeAssistant) -> None:
+async def test_open_recipe_job_calls_the_action_and_reports_why_it_failed(hass: HomeAssistant, relay_user) -> None:
     from homeassistant.core import ServiceCall, SupportsResponse
     from homeassistant.exceptions import HomeAssistantError
 
     calls: list[dict[str, object]] = []
 
     async def opened(call: ServiceCall) -> dict[str, object]:
+        assert call.context.user_id == relay_user.id
         calls.append(dict(call.data))
         if call.data["recipe_id"] == 2:
             raise HomeAssistantError(translation_domain="monsieur_cuisine_cloud", translation_key="pair_first")
@@ -235,7 +262,7 @@ async def test_open_recipe_job_calls_the_action_and_reports_why_it_failed(hass: 
 
     hass.services.async_register("monsieur_cuisine_cloud", "open_recipe_on_smart", opened,
                                  supports_response=SupportsResponse.OPTIONAL)
-    entry = SimpleNamespace(options={})
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
     with patch.object(chat_relay, "_post", AsyncMock()) as post:
         for job_id, recipe_id in (("a", 1), ("b", 2), ("c", None)):
             job = {"id": job_id, "kind": "open_recipe", "recipeId": recipe_id}
@@ -253,3 +280,81 @@ def test_local_emulator_may_use_plain_http() -> None:
     except (ValueError, FirebaseRelayError):
         return
     raise AssertionError("plain http to another machine must be refused")
+
+
+@pytest.mark.parametrize("kind", ["chat", "open_recipe"])
+async def test_relay_rechecks_permissions_after_poll(hass: HomeAssistant, relay_user, kind: str) -> None:
+    job = {"id": "job", "kind": kind, "recipeId": 1, "uid": "u", "chatId": "c", "message": "hello"}
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
+
+    async def post_request(session, endpoint, token, body):
+        if body["action"] == "poll":
+            relay_user.permissions.check_entity = lambda *_: False
+            return {"job": job}
+        assert body == {"action": "complete", "jobId": "job", "error": "failed"}
+        raise asyncio.CancelledError
+
+    with (
+        patch.object(chat_relay, "_post", new=AsyncMock(side_effect=post_request)) as post,
+        patch.object(chat_relay, "chat_command", new=AsyncMock()) as chat,
+        patch.object(chat_relay, "_open_on_smart", new=AsyncMock()) as recipe,
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await run_chat_relay(hass, entry)
+    assert post.await_count == 2
+    chat.assert_not_awaited()
+    recipe.assert_not_awaited()
+
+
+@pytest.mark.parametrize("missing", [CONF_RELAY_ENABLED, CONF_RELAY_AGENT, CONF_RELAY_USER])
+async def test_relay_does_not_start_with_incomplete_saved_options(hass: HomeAssistant, missing: str) -> None:
+    from custom_components.monsieur_cuisine_cloud import _setup_chat_relay
+
+    options = {key: value for key, value in RELAY_OPTIONS.items() if key != missing}
+    start = AsyncMock()
+    entry = SimpleNamespace(
+        options=options, async_create_background_task=start,
+        async_on_unload=lambda _: None, add_update_listener=lambda _: None,
+    )
+    await _setup_chat_relay(hass, entry)
+    start.assert_not_called()
+
+
+async def test_relay_reconciles_saved_options(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.monsieur_cuisine_cloud import _setup_chat_relay
+
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    starts = []
+    running = set()
+
+    async def poller(_hass, entry):
+        agent = entry.options[CONF_RELAY_AGENT]
+        assert not running
+        starts.append(agent)
+        running.add(agent)
+        try:
+            await asyncio.Future()
+        finally:
+            running.remove(agent)
+
+    async def save(options):
+        hass.config_entries.async_update_entry(entry, options=options)
+        await hass.async_block_till_done()
+
+    monkeypatch.setattr(chat_relay, "run_chat_relay", poller)
+    await _setup_chat_relay(hass, entry)
+    await save(RELAY_OPTIONS)
+    assert running == {AGENT}
+    await save({**RELAY_OPTIONS, "unrelated": True})
+    assert starts == [AGENT]
+    replacement = "conversation.replacement"
+    await save({**RELAY_OPTIONS, CONF_RELAY_AGENT: replacement})
+    assert starts == [AGENT, replacement]
+    assert running == {replacement}
+    await save({**RELAY_OPTIONS, CONF_RELAY_ENABLED: False})
+    assert not running
+    await save(RELAY_OPTIONS)
+    assert starts == [AGENT, replacement, AGENT]
+    await entry._async_process_on_unload(hass)
+    assert not running

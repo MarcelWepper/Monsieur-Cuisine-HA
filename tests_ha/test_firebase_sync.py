@@ -21,6 +21,9 @@ from custom_components.monsieur_cuisine_cloud.const import (
     CONF_FIREBASE_URL,
     CONF_MODE,
     CONF_REGION,
+    CONF_RELAY_AGENT,
+    CONF_RELAY_ENABLED,
+    CONF_RELAY_USER,
     CONF_SYNC_MODE,
     DOMAIN,
     MODE_LIDL,
@@ -305,7 +308,9 @@ async def test_firebase_sync_conflict_tombstones_echo_and_errors(hass: HomeAssis
     p2 = await client.plan_recipe(r1["id"], date(2026, 12, 19))
     await client.change_planned([{"id": p2["id"], "status": False}])
     await client.delete_custom_list(l1["created_list"]["id"])
-    await client.delete_recipe(r2["id"])
+    await client.trash_recipe(r2["id"])
+    with pytest.raises(McApiError):
+        await client.get_own_recipe(r2["id"])
     await store.upsert_shopping_item("s1", name="Butter", amount="250", unit="g")
 
     now_ms = 2_000_000_000_000
@@ -787,6 +792,19 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     assert diag["entry"]["options"][CONF_FIREBASE_TOKEN] == "**REDACTED**"
     assert diag["entry"]["options"][CONF_FIREBASE_URL] == fb_url
 
+    relay = await hass.config_entries.options.async_init(entry.entry_id)
+    relay = await hass.config_entries.options.async_configure(relay["flow_id"], {"next_step_id": "relay"})
+    assert relay["step_id"] == "relay"
+    invalid = await hass.config_entries.options.async_configure(relay["flow_id"], {CONF_RELAY_ENABLED: True})
+    assert invalid["type"] is FlowResultType.FORM
+    assert invalid["errors"] == {
+        CONF_RELAY_AGENT: "relay_agent_invalid",
+        CONF_RELAY_USER: "relay_user_invalid",
+    }
+    disabled = await hass.config_entries.options.async_configure(relay["flow_id"], {CONF_RELAY_ENABLED: False})
+    assert disabled["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_RELAY_ENABLED] is False
+
     # Options flow validation errors & saving. Connected, the flow shows only status and disconnect,
     # so disconnect first; the manual fields come back only when not connected.
     opt = await hass.config_entries.options.async_init(entry.entry_id)
@@ -861,7 +879,7 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
                 DOMAIN, SERVICE_SYNC_FIREBASE, {"config_entry_id": entry.entry_id}, blocking=True,
             )
 
-    non_admin = SimpleNamespace(id="u-nonadmin", is_admin=False, permissions=PolicyPermissions({}, None))
+    non_admin = SimpleNamespace(id="u-nonadmin", is_active=True, is_admin=False, permissions=PolicyPermissions({}, None))
     with patch.object(hass.auth, "async_get_user", new=AsyncMock(return_value=non_admin)):
         with pytest.raises(Unauthorized):
             await hass.services.async_call(
