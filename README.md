@@ -24,17 +24,21 @@
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
 
-## The I Hate Cooking project
+## Home Assistant and the IHateCooking app
 
-**I Hate Cooking is an AI companion first.** Our goal is to make Home Assistant feel more personal and useful in everyday life. Starting in the kitchen, Wiener brings personality to meal planning, shopping and cooking.
+**Use the integration to bring your Monsieur Cuisine Smart into Home Assistant.** Its panel lets you browse recipes, open one on a paired Smart, and follow cooking progress. You can use these features from Home Assistant on your phone or computer.
 
-This integration specializes in the **Monsieur Cuisine Smart**. You can open a recipe on the appliance and follow its progress in Home Assistant without installing the IHateCooking app.
+**IHateCooking is an optional iPhone companion for the rest of the cooking routine.** The app gives your household a place to plan meals, shop, and follow a recipe at the stove. Wiener, the dachshund mascot and cooking assistant, can read steps aloud and help with timers. The app can guide you through a recipe on its own, including when you cook with a regular pot.
 
-**The IHateCooking app is in very early alpha.** If you’d like to try it on your iPhone, ask the project maintainer for a TestFlight invitation.
+### What connecting them adds
+
+When you link the integration to an IHateCooking household, the app and Home Assistant share recipes, the meal plan, and the shopping list through the household's Firebase connection. For example, you can plan a recipe on your iPhone and find it in the Home Assistant panel when you get home.
+
+The optional relay adds live cooking status and requests from the app. With the relay enabled, you can ask the app to open a recipe on your paired Smart, then follow the appliance's step and remaining time from your iPhone. The integration handles the appliance connection. In the app, you can also chat with the Home Assistant conversation agent selected by your administrator. The relay uses a dedicated non-admin Home Assistant account for those requests. [Connect the app and see what data is shared](#ihatecooking-app-and-firebase-optional).
 
 ### Cooking with Wiener
 
-Wiener, the dachshund mascot, guides you through dinner whether you’re using a pot on the stove or a Monsieur Cuisine Smart. You can use the app on its own.
+The IHateCooking iPhone app is in early alpha. Ask the project maintainer for a TestFlight invitation if you would like to try it.
 
 - **Plan the week.** Pick recipes for upcoming meals and share a shopping list with your household.
 - **Get ready.** Check the ingredients and quantities for your servings before you start. You can reopen the list from any cooking step.
@@ -78,15 +82,26 @@ The **Bot** tab is a chat with a conversation agent of your choice (see *Talk to
 
 To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 
-## Screenshots
+## Home Assistant panel screenshots
 
-> _Alpha: an example Home Assistant dashboard. To be replaced with shots from a guided recipe (recipe name, “Step N of M”, rising temperature)._
+The **Monsieur Cooking** panel in Home Assistant on an iPhone.
 
 <p align="center">
-  <img src="docs/images/dashboard-overview.png" width="760" alt="Dashboard: live cooking status and weekly planner">
+  <img src="docs/images/ha-panel-recipes.jpg" width="220" alt="Recipes tab with search, filters and a grid of recipe covers">
+  <img src="docs/images/ha-panel-recipe-actions.jpg" width="220" alt="Selected recipe with Open on Smart, ingredients, notes and list controls">
+  <img src="docs/images/ha-panel-favourites.jpg" width="220" alt="Favourites tab with recipe collections and Cook buttons">
 </p>
+
 <p align="center">
-  <img src="docs/images/dashboard-shopping.png" width="760" alt="Dashboard: recipe, system and shopping list">
+  <img src="docs/images/ha-panel-shopping.jpg" width="220" alt="Shopping tab with recipe selection and an option to copy items to a Home Assistant to-do list">
+  <img src="docs/images/ha-panel-planner.jpg" width="220" alt="Planner tab with a recipe and date selected for a new entry">
+</p>
+
+The Bot tab shows a recipe conversation and the available skills. In this example, the bot reports a failed attempt to save the steps as a machine program.
+
+<p align="center">
+  <img src="docs/images/ha-panel-bot-chat.jpg" width="220" alt="Bot chat with cooking instructions and a message about a failed program save">
+  <img src="docs/images/ha-panel-bot-skills.jpg" width="220" alt="Bot skills drawer showing steaming and dessert skills">
 </p>
 
 ## What it does
@@ -179,11 +194,18 @@ Choose a Home Assistant to-do list under **Configure → Shopping list**. Recipe
 
 ### IHateCooking app and Firebase (optional)
 
-IHateCooking is a companion app for managing recipes, shopping and meal planning
-in a shared household. Dr. Marcel-René Wepper operates its Firebase project.
-Connecting the app under **Configure → Sync** lets the integration exchange data
-with that household. The connector uses the Firebase endpoint and token saved in
-Home Assistant.
+Dr. Marcel-René Wepper operates the IHateCooking Firebase project. Connecting the
+app lets Home Assistant exchange data with the selected IHateCooking household.
+The connector uses the Firebase endpoint and token saved in Home Assistant.
+
+1. In the IHateCooking iPhone app, open **Settings → Home Assistant** and tap
+   **Connect** (**Verbinden** in German).
+2. In the Home Assistant companion app, sign in as an administrator and confirm
+   **Connect**. If the connector field is empty, paste the code IHateCooking
+   copied for you.
+3. Return to IHateCooking and check that Home Assistant appears as connected.
+
+The connection shares the following data:
 
 - **Recipes** sync between the integration and Firebase with ingredients, steps,
   available images and list memberships.
