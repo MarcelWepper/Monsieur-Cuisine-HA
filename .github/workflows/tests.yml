@@ -62,3 +62,17 @@ jobs:
         run: |
           pip install mypy
           mypy custom_components/monsieur_cuisine_cloud
+
+  relay-browser:
+    name: HA relay browser acceptance
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: |
+          python -m venv .havenv
+          .havenv/bin/python -m pip install homeassistant==2026.10.4 grpcio playwright==1.58.0
+          .havenv/bin/python -m playwright install --with-deps chromium
+      - run: .havenv/bin/python tools/real_ha_playwright.py

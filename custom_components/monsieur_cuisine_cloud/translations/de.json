@@ -671,6 +671,15 @@
   },
   "options": {
     "step": {
+      "relay": {
+        "title": "IHateCooking-Relay",
+        "description": "Erlaubt der verbundenen IHateCooking-App, den ausgewählten Agenten zu verwenden, Rezepte auf dem Smart zu öffnen und freigegebene Geräte unter dem angegebenen Home-Assistant-Konto zu steuern.",
+        "data": {
+          "relay_enabled": "Relay aktivieren",
+          "relay_agent": "Konversationsagent",
+          "relay_user": "Separates Home-Assistant-Konto"
+        }
+      },
       "pair": {
         "title": "Monsieur Cuisine Smart koppeln",
         "description": "Öffne am Smart **Einstellungen → Verbindungen**. [QR-Code mit dem Handy scannen]({scan_link}). Wenn du den QR-Text bereits kopiert hast, kannst du ihn unten einfügen.",
@@ -681,6 +690,7 @@
       "init": {
         "title": "Monsieur Cooking",
         "menu_options": {
+          "relay": "IHateCooking-Relay",
           "sync": "Primäre Quelle & Synchronisierung",
           "pair": "Smart koppeln",
           "wake": "Smart automatisch wecken",
@@ -776,6 +786,8 @@
       }
     },
     "error": {
+      "relay_user_invalid": "Wähle ein aktives Konto ohne Administratorrechte.",
+      "relay_agent_invalid": "Wähle einen verfügbaren Agenten, den das Konto steuern darf.",
       "invalid_qr": "Der Code ist unlesbar. Scanne den aktuellen Code auf dem Smart.",
       "pair_rejected": "Der Dienst hat die Kopplung abgelehnt. Prüfe das Lidl-Konto und scanne einen frischen Code.",
       "pair_unconfirmed": "Die Kopplung konnte nicht bestätigt werden. Prüfe das Gerät und das gewählte Konto.",

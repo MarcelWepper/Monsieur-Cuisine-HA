@@ -390,6 +390,9 @@ class LocalMcClient:
             await self.store._save()
             return dict(rec)
 
+    async def trash_recipe(self, recipe_id: int) -> None:
+        await self.delete_recipe(recipe_id)
+
     async def delete_recipe(self, recipe_id: int) -> None:
         async with self.store._lock:
             data = await self.store._ensure()

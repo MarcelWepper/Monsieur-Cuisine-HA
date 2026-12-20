@@ -106,7 +106,7 @@ async def test_init_open_recipe_send_recipe_and_list_errors(hass: HomeAssistant)
     live = entry.runtime_data[DATA_LIVE]
 
     # Non-admin user without entity permissions
-    non_admin = SimpleNamespace(id="u-plain", name="Plain", is_admin=False, permissions=PolicyPermissions({}, None))
+    non_admin = SimpleNamespace(id="u-plain", is_active=True, name="Plain", is_admin=False, permissions=PolicyPermissions({}, None))
 
     # select_smart when device_id doesn't match
     with pytest.raises(HomeAssistantError):

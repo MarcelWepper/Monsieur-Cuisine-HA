@@ -184,3 +184,13 @@ tools/browser_tests.sh
 - Delete decoded QR text after use.
 - Diagnostics must stay redacted.
 - Credit upstream (MrVain74 and the PR authors) in the README, CHANGELOG and LICENSE.
+
+## Spec branches and pull requests
+
+Start each feature branch from main. Use one spec per branch and open a draft
+pull request per reviewable change. Link the spec, tasks, acceptance criteria,
+test evidence, open points and any related IHateCooking pull request.
+Main is the protected integration branch. Squash-merge and delete the feature
+branch after required checks pass, review conversations are resolved and Marcel
+approves. Public PR workflows use hosted runners. Production E2E runs only from
+IHateCooking's protected environment on its private runner.

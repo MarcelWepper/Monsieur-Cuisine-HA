@@ -671,6 +671,15 @@
   },
   "options": {
     "step": {
+      "relay": {
+        "title": "IHateCooking relay",
+        "description": "Allow the connected IHateCooking app to use the selected agent, open recipes on the Smart and control approved devices using the selected Home Assistant account.",
+        "data": {
+          "relay_enabled": "Enable relay",
+          "relay_agent": "Conversation agent",
+          "relay_user": "Dedicated Home Assistant account"
+        }
+      },
       "pair": {
         "title": "Pair Monsieur Cuisine Smart",
         "description": "On the Smart, open **Settings → Connections**. [Scan the QR code with your phone]({scan_link}). If you already copied the QR text, paste it below.",
@@ -681,6 +690,7 @@
       "init": {
         "title": "Monsieur Cooking",
         "menu_options": {
+          "relay": "IHateCooking relay",
           "sync": "Primary source & sync",
           "pair": "Pair the Smart",
           "wake": "Wake the Smart automatically",
@@ -744,6 +754,8 @@
       }
     },
     "error": {
+      "relay_user_invalid": "Select an active non-admin account.",
+      "relay_agent_invalid": "Select an available agent the account can control.",
       "invalid_qr": "Unreadable code. Scan the current code on the Smart.",
       "pair_rejected": "The service declined pairing. Check the Lidl account and scan a fresh code.",
       "pair_unconfirmed": "Pairing could not be confirmed. Check the appliance and the selected account.",

@@ -13,7 +13,9 @@ from typing import Any
 
 import probatio as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
@@ -99,21 +101,32 @@ def _asleep(hass: HomeAssistant, switch: str, threshold: float = ASLEEP_WATTS) -
     return watts < threshold
 
 
-async def _power_cycle(hass: HomeAssistant, switch: str) -> None:
+async def _power_cycle(hass: HomeAssistant, switch: str, context: Context | None) -> None:
     target = {"entity_id": switch}
     try:
-        await hass.services.async_call("switch", "turn_off", target, blocking=True)
+        await hass.services.async_call("switch", "turn_off", target, blocking=True, context=context)
         await asyncio.sleep(OFF_SECONDS)
     finally:
         # The plug must not stay off, even when the caller gives up.
-        await asyncio.shield(hass.services.async_call("switch", "turn_on", target, blocking=True))
+        await asyncio.shield(hass.services.async_call("switch", "turn_on", target, blocking=True, context=context))
 
 
-async def wake_if_asleep(hass: HomeAssistant, switch: str, kitchen: str | None, threshold: float = ASLEEP_WATTS) -> bool:
+async def wake_if_asleep(
+    hass: HomeAssistant, switch: str, kitchen: str | None, threshold: float = ASLEEP_WATTS,
+    *, context: Context | None = None,
+) -> bool:
     """Power-cycle the plug if it shows a sleeping Smart; True when it did."""
     state = hass.states.get(kitchen) if kitchen else None
     if (state is not None and state.state in ACTIVE) or not _asleep(hass, switch, threshold):
         return False
+    if context is not None and context.user_id is not None:
+        user = await hass.auth.async_get_user(context.user_id)
+        if user is None or not user.is_active or not user.permissions.check_entity(switch, POLICY_CONTROL):
+            raise Unauthorized(context=context, entity_id=switch, permission=POLICY_CONTROL)
+        # Recheck after resolving the caller before touching the plug.
+        state = hass.states.get(kitchen) if kitchen else None
+        if (state is not None and state.state in ACTIVE) or not _asleep(hass, switch, threshold):
+            return False
     _LOGGER.info("The Smart is asleep; switching %s off and on to wake it", switch)
-    await _power_cycle(hass, switch)
+    await _power_cycle(hass, switch, context)
     return True
