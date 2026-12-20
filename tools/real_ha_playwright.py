@@ -426,8 +426,8 @@ def exercise(config, ha_port, fixture_port):
             created = api(f"{BASE_FLOW}/flow/{flow['flow_id']}", {"region": "LOCAL"})
             require(created["type"] == "create_entry", "Local Kitchen created")
             entry_id = created["result"]["entry_id"]
-            page.reload()
-            page.get_by_text("Monsieur Cuisine Cloud (unofficial)", exact=True).first.wait_for()
+            frontend()
+            page.locator(f'ha-integration-card[data-domain="{DOMAIN}"]').get_by_role("link").wait_for()
             report("candidate Local Kitchen entry appears in Devices & services")
             check_configure_ui("Primary source & sync", "Advanced")
             check_configure_ui("IHateCooking relay", "Enable relay")
