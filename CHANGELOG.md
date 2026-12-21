@@ -6,6 +6,9 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+### Fixed
+- **Amount of a free shopping item:** the shopping list now declares that it accepts a description, so `todo.add_item` with `description` (used as the amount) works. In 2.8.0 Home Assistant refused it with `Entity does not support setting field: description`.
+
 ## [2.8.0] – 2026-12-21
 
 ### Added
