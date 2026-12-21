@@ -5,7 +5,7 @@ Zwei Quellen in einer Liste: Rezept-Zutaten (verschachtelt unter
 (``shoppingListCustomItems[]``). Die Aufbereitung steckt HA-frei in
 ``mcbridge/account.py``; hier wird nur in ``TodoItem`` gewickelt.
 
-Ticking a line writes back through the companion app's routes (all rows behind a
+Creating a free item (name and amount) writes through the same routes. Ticking a line writes back through the companion app's routes (all rows behind a
 summed line). Deleting works for free items; a recipe ingredient can only leave
 the list together with its recipe (panel, "By recipe"), as in the app.
 """
@@ -43,7 +43,8 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
     """Die Einkaufsliste als eine HA-Aufgabenliste: abhaken und freie Einträge löschen."""
 
     _attr_has_entity_name = True
-    _attr_supported_features = TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.DELETE_TODO_ITEM
+    _attr_supported_features = (TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
+                                | TodoListEntityFeature.DELETE_TODO_ITEM)
     _attr_translation_key = "shopping_list"
 
     def __init__(self, coordinator: McAccountCoordinator, entry_id: str,
@@ -78,6 +79,14 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
         if found is None or not found.refs:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_item_unknown")
         return found
+
+    async def async_create_todo_item(self, item: TodoItem) -> None:
+        """A free item: the summary is the name, the description the amount."""
+        client = self._client
+        name = (item.summary or "").strip()
+        if client is None or not name:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shopping_write_failed")
+        await self._write([(client.add_custom_item, name, (item.description or "").strip())])
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         entry = self._entry(item.uid)

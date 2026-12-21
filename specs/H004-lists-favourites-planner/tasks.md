@@ -16,7 +16,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] Planner writes on `mc-api` are not verified live. They change Marcel's real planner and need his yes.
+- [x] Planner writes on `mc-api` were verified live on 2026-12-21 with Marcel's yes and his own Lidl account (there is no Lidl test environment): add (`POST api/v1/users/weeklyPlanner`) showed in the calendar on the chosen day, move (`PATCH`, entry id from the planner read) showed on the new day, remove (`PATCH`, `status` false) left the planner empty. Entry id and day came from the planner read. Note: `get_weekly_planner` and the coordinator read only today up to, not including, today + 30 days (`PLANNER_WINDOW_DAYS`); an entry on today + 30 exists in the cloud and the calendar but is not listed there, so it has no visible entry id until the window reaches it.
 - [x] Assertions of `tests/test_client_planner.py`, `tests_ha/test_planner.py` and `tests/test_plan_list_roundtrip.py` read in full on 2026-12-21: request bodies for add and change, add, move and remove calls with the entry id, `planner_write_failed` for days outside the window, local days across DST and 30-day chunks.
 - [x] Fixed 2026-12-21: `test_all_llm_tools_invocation` used a fixed date which the planner now rejects. The dates are relative to today.
 

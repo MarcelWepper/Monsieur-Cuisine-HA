@@ -18,7 +18,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] QR decoding in `www/pairing.js` (iPhone, `min(G, B)` extraction, multi-scale) has no automated test: it needs a photo of the Smart's moiré display, and no QR encoder is available here to fake one. Marcel verified it live on 2026-12-10.
+- [x] QR decoding in `www/pairing.js` is covered by `tests/pairing_photo_browser.cjs` on a real photo of the Smart's display (Marcel, 2026-12-21; the code was expired): found, JSON with `deviceID`, `aesKey`, `iv` and `cipherText`, no page errors, only field names and lengths asserted. The photo is not in the repository: it holds pairing data. `MC_QR_PHOTO` points to it; `tools/browser_tests.sh` uses `~/.config/mc-dev/qr-test/smart-pairing-expired.jpg` when present; without it the test skips, so CI does not run it. Marcel confirmed live pairing on the iPhone on 2026-12-10.
 - [x] Test names in `tests/` are English since 2026-12-21.
 - [x] Assertions of `tests/test_smart_requests.py` and `tests/test_callback_flow.py` read in full on 2026-12-21: pairing binds two identities to the displayed challenge, only the current request completes, replies are recorded, favourites use the encrypted route and are not retried for ten minutes, the sign-in callback drives or leaves the flow, rejects a foreign state token and an incomplete call, and answers in the account's language with `no-store`.
 

@@ -42,6 +42,7 @@ Adding recipes to the Lidl shopping list (own recipes are refused by the cloud; 
 - FR-03 For Bring! lists the plan uses plain names, keeps the count outside the list, keeps what was typed by hand and puts known articles into supermarket sections.
 - FR-04 Shopping rows from the account sort by category and order, join text and handle empty or missing lists.
 - FR-05 The to-do entity exposes the shopping list.
+- FR-06 A free item (name, optional amount) can be added to the shopping list through the to-do entity (`todo.add_item`), then ticked and deleted. The add call is `POST api/v1/users/shoppingList/customItems` with `{name, amount}`; a failed write is reported as `shopping_write_failed` and the list is refreshed.
 
 ## Success criteria
 

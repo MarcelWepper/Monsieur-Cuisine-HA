@@ -355,6 +355,11 @@ class McClient:
         await self._request("PATCH", f"api/v1/users/shoppingList/recipes/{int(recipe_item_id)}/ingredients/{int(row_id)}",
                             json={"isTicked": bool(ticked)})
 
+    async def add_custom_item(self, name: str, amount: str = "") -> None:
+        """Put a free item (not from a recipe) on the shopping list."""
+        await self._request("POST", "api/v1/users/shoppingList/customItems",
+                            json={"name": name, "amount": amount})
+
     async def tick_custom_item(self, item_id: int, ticked: bool) -> None:
         await self._request("PATCH", f"api/v1/users/shoppingList/customItems/{int(item_id)}", json={"isTicked": bool(ticked)})
 
