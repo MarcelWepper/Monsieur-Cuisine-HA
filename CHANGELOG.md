@@ -6,6 +6,21 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+### Security
+- **Sync address (H011):** the connector token goes only to the project's own Cloud Functions host
+  (`*.cloudfunctions.net`, https, port 443) or a local emulator. A saved foreign address is replaced
+  by the default and a repair notice appears.
+- **Cover download (H012):** `set_recipe_cover` with `image_url` refuses private, loopback and
+  link-local targets and does not follow redirects blindly. Local files only through `image_path`.
+- **Relay jobs (H013):** message, chat id and user id are length-limited; the history from a relayed
+  chat is cut and stripped of speaker markers. The options text names the trust boundary.
+- **Destructive AI tools (H014):** replacing a recipe, deleting a recipe and removing a planner entry
+  need a one-time confirmation code from an earlier chat turn. The prompt marks fetched text as data.
+- **Sign-in tokens (H015):** flow tokens expire after 15 minutes and are dropped after five wrong
+  guesses. The CLI writes its secrets file with mode `0600`.
+- **CI (H016):** third-party actions are pinned to commit SHAs, workflows default to read-only
+  permissions, Dependabot keeps both current.
+
 ## [2.8.0] – 2026-12-21
 
 ### Added

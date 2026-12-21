@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kommandozeile zum Testen von mcbridge.
 
-  mc_cli.py preview  --rezeptbuch http://192.168.1.230:8096/api/rezepte/3
+  mc_cli.py preview  --rezeptbuch https://rezeptbuch.example/api/rezepte/3
   mc_cli.py preview  --schema rezept.json        (schema.org/Recipe als JSON-LD)
   mc_cli.py payload  --rezeptbuch URL [-o out.json]
   mc_cli.py parse    "10 Min./100 °C/Stufe 1"
@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -25,6 +26,14 @@ sys.path.insert(0, str(ROOT / "custom_components" / "monsieur_cuisine_cloud"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcbridge import build_payload, from_schema_org, parse_setting  # noqa: E402
+
+
+def _write_private(path: Path, text: str) -> None:
+    """Write a secrets file readable by its owner only, also when it existed before (H015)."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        os.fchmod(handle.fileno(), 0o600)
+        handle.write(text)
 
 
 def _recipe(args):
@@ -47,7 +56,7 @@ async def _client(secrets: Path, language: str):
 
     def save(token: str) -> None:
         cfg["refresh_token"] = token
-        secrets.write_text(json.dumps(cfg))
+        _write_private(secrets, json.dumps(cfg))
 
     return session, McClient(session, TokenAuth(session, cfg["refresh_token"], on_refresh=save), language=language)
 

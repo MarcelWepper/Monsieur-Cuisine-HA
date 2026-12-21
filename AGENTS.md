@@ -148,7 +148,7 @@ tools/browser_tests.sh
   `move_planned`/`remove_planned` (in the `shopping` tier).
 - **Recipe cover action (1.15.0, `cover_image.py`, `set_recipe_cover`).** Admin-only action that
   reads `image_path` (checked via `hass.config.is_allowed_path`, max 15 MB) or downloads `image_url`
-  (http/https, LAN allowed, 20 s timeout, max 15 MB), centre-crops and resizes via Pillow to
+  (public http/https only, no private targets or blind redirects since H012, 20 s timeout, max 15 MB), centre-crops and resizes via Pillow to
   1560×945 and 780×473 (quality 88 down to 60 if > 2.8M base64 chars), and delegates to the panel's
   `cover` action (keeping `recipe_id` and list memberships).
   Options (all under **Configure**): `ai_tools`, `ai_access` (read | shopping | full, tool sets in

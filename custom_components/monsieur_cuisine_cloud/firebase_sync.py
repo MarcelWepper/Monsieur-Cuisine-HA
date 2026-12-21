@@ -89,11 +89,29 @@ def validate_connector_token(token: str) -> bool:
     return len(parts) == 3 and all(len(part) >= 1 for part in parts)
 
 
+DEFAULT_SYNC_URL = "https://europe-west3-ihatecooking-fb.cloudfunctions.net/haSyncDelta"
+_SYNC_HOST_SUFFIX = ".cloudfunctions.net"
+
+
 def validate_sync_url(url: str) -> bool:
-    """Allow HTTPS endpoints (plus localhost/127.0.0.1 HTTP for local emulator testing)."""
+    """Allow the project's Cloud Functions host over HTTPS (plus localhost/127.0.0.1 HTTP for the emulator).
+
+    The Bearer connector token goes to this address, so no other host is accepted (H011).
+    """
     raw = (url or "").strip()
     if not raw or len(raw) > 2000:
         return False
+    parsed = urlparse(raw)
+    if not parsed.netloc or parsed.username is not None or parsed.password is not None:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "https":
+        return host.endswith(_SYNC_HOST_SUFFIX) and len(host) > len(_SYNC_HOST_SUFFIX) and port in (None, 443)
+    return parsed.scheme == "http" and host in ("localhost", "127.0.0.1")
     parsed = urlparse(raw)
     if not parsed.netloc:
         return False

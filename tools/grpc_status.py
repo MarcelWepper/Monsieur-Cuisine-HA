@@ -5,7 +5,7 @@ Verbindet sich mit mc-grpc.tecpal.com:443 (TLS), abonniert loginDeviceStatus
 (Server-Streaming) und zeigt jede Statusmeldung an – inkl. des rohen
 hexCommand, das beim Kochen die Gerätedaten enthält.
 
-Braucht einen gültigen Tecpal-JWT. Erwartet local/secrets.json:
+Braucht einen gültigen Tecpal-JWT. Erwartet local/secrets.json (nur für dich lesbar: chmod 600):
   { "jwt": "<Tecpal access_token>", "user_id": 1234567, "companion_app_id": "<uuid>" }
 
 Nur zum Erkunden. Beendet sich nach --seconds (Standort: tools/, nicht Teil der HA-Integration).

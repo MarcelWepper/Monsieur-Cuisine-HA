@@ -76,8 +76,13 @@ def _load_view_module():
     _stub_module("mcpkg.const",
                  **{k: v for k, v in const_ns.items() if not k.startswith("__")})
 
+    flow_tokens_ns = {"__name__": "mcpkg.flow_tokens"}
+    exec(compile((COMPONENT / "flow_tokens.py").read_text().replace("from .const import", "from mcpkg.const import"),
+                 "flow_tokens.py", "exec"), flow_tokens_ns)
+    _stub_module("mcpkg.flow_tokens", **{k: v for k, v in flow_tokens_ns.items() if not k.startswith("__")})
     source = (COMPONENT / "http.py").read_text().replace(
-        "from .const import", "from mcpkg.const import")
+        "from .const import", "from mcpkg.const import").replace(
+        "from .flow_tokens import", "from mcpkg.flow_tokens import")
     ns = {}
     exec(compile(source, "http.py", "exec"), ns)
     return ns, const_ns

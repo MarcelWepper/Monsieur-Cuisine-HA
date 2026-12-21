@@ -103,7 +103,7 @@ def test_imported_titles_are_neither_exported_nor_sent_to_firebase() -> None:
     bare = {"id": 5, "name": "Nur ein Titel", "remote": {"provider": "lidl", "recipe_id": 5}, "updatedAtMs": 10}
     store = _store({"5": bare})
     assert asyncio.run(export.export_to_lidl(_Hass(), _Account(), store)) == 0
-    adapter = FS.FirebaseSyncAdapter(None, "https://x.example/sync", "hh.conn.secretsecretsecretsecret")
+    adapter = FS.FirebaseSyncAdapter(None, "https://x.cloudfunctions.net/haSyncDelta", "hh.conn.secretsecretsecretsecret")
     push, _ = adapter._collect_push(asyncio.run(store._ensure()), 0, 20)
     assert push["recipes"] == []
 
@@ -116,7 +116,7 @@ def test_a_recipe_saved_in_ha_reaches_firebase_complete_and_can_be_deleted() -> 
     saved.pop("firebaseSource", None)
     asyncio.run(export.remember(store, saved))
     data = asyncio.run(store._ensure())
-    adapter = FS.FirebaseSyncAdapter(None, "https://x.example/sync", "hh.conn.secretsecretsecretsecret")
+    adapter = FS.FirebaseSyncAdapter(None, "https://x.cloudfunctions.net/haSyncDelta", "hh.conn.secretsecretsecretsecret")
     push, _ = adapter._collect_push(data, 0, 20)
     assert push["recipes"][0]["ingredients"] and push["recipes"][0]["steps"]
     assert push["recipes"][0]["source"] == "own"
@@ -150,7 +150,7 @@ def test_one_off_import_takes_own_recipes_over_completely_and_only_once() -> Non
     data = asyncio.run(store._ensure())
     assert list(data["recipes"]) == ["1"], "no duplicates"
     assert not export.is_due(data["recipes"]["1"]), "never written back"
-    adapter = FS.FirebaseSyncAdapter(None, "https://x.example/sync", "hh.conn.secretsecretsecretsecret")
+    adapter = FS.FirebaseSyncAdapter(None, "https://x.cloudfunctions.net/haSyncDelta", "hh.conn.secretsecretsecretsecret")
     push, _ = adapter._collect_push(data, 0, 20)
     assert [r["title"] for r in push["recipes"]] and push["recipes"][0]["ingredients"]
 
