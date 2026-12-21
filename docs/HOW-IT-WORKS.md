@@ -4,8 +4,9 @@
 
 > **Unofficial.** Not affiliated with Lidl, SilverCrest or Tecpal. The integration
 > uses the undocumented cloud interface of the Monsieur Cuisine app. It **reads**
-> status and account data and **writes recipes only into your own account** – it
-> sends **no** control commands to the device.
+> status and account data and **writes only into your own account** (recipes, recipe
+> lists, shopping list and weekly planner). It can ask a paired Smart to display a
+> recipe, but it does **not** start cooking or control the motor or heating.
 
 This page describes how the integration works. For setup see
 [`SETUP.md`](SETUP.md), for version differences
@@ -79,7 +80,7 @@ total depends on the selected serving size.
 
 ## Shopping list and weekly planner
 
-Both are read from the account at a calm interval (every 30 minutes):
+Both are read from the account at a calm interval (every 2 minutes):
 
 - **Shopping list → to-do list.** Two sources in one list: the ingredients of the
   planned recipes and freely added entries. Quantities are taken over as **text**
@@ -94,16 +95,18 @@ Both are read from the account at a calm interval (every 30 minutes):
 The user signs in with Lidl once (credentials and captcha stay between the user
 and Lidl). From this login the integration obtains the vendor cloud's session
 token and renews it on its own; a repeated Lidl login is not needed in normal
-operation. The login runs through a small browser helper that captures the login
-code and hands it to Home Assistant – see [`SETUP.md`](SETUP.md). The captcha is
+operation. The login code reaches Home Assistant in one of two ways: you paste the
+address from the browser's developer tools, or a small browser helper hands it
+over – see [`SETUP.md`](SETUP.md). The captcha is
 never bypassed.
 
 ## Recipes
 
 `monsieur_cuisine_cloud.send_recipe` converts a schema.org recipe page or Recipe JSON
 into a personal recipe with machine steps. Preview it in Home Assistant, then
-save it as a draft in your Lidl account. Add a picture and save the recipe
-privately in the Monsieur Cuisine web editor.
+save it in your Lidl account as a draft, or privately with `private: true`. A
+private recipe uses your own photo or a plain generated cover. The recipe panel
+offers the same.
 
 `monsieur_cuisine_cloud.open_recipe_on_smart` asks a paired Smart to display an
 existing catalogue recipe or a recipe saved as **Private** in the selected
@@ -150,7 +153,7 @@ Start cooking from the appliance after opening a recipe. Opening the recipe, sta
 
 ### Favourites
 
-The recipe search marks favourites when the account's bookmark list can be read. For a Cyprus account with favourites on the manufacturer website, this client received no list: the route of the website's favourites page answered HTTP 500 (HTTP 422 with the website's sort parameters), and the companion app's route answered HTTP 400 with code 90002 "Invalid request header". The search then reports favourites as unavailable and shows every other source. The Home Assistant log names the refused route.
+The recipe search marks favourites when the account's bookmark list can be read. It uses the companion app's encrypted routes, verified live with a German account on 10 December 2026 (see [`WEB-API-BOOKMARKS.md`](WEB-API-BOOKMARKS.md)). A Cyprus account has not been checked with these routes. If the list cannot be read, the search reports favourites as unavailable, shows every other source and tries again after ten minutes. The Home Assistant log names the reason.
 
 ### Account language and upstream issue 4
 

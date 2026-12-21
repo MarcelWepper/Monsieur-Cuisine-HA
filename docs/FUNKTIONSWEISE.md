@@ -4,7 +4,8 @@
 
 > **Inoffiziell.** Keine Verbindung zu Lidl, SilverCrest oder Tecpal. Die
 > Integration nutzt die undokumentierte Cloud-Schnittstelle der Monsieur-Cuisine-App.
-> Sie liest Status- und Kontodaten und importiert Rezepte ins eigene Konto.
+> Sie liest Status- und Kontodaten und schreibt nur ins eigene Konto (Rezepte,
+> Rezeptlisten, Einkaufsliste und Wochenplaner).
 > Ein über seinen QR-Code gekoppelter Smart kann ein Katalogrezept zur Bestätigung anzeigen.
 
 Diese Seite beschreibt, wie die Integration arbeitet. Für die Einrichtung
@@ -80,12 +81,13 @@ Attribut. Die Gesamtzahl hängt an der gewählten Portionsgröße.
 
 ## Einkaufsliste und Wochenplaner
 
-Beide werden in ruhigem Abstand (alle 30 Minuten) aus dem Konto gelesen:
+Beide werden in ruhigem Abstand (alle 2 Minuten) aus dem Konto gelesen:
 
 - **Einkaufsliste → To-do-Liste.** Zwei Quellen in einer Liste: die Zutaten der
   geplanten Rezepte und frei angelegte Einträge. Mengen werden als **Text**
   übernommen (sie können Bruchzeichen wie ½/¼ enthalten). Einträge lassen sich in Home Assistant abhaken, freie
-  Einträge löschen; der Wochenplaner bleibt nur lesend.
+  Einträge löschen; im Wochenplaner lassen sich Rezepte
+  eintragen, verschieben und entfernen.
 - **Wochenplaner → Kalender.** Geplante Rezepte erscheinen als
   **Ganztagstermine** (der Planer kennt nur Tage, keine Uhrzeiten), mit dem
   Rezeptnamen als Titel und Link/Dauer in der Beschreibung.
@@ -95,17 +97,18 @@ Beide werden in ruhigem Abstand (alle 30 Minuten) aus dem Konto gelesen:
 Der Nutzer meldet sich einmalig bei Lidl an (die Zugangsdaten und das Captcha
 bleiben zwischen Nutzer und Lidl). Aus diesem Login gewinnt die Integration den
 Sitzungstoken der Hersteller-Cloud und erneuert ihn selbstständig; ein erneuter
-Lidl-Login ist im Normalbetrieb nicht nötig. Der Login läuft über einen kleinen
-Browser-Helfer, der den Anmelde-Code abfängt und an Home Assistant übergibt –
-siehe [`EINRICHTUNG.md`](EINRICHTUNG.md). Das Captcha wird nie umgangen.
+Lidl-Login ist im Normalbetrieb nicht nötig. Der Anmelde-Code kommt auf einem von
+zwei Wegen zu Home Assistant: Du fügst die Adresse aus den Entwicklertools des
+Browsers ein, oder ein kleiner Browser-Helfer übergibt ihn – siehe
+[`EINRICHTUNG.md`](EINRICHTUNG.md). Das Captcha wird nie umgangen.
 
 ## Rezepte
 
 `monsieur_cuisine_cloud.send_recipe` wandelt eine Rezeptseite mit schema.org-Daten
 oder ein Recipe-JSON in ein eigenes Rezept mit Maschinenschritten um. In Home
-Assistant lässt sich zuerst die Vorschau prüfen und danach ein Entwurf im
-Lidl-Konto speichern. Das Rezeptbild ergänzt du im Webeditor von Monsieur
-Cuisine. Dort kannst du das Rezept privat speichern.
+Assistant lässt sich zuerst die Vorschau prüfen. Danach speicherst du das
+Rezept im Lidl-Konto als Entwurf oder mit `private: true` privat, mit eigenem Foto
+oder einem schlichten erzeugten Titelbild. Das Rezept-Panel bietet dasselbe.
 
 `monsieur_cuisine_cloud.open_recipe_on_smart` fordert ein Katalogrezept oder ein im
 gewählten Konto als **Privat** gespeichertes Rezept auf dem gekoppelten Smart an.
@@ -134,4 +137,6 @@ Rezept am Gerät an. [Schaltflächen in Home Assistant](https://www.home-assista
 - Ist-Temperatur, Deckel, Gewicht und Fehlercode beim MC3.0: **über die Cloud
   nicht verfügbar** (am echten Gerät geprüft, siehe oben) – nur lokal am Gerät.
 - Abhaken der Einkaufsliste und Löschen freier Einträge: aktiv über die Wege
-  der Begleit-App. Anlegen von Planer-Einträgen: noch nicht aktiv.
+  der Begleit-App. Planer-Einträge lassen sich anlegen
+  (`POST api/v1/users/weeklyPlanner`), verschieben und entfernen
+  (`PATCH api/v1/users/weeklyPlanner`).

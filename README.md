@@ -18,11 +18,15 @@
 
 > ⚠️ **Unofficial.** Not affiliated with Lidl, SilverCrest or Tecpal. Uses the undocumented
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
-> For your own account only, gentle polling (max. 1 request/second, every 15 minutes).
+> For your own account only, gentle polling (max. 1 request/second).
 
 **Cyprus (English) and Germany (German).** Choose your account region during setup. The Lidl sign-in page and the Home Assistant confirmation use the selected account language. Cyprus uses `en-CY` for sign-in and `en-US` for the Monsieur Cuisine recipe catalogue and new drafts. Germany uses `de-DE`. Existing entries retain their German settings until you select **Reconfigure** and sign in to the same account.
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
+
+## Use it without a Lidl account
+
+Choose **Local Kitchen (Monsieur Cooking — no account)** as the region during setup. Recipes, lists, the weekly planner, notes and ratings are then stored in Home Assistant, and no sign-in is needed. Live cooking status and opening recipes on the Smart need a Lidl account. You can connect one later with **Reconfigure** on the same entry and keep your local recipes. **Reconfigure** also switches back to the local kitchen.
 
 ## Home Assistant and the IHateCooking app
 
@@ -169,7 +173,7 @@ For scripts, automations and AI agents (for example through an MCP server for Ho
 | `add_to_weekly_planner` | Add a recipe to a day (`recipe_id`, `date`) |
 | `move_in_weekly_planner` | Move a planned entry to another day (`entry_id`, `date`) |
 | `remove_from_weekly_planner` | Remove a planned entry (`entry_id`) |
-| `set_recipe_cover` | Replace an own recipe's cover photo from `image_path` (under `allowlist_external_dirs` or `/media`) or `image_url` (including LAN addresses, e.g. a temporary HTTP server on your Mac); admin only |
+| `set_recipe_cover` | Replace an own recipe's cover photo from `image_path` (under `allowlist_external_dirs` or `/media`) or `image_url` (public addresses only; addresses in the home network are refused); admin only |
 
 ### Talk to your recipes: AI assistants (optional)
 
@@ -221,7 +225,7 @@ The app relay is off by default. To enable it, first connect Firebase, then go t
 **Configure → IHateCooking relay**. Select a conversation agent and a dedicated
 active Home Assistant account without administrator rights, enable the relay and
 save. The relay uses that account's permissions to run the selected agent, open
-recipes on the paired Smart and switch devices approved under **Sync**. Opening
+recipes on the paired Smart and switch devices approved under **Primary source & sync**. Opening
 a recipe requires control of the Smart and read access to private recipes. If
 automatic wake is configured, the account also needs control of the wake plug.
 The relay pauses when the selected agent or account is unavailable or loses
@@ -230,11 +234,11 @@ access. Recipe sync can run independently.
 To disconnect the app:
 
 1. In Home Assistant, go to **Settings → Devices & services → Monsieur Cuisine**.
-   Open **Configure → Sync** on the connected entry.
-2. Select **Disconnect from Firebase** and submit. This clears the saved Firebase
+   Open **Configure → Primary source & sync** on the connected entry.
+2. Select **Disconnect** and submit. This clears the saved Firebase
    endpoint and token, turns off the relay and requests removal of the shared
    Home Assistant devices from Firebase.
-3. Reopen **Sync** to confirm the connector setup form is shown. Under
+3. Reopen **Primary source & sync** to confirm the connector setup form is shown. Under
    **IHateCooking relay**, verify that **Enable relay** is off. Home Assistant
    stops syncing and forwarding app requests for that entry. Previously synced
    household data can still be present in Firebase.

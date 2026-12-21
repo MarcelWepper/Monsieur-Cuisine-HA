@@ -5,7 +5,7 @@ rules:
     comment: Actions are registered in async_setup and raise a translated error while no account is loaded.
   appropriate-polling:
     status: done
-    comment: Account data every 15/30 minutes; live cooking status is pushed over a gRPC stream.
+    comment: Device list and own recipes every 15 minutes, shopping list and planner every 2 minutes; live cooking status is pushed over a gRPC stream.
   brands:
     status: done
     comment: Icons ship in the integration's brand/ folder.
