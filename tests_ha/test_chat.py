@@ -83,3 +83,17 @@ async def test_firebase_chat_reuses_a_stable_chat_and_adds_detective_instruction
     assert "Vary your openings and phrasing" in converse.await_args.kwargs["extra_system_prompt"]
     assert "never make fun of the user" in converse.await_args.kwargs["extra_system_prompt"]
     assert "User: Ich habe Käse im Kühlschrank." in converse.await_args.kwargs["extra_system_prompt"]
+
+
+def test_an_agent_that_forgot_a_chat_gets_its_last_twenty_messages_within_the_size_cap() -> None:
+    from custom_components.monsieur_cuisine_cloud import chat
+
+    assert (chat.FRESH_SECONDS, chat.HISTORY_MESSAGES, chat.HISTORY_CHARS) == (240, 20, 6000)
+    messages = [{"role": "user" if i % 2 == 0 else "assistant", "text": f"message {i}"} for i in range(30)]
+    prompt = chat.history_prompt(messages)
+    lines = prompt.splitlines()[1:]
+    assert len(lines) == 20 and lines[0] == "User: message 10" and lines[-1] == "You: message 29"
+    assert chat.history_prompt([]) is None
+    long_messages = [{"role": "user", "text": "x" * 4000}, {"role": "user", "text": "y" * 4000}]
+    capped = chat.history_prompt(long_messages)
+    assert "y" * 4000 in capped and "x" * 4000 not in capped

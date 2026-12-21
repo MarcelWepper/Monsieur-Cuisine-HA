@@ -912,3 +912,32 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
         )
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_failed_sync_keeps_local_data_and_the_last_sync_time(hass: HomeAssistant) -> None:
+    store = KitchenStore(hass, "fb_failed_sync")
+    client = LocalMcClient(store)
+    recipe = await client.create_recipe({"title": "Stays"})
+    await store.upsert_shopping_item("s1", name="Butter", amount="250", unit="g")
+    before = await store.list_shopping()
+    data = await store._ensure()
+    data["firebase_sync"]["last_sync_ms"] = 1_700_000_000_000
+
+    failing = FirebaseSyncAdapter(
+        _FakeSession([_FakeResp(500, {"error": "boom"}), aiohttp.ClientError("offline")]),
+        "https://example.com/haSyncDelta",
+        "hh1.conn1.sec1",
+    )
+    for _ in range(2):
+        with pytest.raises(FirebaseSyncError):
+            await failing.sync(store)
+
+    assert (await client.get_own_recipe(recipe["id"]))["title"] == "Stays"
+    assert await store.list_shopping() == before
+    assert (await store._ensure())["firebase_sync"]["last_sync_ms"] == 1_700_000_000_000
+
+
+def test_the_data_sync_request_times_out_after_thirty_seconds() -> None:
+    from custom_components.monsieur_cuisine_cloud import firebase_sync
+
+    assert firebase_sync._DEFAULT_TIMEOUT.total == 30

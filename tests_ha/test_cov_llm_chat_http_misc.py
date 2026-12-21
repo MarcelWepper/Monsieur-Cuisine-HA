@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -100,8 +101,8 @@ async def test_all_llm_tools_invocation(hass: HomeAssistant, config_entry, mock_
         assert "local" in added
         plan = await tools["get_weekly_planner"].async_call(hass, llm.ToolInput("get_weekly_planner", {}), _ctx())
         assert "entries" in plan
-        assert (await tools["add_to_planner"].async_call(hass, llm.ToolInput("add_to_planner", {"recipe_id": 7, "date": "2026-12-13"}), _ctx()))["done"] is True
-        assert (await tools["move_planned"].async_call(hass, llm.ToolInput("move_planned", {"entry_id": 1, "date": "2026-12-14"}), _ctx()))["done"] is True
+        assert (await tools["add_to_planner"].async_call(hass, llm.ToolInput("add_to_planner", {"recipe_id": 7, "date": (date.today() + timedelta(days=1)).isoformat()}), _ctx()))["done"] is True
+        assert (await tools["move_planned"].async_call(hass, llm.ToolInput("move_planned", {"entry_id": 1, "date": (date.today() + timedelta(days=2)).isoformat()}), _ctx()))["done"] is True
         assert (await tools["remove_planned"].async_call(hass, llm.ToolInput("remove_planned", {"entry_id": 1}), _ctx()))["done"] is True
         status = await tools["get_cooking_status"].async_call(hass, llm.ToolInput("get_cooking_status", {}), _ctx())
         assert "machines" in status
