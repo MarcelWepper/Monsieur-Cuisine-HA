@@ -1,13 +1,10 @@
-"""Asynchroner Client für die (inoffizielle) Tecpal-Cloud des Monsieur Cuisine.
+"""Async client for the (unofficial) Tecpal cloud of the Monsieur Cuisine.
 
-Inoffiziell, keine Verbindung zu Lidl oder Tecpal. Nur für das eigene Konto,
-schonende Abstände zwischen den Aufrufen.
+Not affiliated with Lidl or Tecpal. For the user's own account only, with a pause between calls.
 
-Stand der Verifikation (11.10.2026):
-  ✔ Pfade und Formate aller Methoden (Website-Proxy bzw. App-Mitschnitt)
-  ✔ Token-Erneuerung POST /sso/token (grant_type=refresh_token)
-  ✘ Erstanmeldung mit E-Mail/Passwort – noch nicht mitgeschnitten
-  ✘ Welcher Token im Authorization-Header steht (Access-Token oder App-JWT)
+Every request carries ``Authorization: Bearer <token>``. The integration uses ``JwtAuth``: the
+Tecpal JWT from the sign-in in ``auth.py``, renewed through ``POST /api/v1/token/refresh``.
+``TokenAuth`` renews a Lidl refresh token through ``POST /sso/token`` and serves ``tools/mc_cli.py``.
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """Dekodierung des Live-Status-Frames (``hexCommand.main``) – TLV-Format.
 
 Das Gerät meldet seinen Status als TLV-codierten Serial-Frame. Aus dem
-App-Quellcode verifiziert (13.10.2026, Details in ``anmeldung-und-live.md``):
+App-Quellcode verifiziert (13.10.2026):
 
 Rahmen (``main``):
   Byte 1–2  StartLab   = 5A A5
@@ -23,8 +23,9 @@ Offene Validierungspunkte (mit echtem Live-Frame zu bestätigen):
   * Stufe: Rohwert aus 0x0202[1]. Messung deutete auf doppelten Wert (Halb-
     stufen) → ggf. /2 als Anzeige. Hier wird der Rohwert UND speed (=/2 wenn
     gerade) geliefert; endgültig am echten Frame festmachen.
-  * Kopf 5A A5: ein früher notierter Beispiel-Frame begann mit AA 00 –
-    vermutlich nicht das ``main``-Feld. decode_main erwartet 5A A5.
+
+Der MC3.0 meldet einen anderen Rahmen mit festem Aufbau (Kopf AA 00), siehe
+weiter unten; ``decode_status`` wählt den passenden Weg.
 """
 from __future__ import annotations
 
@@ -244,11 +245,6 @@ def decode_main(main_hex: str) -> DeviceLiveStatus:
     return st
 
 
-def decode_hexcommand(hex_command: str) -> DeviceLiveStatus:
-    """Bequemlichkeit: ``hexCommand``-JSON → DeviceLiveStatus."""
-    return decode_main(extract_main(hex_command))
-
-
 # =============================================================================
 # MC3.0: fester Rahmen + extraInfo (Live-Status über gRPC)
 # =============================================================================
@@ -261,7 +257,7 @@ def decode_hexcommand(hex_command: str) -> DeviceLiveStatus:
 # ``decode_status`` anhand des Inhalts.
 #
 # Von den festen Offsets sind nur die drei bestätigt, die im erprobten
-# Testclient (tools/grpc_status.py bzw. mc_status.py) seit Wochen plausible
+# Testclient (tools/grpc_status.py) seit Wochen plausible
 # Werte liefern. Alles andere bleibt bewusst leer, statt geraten zu werden –
 # der Live-Mitschnitt ergänzt es.
 
@@ -288,7 +284,7 @@ DEVICE_MODE = {
     6: "warmhalten", 8: "kochen", 9: "sous-vide", 16: "auftauen", 101: "waage",
 }
 
-MC3_OFF_DIRECTION = 17   # 0 = Rechtslauf, 1 = Linkslauf (Verdacht, s. Befund)
+MC3_OFF_DIRECTION = 17   # 0 = Rechtslauf, 1 = Linkslauf (Verdacht)
 MC3_OFF_DEVICE_MODE = 19
 
 

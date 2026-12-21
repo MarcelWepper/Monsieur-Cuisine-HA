@@ -22,7 +22,6 @@ from custom_components.monsieur_cuisine_cloud.mcbridge.auth import (
     new_companion_app_id,
     new_pkce,
     refresh_jwt,
-    refresh_lidl,
     server_public_key,
 )
 from custom_components.monsieur_cuisine_cloud.mcbridge.client import McApiError, McClient, TokenAuth
@@ -128,10 +127,6 @@ async def test_auth_flows() -> None:
     assert (await exchange_code(s_ok, "c", pkce.verifier))["access_token"] == "a"
     with pytest.raises(McAuthError):
         await exchange_code(_FakeSession([_FakeResp(400, {"error": "bad"})]), "c", pkce.verifier)
-
-    assert (await refresh_lidl(_FakeSession([_FakeResp(200, {"access_token": "a2"})]), "r"))["access_token"] == "a2"
-    with pytest.raises(McAuthError):
-        await refresh_lidl(_FakeSession([_FakeResp(401, {"error": "exp"})]), "r")
 
     _priv, pub_b64 = _rsa_keypair()
     assert await server_public_key(_FakeSession([_FakeResp(200, {"data": {"serverPublicKey": pub_b64}})])) == pub_b64

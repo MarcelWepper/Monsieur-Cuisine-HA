@@ -12,10 +12,8 @@ import secrets
 import time
 from typing import Any
 
-try:  # Home Assistant's tool schemas moved from voluptuous to its fork probatio in 2026.10.
-    import probatio
-except ImportError:  # pragma: no cover - older Home Assistant
-    import voluptuous as probatio  # type: ignore[no-redef]  # fallback for HA < 2026.10 without probatio
+import probatio
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError

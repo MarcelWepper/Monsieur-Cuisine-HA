@@ -1,6 +1,6 @@
 # Spec 027 T006 real Home Assistant QA
 
-Run from the Monsieur-Cuisine-HA repository root with the existing HA 2026.10.4 environment, its frontend, Playwright, and Chromium.
+Run from the Monsieur-Cuisine-HA repository root with the existing HA 2026.11.3 environment, its frontend, Playwright, and Chromium.
 
 ```sh
 .havenv/bin/python tools/real_ha_playwright.py
@@ -10,8 +10,8 @@ The runner copies the candidate integration into temporary HA configuration, use
 
 ## Sanitized evidence
 
-Run in the CI job `relay-browser` (`.github/workflows/tests.yml`) and by hand in an environment that has Home Assistant 2026.10.4, its frontend, Playwright and Chromium in one virtual environment.
+Run in the CI job `relay-browser` (`.github/workflows/tests.yml`) and by hand in an environment that has Home Assistant 2026.11.3, its frontend, Playwright and Chromium in one virtual environment.
 
 The IHateCooking board reports (spec 027, T006, written by the earlier DEV session) that the runner passed all 11 checks on an isolated instance with simulated Firebase, conversation provider and Smart transport: restart without a selection leaves the relay off, saving valid options starts polling without a restart, disabling stops it, permission checks and disconnect pass. An earlier sandboxed run stopped with `BLOCKED loopback bind on 127.0.0.1: [Errno 1] Operation not permitted`.
 
-On 2026-12-21 this runner passed 11 of 11 checks locally. See the [tasks of H009](../specs/H009-firebase-relay/tasks.md).
+On 2026-12-21 this runner passed 11 of 11 checks locally, with Home Assistant 2026.10.4 and again with 2026.11.3. See the [tasks of H009](../specs/H009-firebase-relay/tasks.md).

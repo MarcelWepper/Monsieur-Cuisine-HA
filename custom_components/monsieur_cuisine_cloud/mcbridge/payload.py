@@ -1,7 +1,7 @@
 """Umwandlung zwischen Recipe und dem Schreib-Format der Tecpal-Schnittstelle.
 
 Format verifiziert am 11.10.2026 über die Website
-(PUT api/v3/auth/user/recipes/{id}), siehe docs/api.md.
+(PUT api/v3/auth/user/recipes/{id}).
 """
 from __future__ import annotations
 

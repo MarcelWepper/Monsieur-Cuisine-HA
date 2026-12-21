@@ -16,7 +16,6 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / 
 
 from mcbridge.status import (  # noqa: E402
     McStatusError,
-    decode_hexcommand,
     decode_main,
     extract_main,
 )
@@ -111,7 +110,7 @@ def test_extract_main_from_hexcommand_json():
     frame = _frame(STATE_RUNNING, TEMP_100C, NTC_60)
     hc = json.dumps({"main": frame, "footer": "xx", "language": "de"})
     assert extract_main(hc) == frame
-    s = decode_hexcommand(hc)
+    s = decode_main(extract_main(hc))
     assert s.command_type == "running" and s.current_temp == 60
 
 

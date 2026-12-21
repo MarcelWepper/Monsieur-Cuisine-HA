@@ -1,7 +1,6 @@
 """Tests für die HA-freie Aufbereitung von Einkaufsliste und Wochenplaner.
 
-Die Beispiel-Hüllen folgen dem am echten Konto bestätigten Format
-(siehe ``claude/api.md``).
+Die Beispiel-Hüllen folgen dem am echten Konto bestätigten Format.
 """
 import sys
 from datetime import date
