@@ -618,7 +618,7 @@
         },
         "image_url": {
           "name": "Bild-URL",
-          "description": "HTTP- oder HTTPS-URL des Bildes (LAN-Adressen erlaubt, max. 15 MB)."
+          "description": "Öffentliche HTTP- oder HTTPS-URL des Bildes (max. 15 MB). Adressen im Heimnetz werden abgelehnt; für lokale Dateien den Dateipfad nutzen."
         },
         "ai_generated": {
           "name": "KI-generiertes Bild",

@@ -49,14 +49,14 @@ One official recipe (Hungarian goulash soup, read on 30 November 2026) has 26 gu
 
 Open the existing draft in the manufacturer's signed-in **My Recipes**. Alternatively, create it in the web editor when the user wants to enter it there. Follow the [tested editor fields and checks](references/web-editor.md) for device selection, quantities, machine modes, cover cropping and private saving. If an account already contains a matching recipe, inspect its ID, status and contents before editing or creating another copy.
 
-Household users can open **Monsieur Cuisine** in the Home Assistant sidebar to search their own recipes, preview a link, save a draft and request an opening on their paired Smart. Private completion with a cover uses the manufacturer editor. A connected browser can fill the same form for the user. Where an authorized browser or form-filling assistant is available, it may handle these fields in the user's signed-in session. Check which actions the installed tool actually exposes. A review or health tool does not fill fields. Apply the same preview and saved-record checks to either browser path.
+Household users can open **Monsieur Cuisine** in the Home Assistant sidebar to search their own recipes, preview a link, save a draft or a private recipe with a cover, and request an opening on their paired Smart. The manufacturer editor remains an alternative, for example for existing drafts. A connected browser can fill the same form for the user. Where an authorized browser or form-filling assistant is available, it may handle these fields in the user's signed-in session. Check which actions the installed tool actually exposes. A review or health tool does not fill fields. Apply the same preview and saved-record checks to either browser path.
 
 ## Open the recipe on the Smart
 
 1. In **My Recipes**, check the private status, cover and recipe title after reopening the saved item. Record its numeric ID from the saved detail page. Use the selected Smart's **Recipe request** sensor to read any existing request and last reported controller.
 2. For a requested handoff, use **Open on Monsieur Cuisine Smart** (`monsieur_cuisine_cloud.open_recipe_on_smart`) with `recipe_id`. Select the intended device and account when there are several. **Connect to Home Assistant if needed** can replace an active phone connection. Account for that change before enabling it.
 3. Make one opening request. The Smart asks the person present to choose **Open** or **Deny**. Match the recipe ID and title in the **Recipe request** sensor before reporting `awaiting_confirmation`, `accepted`, `declined` or `no_reply`. An earlier accepted request for another title is irrelevant. An ambiguous delivery calls for checking the sensor and the display before any retry.
-4. Report what was saved in the account, what HA received from the Smart, and what the person saw on the display. Cooking starts at the appliance. Versions through 0.6.4 read the public catalogue when opening a recipe. In 0.6.5 the action can also look up a privately saved recipe through its owner's account. If the lookup fails, preserve the private recipe and check the selected account and the original `recipe-id` before another request.
+4. Report what was saved in the account, what HA received from the Smart, and what the person saw on the display. Cooking starts at the appliance. The action finds catalogue recipes and privately saved recipes of the selected account. If the lookup fails, preserve the private recipe and check the selected account and the original `recipe-id` before another request.
 
 ## Search and preview from Claude or Codex
 
@@ -92,7 +92,17 @@ For external recipe discovery show sources, language, servings and documented ti
 
 ## Private recipes without a photo (`v0.8.1+`)
 
-Pass `private: true` (with `prepTime`, `totalTime`, ingredients and steps) to `monsieur_cuisine_cloud.send_recipe` without `private_cover`. The integration automatically generates a dark cover (`#223843`) with centred white recipe title text at `1560×945` and `780×473`, ready for `monsieur_cuisine_cloud.open_recipe_on_smart`.
+Pass `private: true` (with `prepTime`, `totalTime`, ingredients and steps) to `monsieur_cuisine_cloud.send_recipe` without `private_cover`. The integration automatically generates a plain dark cover (`#223843`) without a title at `1560×945` and `780×473`, ready for `monsieur_cuisine_cloud.open_recipe_on_smart`.
+
+## Read, change and plan recipes (`v1.18.0+`)
+
+- `search_recipes`, `get_recipe`: find and read own recipes, with `include_catalog` / `catalog` also catalogue recipes.
+- `save_recipe`: creates a recipe, or replaces an own one with `recipe_id`, in the form `get_recipe` returns. `delete_recipe` moves an own recipe to the trash. Ask before replacing or deleting.
+- `set_recipe_cover` (admin): new cover from `image_path` or a public `image_url`.
+- `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list`; `find_recipes_by_ingredients` matches what is at home.
+- `get_weekly_planner`, `add_to_weekly_planner`, `move_in_weekly_planner`, `remove_from_weekly_planner`.
+
+All belong to the domain `monsieur_cuisine_cloud`.
 
 ## Custom recipe lists & favourites (`v0.9.0+`)
 

@@ -618,7 +618,7 @@
         },
         "image_url": {
           "name": "Image URL",
-          "description": "HTTP or HTTPS URL of the image (LAN addresses allowed, up to 15 MB)."
+          "description": "Public HTTP or HTTPS URL of the image (up to 15 MB). Addresses in the home network are refused; use the image file path for local files."
         },
         "ai_generated": {
           "name": "AI-generated image",

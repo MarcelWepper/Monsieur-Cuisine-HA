@@ -22,6 +22,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. Specs marked draft we
 | H014 | Destructive tools ask for a confirmation in code | [spec](H014-destructive-tool-confirmation/spec.md) · [state](H014-destructive-tool-confirmation/state.md) | Draft |
 | H015 | Flow token lifetime, local secret files and housekeeping | [spec](H015-flow-tokens-local-files-housekeeping/spec.md) · [state](H015-flow-tokens-local-files-housekeeping/state.md) | Draft |
 | H016 | CI and dependency supply chain | [spec](H016-ci-supply-chain/spec.md) · [state](H016-ci-supply-chain/state.md) | Draft |
+| H017 | Documentation matches the current behaviour | [spec](H017-documentation-accuracy/spec.md) · [state](H017-documentation-accuracy/state.md) | Draft |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 
