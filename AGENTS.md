@@ -169,10 +169,11 @@ tools/browser_tests.sh
    (opened 2026-12-10, approved by Marcel). The failing "Require Pull Request labels" check is
    normal until a HACS maintainer labels it. Answer reviewer questions; don't request reviews.
 2. **Nicer generated covers** (offered to Marcel, not yet decided). Leave own photos untouched.
-3. **Open quality-scale items** (see `quality_scale.yaml`): new or removed appliances without a
-   reload, icon translations, stale devices, strict typing, config-flow coverage in the HA harness,
-   and the protocol code as a PyPI library.
-4. **English code and comments.** About half are still German.
+3. **Open quality-scale items** (see `quality_scale.yaml`): only `dependency-transparency` is
+   still `todo` (the protocol code as a PyPI library). Appliances without a reload, icon
+   translations, stale devices, strict typing and config-flow coverage in the HA harness are done.
+4. **English code and comments.** Test names are English (2026-12-21). Comments and some
+   strings in the code are still German in part.
 5. Browser tests (`tests/recipe_panel_browser.cjs`, `tests/kitchen_card_browser.cjs`) run in CI and
    locally with `tools/browser_tests.sh`: Python's Playwright package brings its own Node, so the Mac
    needs no Node install. The first run sets up `.pwvenv` and downloads Chromium (about 500 MB in

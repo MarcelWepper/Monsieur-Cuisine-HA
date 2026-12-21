@@ -16,8 +16,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] `tests/ha_runtime_smoke.py` (16 tests, OK on 2026-12-21) is not mapped to a requirement yet.
-- [ ] Test bodies of `tests/test_connection_evidence.py` and `tests/test_kitchen_status.py` were not read in full.
+- [x] `tests/ha_runtime_smoke.py` (16 tests, OK on 2026-12-21) is mapped: `test_kitchen_entities_publish_freshness_without_new_frames` backs FR-02 and FR-07 against real Home Assistant, `test_english_mode_display_preserves_legacy_state_keys` the state keys, `test_diagnostics_hold_no_credentials_or_ids` H010 FR-03.
+- [x] Assertions of `tests/test_connection_evidence.py` and `tests/test_kitchen_status.py` read in full on 2026-12-21: a fresh push beats an old DISCONNECT poll, a newer explicit disconnect is visible, a missing poll status is unknown, partial frames keep the recipe until disconnect, one notification per finished step and per finished recipe in the chosen language, none after pause, stop, stale or reconnect, and expiry without a new push.
 
 ## Files
 

@@ -44,7 +44,7 @@ TICK_297_CD = _tlv(0x0211, (297).to_bytes(2, "little") + bytes([0]))   # Countdo
 SETTIME_300 = _tlv(0x0201, (300).to_bytes(2, "little") + bytes([0]))
 
 
-def test_voller_lauf_wird_korrekt_dekodiert():
+def test_full_run_is_decoded_correctly():
     frame = _frame(MODE_MANUELL, MONITOR, TEMP_100C, STATE_RUNNING, NTC_60,
                    LID_ZU, TICK_297_CD, SETTIME_300)
     s = decode_main(frame)
@@ -91,23 +91,23 @@ def test_vorheizen_flag():
     assert s.command_type == "running" and s.is_preheat is True
 
 
-def test_befehlsquittung_wird_verworfen():
+def test_command_receipt_is_discarded():
     """Opcode 0x40 trägt keinen Status."""
     s = decode_main(_frame(STATE_RUNNING, TEMP_100C, opcode=0x40))
     assert s.command_type is None and s.target_temp is None
 
 
-def test_falsche_startkennung_wirft():
+def test_wrong_start_marker_raises():
     with pytest.raises(McStatusError):
         decode_main("aa0025024f420079")
 
 
-def test_kein_hex_wirft():
+def test_no_hex_raises():
     with pytest.raises(McStatusError):
         decode_main("5aa5zzzz")
 
 
-def test_extract_main_aus_hexcommand_json():
+def test_extract_main_from_hexcommand_json():
     frame = _frame(STATE_RUNNING, TEMP_100C, NTC_60)
     hc = json.dumps({"main": frame, "footer": "xx", "language": "de"})
     assert extract_main(hc) == frame
@@ -115,6 +115,6 @@ def test_extract_main_aus_hexcommand_json():
     assert s.command_type == "running" and s.current_temp == 60
 
 
-def test_hexcommand_ohne_main_wirft():
+def test_hexcommand_without_main_raises():
     with pytest.raises(McStatusError):
         extract_main(json.dumps({"footer": "x"}))

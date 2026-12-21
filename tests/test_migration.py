@@ -41,7 +41,7 @@ def _load_migration():
 MIG, CONST = _load_migration()
 
 
-def test_v1_benennt_lidl_token_um_und_behaelt_die_anmeldung():
+def test_v1_renames_the_lidl_token_and_keeps_the_sign_in():
     """v1 → v2: ``refresh_token`` → ``lidl_refresh_token``; Token bleibt erhalten."""
     alt = {
         CONST["CONF_JWT"]: "JWT",
@@ -57,14 +57,14 @@ def test_v1_benennt_lidl_token_um_und_behaelt_die_anmeldung():
     assert neu[CONST["CONF_COMPANION_APP_ID"]] == "APP"
 
 
-def test_v1_ohne_altes_feld_bleibt_unveraendert():
+def test_v1_without_the_old_field_stays_unchanged():
     """Fehlt das alte Feld, wird nichts erfunden."""
     alt = {CONST["CONF_JWT"]: "JWT", CONST["CONF_COMPANION_APP_ID"]: "APP"}
     neu = MIG["migrate_data"](1, alt)
     assert neu == alt
 
 
-def test_v1_ueberschreibt_vorhandenen_neuen_namen_nicht():
+def test_v1_does_not_overwrite_an_existing_new_name():
     """Liegt der neue Name schon vor, bleibt er – kein Überschreiben."""
     alt = {
         CONST["CONF_LIDL_REFRESH_TOKEN"]: "RT-NEU",
@@ -74,14 +74,14 @@ def test_v1_ueberschreibt_vorhandenen_neuen_namen_nicht():
     assert neu[CONST["CONF_LIDL_REFRESH_TOKEN"]] == "RT-NEU"
 
 
-def test_migrate_data_mutiert_die_eingabe_nicht():
+def test_migrate_data_does_not_mutate_its_input():
     """Die Funktion arbeitet auf einer Kopie (keine Seiteneffekte)."""
     alt = {CONST["CONF_REFRESH_TOKEN"]: "RT"}
     _ = MIG["migrate_data"](1, alt)
     assert alt == {CONST["CONF_REFRESH_TOKEN"]: "RT"}, "Eingabe darf nicht verändert werden"
 
 
-def test_version_stimmt_mit_configflow_ueberein():
+def test_version_matches_the_config_flow():
     """CURRENT_VERSION und McConfigFlow.VERSION müssen gleich sein.
 
     Sonst würde ein Eintrag mit einer Version erzeugt, für die es keinen

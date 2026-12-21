@@ -30,17 +30,17 @@ def test_redirect_uri_bleibt_unverandert():
     assert REDIRECT_URI == "lidl-com.monsieur-cuisine.Companion://login/prod"
 
 
-def test_state_wird_durchgereicht():
+def test_state_is_passed_through():
     """Im state stecken Flow-ID, HA-Empfangsadresse und Token für den Helfer."""
     assert _query(authorize_url(new_pkce(), state="MEINSTATE"))["state"] == "MEINSTATE"
 
 
-def test_ohne_state_wird_der_aus_dem_pkce_paar_benutzt():
+def test_without_a_state_the_pkce_pair_one_is_used():
     pkce = new_pkce()
     assert _query(authorize_url(pkce))["state"] == pkce.state
 
 
-def test_query_modus_also_kein_response_mode():
+def test_query_mode_so_no_response_mode():
     """Der Helfer liest den Location-Kopf der 302 – das ist der Query-Modus.
 
     Der ist für ``response_type=code`` die Vorgabe, also darf der Parameter
@@ -49,7 +49,7 @@ def test_query_modus_also_kein_response_mode():
     assert "response_mode" not in authorize_url(new_pkce())
 
 
-def test_pkce_und_pflichtparameter():
+def test_pkce_and_required_parameters():
     pkce = new_pkce()
     q = _query(authorize_url(pkce))
     assert q["response_type"] == "code"
@@ -61,7 +61,7 @@ def test_pkce_und_pflichtparameter():
     assert "openid" in q["scope"]
 
 
-def test_land_und_sprache_einstellbar():
+def test_country_and_language_are_settable():
     q = _query(authorize_url(new_pkce(), country="AT", language="de-AT"))
     assert (q["country_code"], q["language"]) == ("AT", "de-AT")
 

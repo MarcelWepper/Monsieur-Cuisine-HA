@@ -178,7 +178,7 @@ def _zaehler_zuruecksetzen():
     FakeConfigFlow.angelegt.clear()
 
 
-def test_zweiter_aufruf_loest_nicht_erneut_ein():
+def test_a_second_call_does_not_redeem_again():
     """Der External Step darf den Code nur einmal verbrennen."""
     async def ablauf():
         flow = _neuer_flow()
@@ -197,7 +197,7 @@ def test_zweiter_aufruf_loest_nicht_erneut_ein():
     assert flow._login is not None
 
 
-def test_gleichzeitige_treiber_loesen_nur_einmal_ein():
+def test_concurrent_drivers_redeem_only_once():
     """Auch zwei *parallele* Aufrufe teilen sich eine Einlösung."""
     async def ablauf():
         flow = _neuer_flow()
@@ -215,7 +215,7 @@ def test_gleichzeitige_treiber_loesen_nur_einmal_ein():
     assert flow._login is not None
 
 
-def test_finish_macht_keinen_netzverkehr_und_legt_eintrag_an():
+def test_finish_makes_no_network_traffic_and_creates_the_entry():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user({})
@@ -233,7 +233,7 @@ def test_finish_macht_keinen_netzverkehr_und_legt_eintrag_an():
     assert ergebnis["data"][CONST["CONF_JWT"]] == "JWT"
 
 
-def test_finish_zweimal_ergibt_genau_einen_eintrag():
+def test_finish_twice_gives_exactly_one_entry():
     """Der Fehler aus v0.4.0: zwei Treiber im Abschluss-Schritt.
 
     Dann darf der Code nur einmal eingelöst werden UND es darf nur ein Eintrag
@@ -260,7 +260,7 @@ def test_finish_zweimal_ergibt_genau_einen_eintrag():
     assert zweit == {"type": "abort", "reason": "already_configured"}
 
 
-def test_finish_beansprucht_den_abschluss():
+def test_finish_claims_the_completion():
     """``finish`` markiert sich, damit die Empfangs-Adresse sich heraushält."""
     async def ablauf():
         flow = _neuer_flow()
@@ -293,7 +293,7 @@ def test_async_remove_raeumt_auf():
     assert "flow1" not in daten.get(CONST["DATA_FLOW_TOKENS"], {})
 
 
-def test_fehlgeschlagene_einloesung_wird_gemerkt_und_nicht_wiederholt():
+def test_failed_redemption_is_remembered_and_not_repeated():
     """invalid_grant einmal -> finish bricht ab, ohne es noch einmal zu versuchen."""
     async def ablauf():
         flow = _neuer_flow()
@@ -320,7 +320,7 @@ def test_netzfehler_meldet_cannot_connect():
     assert asyncio.run(ablauf()) == {"type": "abort", "reason": "cannot_connect"}
 
 
-def test_finish_ohne_einloesung_bricht_ab():
+def test_finish_without_a_redemption_aborts():
     """Sollte nie vorkommen – aber dann kein stiller Erfolg."""
     async def ablauf():
         flow = _neuer_flow()
@@ -332,7 +332,7 @@ def test_finish_ohne_einloesung_bricht_ab():
 # --- Hinweis-Schritt vor dem External Step (v0.4.2) -------------------------
 
 
-def test_hinweis_schritt_oeffnet_noch_nichts():
+def test_notice_step_opens_nothing_yet():
     """UX-Regression aus v0.4.0: HA sprang sofort in den External Step.
 
     Der erste Aufruf muss ein Formular zeigen – und dabei weder einen state
@@ -349,7 +349,7 @@ def test_hinweis_schritt_oeffnet_noch_nichts():
     assert flow.hass.data.get(CONST["DOMAIN"], {}).get(CONST["DATA_FLOW_TOKENS"], {}) == {}
 
 
-def test_nach_absenden_kommt_der_external_step():
+def test_after_submit_the_external_step_follows():
     async def ablauf():
         flow = _neuer_flow()
         await flow.async_step_user(None)
@@ -367,7 +367,7 @@ def test_nach_absenden_kommt_der_external_step():
     assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 
 
-def test_code_geht_an_den_login_schritt():
+def test_code_goes_to_the_login_step():
     """Die Empfangs-Adresse ruft über die step_id "login" wieder herein."""
     async def ablauf():
         flow = _neuer_flow()

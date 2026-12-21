@@ -58,25 +58,25 @@ def test_gemeldete_portionsgroesse_gewinnt(gemeldet, erwartet_id):
     assert portionsgroesse_waehlen(REZEPT, gemeldet)["id"] == erwartet_id
 
 
-def test_ohne_meldung_die_vorgabe():
+def test_without_a_message_the_default_applies():
     assert portionsgroesse_waehlen(REZEPT, None)["id"] == 1
 
 
-def test_unbekannte_id_faellt_auf_die_vorgabe_zurueck():
+def test_unknown_id_falls_back_to_the_default():
     assert portionsgroesse_waehlen(REZEPT, 99)["id"] == 1
 
 
-def test_ohne_vorgabe_die_erste():
+def test_without_a_default_the_first_one():
     rezept = {"servingSizes": [{"id": 7, "steps": []}, {"id": 8, "steps": []}]}
     assert portionsgroesse_waehlen(rezept, None)["id"] == 7
 
 
-def test_ohne_portionsgroessen():
+def test_without_serving_sizes():
     assert portionsgroesse_waehlen({"servingSizes": []}, 1) is None
     assert portionsgroesse_waehlen({}, 1) is None
 
 
-def test_id_ist_nicht_der_amount():
+def test_id_is_not_the_amount():
     """4 ist ein amount, aber keine id – darf nicht treffen."""
     assert portionsgroesse_waehlen(REZEPT, 4)["id"] == 1      # Rückfall Vorgabe
 
@@ -97,28 +97,28 @@ def test_falsche_portionsgroesse_ergaebe_falsche_gesamtzahl():
 # --- Text -------------------------------------------------------------------
 
 
-def test_text_aus_description():
+def test_text_from_description():
     assert schritt_text(_schritt(1, "Kartoffeln waschen")) == "Kartoffeln waschen"
 
 
-def test_leeres_description_faellt_auf_name_zurueck():
+def test_empty_description_falls_back_to_the_name():
     assert schritt_text({"description": "", "name": "Dampfgaren"}) == "Dampfgaren"
     assert schritt_text({"description": "   ", "name": "Dampfgaren"}) == "Dampfgaren"
 
 
-def test_ohne_text_gar_nichts():
+def test_without_text_nothing_at_all():
     assert schritt_text({"description": "", "name": ""}) is None
     assert schritt_text({}) is None
 
 
-def test_zeilenumbrueche_werden_geglaettet():
+def test_line_breaks_are_smoothed():
     assert schritt_text({"description": "zwei\n  Zeilen"}) == "zwei Zeilen"
 
 
 # --- Nummer zuordnen --------------------------------------------------------
 
 
-def test_step_index_ist_1_basiert():
+def test_step_index_is_one_based():
     """Am Gerät geprüft: stepIndex 8 -> step 8 ("Dampfgaren")."""
     schritte = schritte_lesen(REZEPT, 1)
     assert schritt_suchen(schritte, 8)["name"] == "Dampfgaren"
@@ -143,7 +143,7 @@ def test_unpassende_nummer(nr):
 # --- Gesamtbild für den Sensor ----------------------------------------------
 
 
-def test_info_fuer_den_sensor():
+def test_info_for_the_sensor():
     info = schritt_info(REZEPT, 1, 8)
     assert info["schritte_gesamt"] == 8
     assert info["text"] == "Dampfgaren"        # description leer -> name
@@ -151,17 +151,17 @@ def test_info_fuer_den_sensor():
     assert info["schritt_modus"] == "steaming"
 
 
-def test_info_mit_anderer_portionsgroesse():
+def test_info_with_another_serving_size():
     info = schritt_info(REZEPT, 3, 7)
     assert info["schritte_gesamt"] == 7
     assert info["text"] == "Sechs 7"
 
 
-def test_info_ohne_rezept_ist_leer():
+def test_info_without_a_recipe_is_empty():
     assert schritt_info(None, 1, 3) == {}
 
 
-def test_info_bei_unpassendem_schritt_nur_gesamtzahl():
+def test_info_for_a_mismatched_step_gives_only_the_total():
     info = schritt_info(REZEPT, 1, 99)
     assert info == {"schritte_gesamt": 8}
 

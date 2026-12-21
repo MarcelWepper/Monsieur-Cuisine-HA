@@ -14,8 +14,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] Free items (`customItems`) were not tried against the cloud (AGENTS.md).
-- [ ] Test bodies of `tests/test_shopping_copy.py` and `tests/test_local_list.py` were not read in full.
+- [ ] Free items (`customItems`) were not tried against the cloud. A call would write to Marcel's real shopping list and needs his yes.
+- [x] Assertions of `tests/test_shopping_copy.py` and `tests/test_local_list.py` read in full on 2026-12-21: a repeat copy keeps quantity and identity, ticks stay scoped to the chosen list, missing or colliding source ids are reported, staples stay out unless asked, equal ingredients add up, grams and kilograms merge, compact lists keep what was typed by hand, Bring! names map to sections, amounts scale with servings.
 
 ## Files
 

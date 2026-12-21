@@ -12,7 +12,7 @@ def _meldung(dev, model, extra):
                         extra_info=json.dumps(extra), hex_command="")
 
 
-def test_compact_und_smart_getrennt():
+def test_compact_and_smart_are_kept_apart():
     async def ablauf():
         c = _coord()
         c._verarbeiten(_meldung("MCCompact1", "MC0.5",
@@ -47,7 +47,7 @@ _FERTIG = ('{"main":"5AA50B10004E000D00020701FFFFFFFF000001020300000002020200000
            '020100060203000000","footer":"45000000000000000000000000000000"}')
 
 
-def test_compact_zustand_und_stufe_aus_tlv():
+def test_compact_state_and_speed_from_tlv():
     decode_status = NS["decode_status"]
     st = decode_status(_LAEUFT, _EXTRA, "MC0.5")
     assert st.command_type == "running"
@@ -58,6 +58,6 @@ def test_compact_zustand_und_stufe_aus_tlv():
     assert decode_status(_FERTIG, _EXTRA, "MC0.5").command_type == "prepare"
 
 
-def test_ohne_modell_unveraendert():
+def test_without_a_model_nothing_changes():
     st = NS["decode_status"](_LAEUFT, _EXTRA)
     assert st.command_type == "start" and st.speed == 0.5

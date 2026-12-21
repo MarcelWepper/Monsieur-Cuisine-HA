@@ -174,7 +174,7 @@ def _reset():
     ZAEHLER.user_id = 42
 
 
-def test_reauth_zeigt_erst_einen_hinweis_und_oeffnet_nichts():
+def test_reauth_first_shows_a_notice_and_opens_nothing():
     """Wie beim Hinzufügen: erst ein Formular, kein sofortiger External Step."""
     async def ablauf():
         flow, entry = _reauth_flow()
@@ -189,7 +189,7 @@ def test_reauth_zeigt_erst_einen_hinweis_und_oeffnet_nichts():
     assert ZAEHLER.aufrufe == []
 
 
-def test_reauth_nach_absenden_kommt_der_external_step():
+def test_reauth_after_submit_shows_the_external_step():
     async def ablauf():
         flow, entry = _reauth_flow()
         await flow.async_step_reauth(entry.data)
@@ -205,7 +205,7 @@ def test_reauth_nach_absenden_kommt_der_external_step():
     assert starts[flow.flow_id].startswith("https://accounts.lidl.com/connect/authorize")
 
 
-def test_reauth_frischt_bestehenden_eintrag_auf_statt_neu_anzulegen():
+def test_reauth_refreshes_the_existing_entry_instead_of_creating_one():
     """Erfolgreiche erneute Anmeldung: Eintrag aktualisiert, reload, kein neuer."""
     async def ablauf():
         flow, entry = _reauth_flow(unique_id="42")
@@ -228,7 +228,7 @@ def test_reauth_frischt_bestehenden_eintrag_auf_statt_neu_anzulegen():
     assert len(ZAEHLER.aufrufe) == 1
 
 
-def test_reauth_mit_fremdem_konto_bricht_ab():
+def test_reauth_with_a_foreign_account_aborts():
     """Meldet sich jemand mit anderem Konto an, dürfen keine fremden Tokens rein."""
     async def ablauf():
         flow, entry = _reauth_flow(unique_id="99")  # Eintrag gehört Konto 99
