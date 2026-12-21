@@ -377,8 +377,8 @@ async def test_firebase_sync_conflict_tombstones_echo_and_errors(hass: HomeAssis
         ),
     ])
 
-    adapter = FirebaseSyncAdapter(session, "https://example.com/haSyncDelta", "hh1.conn1.sec1")
-    assert adapter.endpoint_url == "https://example.com/haSyncDelta"
+    adapter = FirebaseSyncAdapter(session, "https://demo.cloudfunctions.net/haSyncDelta", "hh1.conn1.sec1")
+    assert adapter.endpoint_url == "https://demo.cloudfunctions.net/haSyncDelta"
     res1 = await adapter.sync(store)
     assert res1["sync_mode"] == "local_primary"
     # Echo preserved local cover image!
@@ -406,7 +406,7 @@ async def test_firebase_sync_conflict_tombstones_echo_and_errors(hass: HomeAssis
         aiohttp.ClientError("offline"),
         _FakeResp(200, ["not-a-dict"]),
     ])
-    err_adapter = FirebaseSyncAdapter(err_session, "https://example.com/haSyncDelta", "hh1.conn1.sec1")
+    err_adapter = FirebaseSyncAdapter(err_session, "https://demo.cloudfunctions.net/haSyncDelta", "hh1.conn1.sec1")
     for _ in range(4):
         with pytest.raises(FirebaseSyncError):
             await err_adapter.sync(store)
@@ -414,7 +414,7 @@ async def test_firebase_sync_conflict_tombstones_echo_and_errors(hass: HomeAssis
     for status in (401, 403):
         auth_adapter = FirebaseSyncAdapter(
             _FakeSession([_FakeResp(status, {"error": "unauthorized"})]),
-            "https://example.com/haSyncDelta",
+            "https://demo.cloudfunctions.net/haSyncDelta",
             "hh1.conn1.sec1",
         )
         with pytest.raises(FirebaseAuthError):
@@ -498,7 +498,7 @@ async def test_collect_push_covers_all_collections_and_filters_invalid_rows(
 
     adapter = FirebaseSyncAdapter(
         _FakeSession([]),
-        "https://example.test/haSyncDelta",
+        "https://demo.cloudfunctions.net/haSyncDelta",
         "hh.conn.secret",
         language="en-US",
     )
@@ -554,7 +554,7 @@ async def test_sync_chunks_large_recipe_pushes(hass: HomeAssistant) -> None:
             ),
         ]
     )
-    adapter = FirebaseSyncAdapter(session, "https://example.test/haSyncDelta", "hh.conn.secret")
+    adapter = FirebaseSyncAdapter(session, "https://demo.cloudfunctions.net/haSyncDelta", "hh.conn.secret")
 
     result = await adapter.sync(store)
 
@@ -580,7 +580,7 @@ async def test_sync_chunks_large_recipe_pushes(hass: HomeAssistant) -> None:
     wrapped = await sync_with_firebase(
         store,
         wrapper_session,  # type: ignore[arg-type]
-        "https://example.test/haSyncDelta",
+        "https://demo.cloudfunctions.net/haSyncDelta",
         "hh.conn.secret",
     )
     assert wrapped["server_time_ms"] == 2_000_000_000_002
@@ -595,7 +595,7 @@ async def test_firebase_adapter_id_resolution_branches(hass: HomeAssistant) -> N
     data["firebase_sync"]["id_map"]["recipes"].update({"mapped-recipe": 11, "mapped-10": 10})
     data["firebase_sync"]["id_map"]["lists"]["mapped-list"] = 11
     data["firebase_sync"]["id_map"]["planner"]["mapped-plan"] = 11
-    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://example.test/haSyncDelta", "hh.conn.secret")
+    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://demo.cloudfunctions.net/haSyncDelta", "hh.conn.secret")
 
     assert adapter._recipe_fb_id(data, 10) == "mapped-10"
     assert adapter._recipe_fb_id(data, 11) == "mapped-recipe"
@@ -667,7 +667,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
         {"id": "h-existing", "recipe_id": 1, "title": "Already cooked", "cooked_at": "2026-12-01T00:00:00Z"}
     ]
 
-    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://example.test/haSyncDelta", "hh.conn.secret")
+    adapter = FirebaseSyncAdapter(_FakeSession([]), "https://demo.cloudfunctions.net/haSyncDelta", "hh.conn.secret")
     pushed = {
         "recipes": set(),
         "lists": set(),
@@ -925,7 +925,7 @@ async def test_a_failed_sync_keeps_local_data_and_the_last_sync_time(hass: HomeA
 
     failing = FirebaseSyncAdapter(
         _FakeSession([_FakeResp(500, {"error": "boom"}), aiohttp.ClientError("offline")]),
-        "https://example.com/haSyncDelta",
+        "https://demo.cloudfunctions.net/haSyncDelta",
         "hh1.conn1.sec1",
     )
     for _ in range(2):

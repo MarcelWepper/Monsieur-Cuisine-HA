@@ -126,6 +126,10 @@ def _load_config_flow():
     pkg.__path__ = []
     sys.modules["mcpkg"] = pkg
     _stub("mcpkg.const", **{k: v for k, v in const_ns.items() if not k.startswith("__")})
+    flow_tokens_ns = {"__name__": "mcpkg.flow_tokens"}
+    exec(compile((COMPONENT / "flow_tokens.py").read_text().replace("from .const import", "from mcpkg.const import"),
+                 "flow_tokens.py", "exec"), flow_tokens_ns)
+    _stub("mcpkg.flow_tokens", **{k: v for k, v in flow_tokens_ns.items() if not k.startswith("__")})
     _stub("mcpkg.http", ensure_views=lambda hass: None)
     _stub("mcpkg.wake", wake_schema=lambda current: None, wake_problem=lambda hass, data: None,
           wake_options=lambda data: dict(data))
@@ -143,6 +147,7 @@ def _load_config_flow():
     source = (COMPONENT / "config_flow.py").read_text()
     source = (source.replace("from .const import", "from mcpkg.const import")
                     .replace("from .http import", "from mcpkg.http import")
+                    .replace("from .flow_tokens import", "from mcpkg.flow_tokens import")
                     .replace("from .wake import", "from mcpkg.wake import")
                     .replace("from .paste import", "from mcpkg.paste import")
                     .replace("from .mcbridge.auth import", "from mcpkg.auth import"))

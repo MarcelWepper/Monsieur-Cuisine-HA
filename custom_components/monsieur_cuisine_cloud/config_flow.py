@@ -38,6 +38,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
+from .flow_tokens import forget as forget_flow, pending as flow_pending, register as register_flow_token
 from .const import (
     CALLBACK_PATH,
     START_PATH,
@@ -258,7 +259,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
             data = decode_state(state)
         except (ValueError, UnicodeError):
             return False
-        pending = self.hass.data.get(DOMAIN, {}).get(DATA_FLOW_TOKENS, {}).get(self.flow_id)
+        pending = flow_pending(self.hass, self.flow_id)
         expected = pending[0] if isinstance(pending, tuple) else pending
         return (isinstance(data, dict) and data.get("fid") == self.flow_id and isinstance(expected, str)
                 and hmac.compare_digest(expected.encode(), str(data.get("s", "")).encode()))
@@ -306,9 +307,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     def _new_state(self) -> str | None:
         """Erzeugt den ``state``; None, wenn HA seine eigene Adresse nicht kennt."""
         token = secrets.token_urlsafe(16)
-        self.hass.data.setdefault(DOMAIN, {}).setdefault(DATA_FLOW_TOKENS, {})[
-            self.flow_id
-        ] = (token, LOGIN_LANGUAGES[self._region])
+        register_flow_token(self.hass, self.flow_id, token, LOGIN_LANGUAGES[self._region])
         try:
             base = get_url(self.hass, allow_external=True, allow_internal=True)
         except NoURLAvailableError:
@@ -445,6 +444,5 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         und Beanspruchung in ``hass.data`` liegen.
         """
         daten = self.hass.data.get(DOMAIN, {})
-        daten.get(DATA_FLOW_TOKENS, {}).pop(self.flow_id, None)
-        daten.get(DATA_FLOW_STARTS, {}).pop(self.flow_id, None)
+        forget_flow(self.hass, self.flow_id)
         daten.get(DATA_FLOW_FINISHING, set()).discard(self.flow_id)
