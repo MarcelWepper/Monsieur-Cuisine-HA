@@ -6,6 +6,8 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+## [2.9.0] – 2026-12-21
+
 ### Security
 - **Sync address (H011):** the connector token goes only to the project's own Cloud Functions host
   (`*.cloudfunctions.net`, https, port 443) or a local emulator. A saved foreign address is replaced
@@ -20,6 +22,9 @@ affiliated with Lidl, SilverCrest or Tecpal.
   guesses. The CLI writes its secrets file with mode `0600`.
 - **CI (H016):** third-party actions are pinned to commit SHAs, workflows default to read-only
   permissions, Dependabot keeps both current.
+
+### Fixed
+- **Amount of a free shopping item:** the shopping list now declares that it accepts a description, so `todo.add_item` with `description` (used as the amount) works. In 2.8.0 Home Assistant refused it with `Entity does not support setting field: description`.
 
 ## [2.8.0] – 2026-12-21
 
