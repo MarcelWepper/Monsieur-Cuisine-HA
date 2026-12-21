@@ -1,6 +1,6 @@
 # H016 CI and dependency supply chain
 
-Status: implemented and tested locally, not yet merged (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 8.
+Status: merged in pull request 9 and released in 2.9.0 (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 8.
 
 ## Scope
 

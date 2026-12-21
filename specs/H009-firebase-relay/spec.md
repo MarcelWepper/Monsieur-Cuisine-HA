@@ -1,6 +1,6 @@
 # H009 Firebase sync, IHateCooking relay and device sharing
 
-Status: draft, written after the fact from code, CHANGELOG 2.7.0 and the existing tests. Linked IHateCooking specs: 027-hacs-review (T-045, T-056), 032-spec-ci (T-058), 005-bridge, 009-ha-devices, 019-ha-standalone.
+Status: shipped; the spec was written after the fact from code, CHANGELOG 2.7.0 and the existing tests. Linked IHateCooking specs: 027-hacs-review (T-045, T-056), 032-spec-ci (T-058), 005-bridge, 009-ha-devices, 019-ha-standalone.
 
 ## Scope
 

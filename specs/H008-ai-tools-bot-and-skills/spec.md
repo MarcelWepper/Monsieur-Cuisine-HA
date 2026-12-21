@@ -1,6 +1,6 @@
 # H008 AI tools, cooking bot and skills
 
-Status: draft, written after the fact. Linked: IHateCooking specs 004-chat and 034-qwen-chat (app side, out of scope here).
+Status: shipped; the spec was written after the fact. Linked: IHateCooking specs 004-chat and 034-qwen-chat (app side, out of scope here).
 
 ## Scope
 

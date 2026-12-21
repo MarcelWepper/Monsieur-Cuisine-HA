@@ -18,7 +18,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - [x] AGENTS.md open work item 3 was corrected on 2026-12-21: only `dependency-transparency` is `todo`, the rest is done as `quality_scale.yaml` and `tests/test_quality_scale.py` say.
 - [x] The 95 % coverage gate, hassfest and HACS passed in CI on pull request 3 (2026-12-21): jobs `pytest-homeassistant (95 % coverage)`, `hassfest`, `hacs`, `specs`, `recipe-panel` and `HA relay browser acceptance` all green after pinning `habluetooth==7.3.0`.
 - [x] `tests/ha_runtime_smoke.py` ran on 2026-12-21: 16 tests, OK.
-- [x] `tests/full_ui_browser.cjs` added to the CI job `recipe-panel` on 2026-12-21 (Chromium only on the runner; the test skips WebKit when it is not installed). Unproven until a CI run.
+- [x] `tests/full_ui_browser.cjs` added to the CI job `recipe-panel` on 2026-12-21 (Chromium only on the runner; the test skips WebKit when it is not installed). It passed on pull request 3 (H008).
 - [x] `tools/real_ha_playwright.py` passed 11 of 11 checks locally on 2026-12-21 (after installing `playwright==1.58.0`, `av==19.0.2` into `.havenv` with Marcel's yes). It also runs in the CI job `relay-browser`.
 
 ## Files
