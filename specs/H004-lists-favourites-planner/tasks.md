@@ -12,7 +12,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Test bodies read
 
-2026-12-21, assertions read: `tests_ha/test_planner.py` (add, move and remove build the documented calls; too far and too old days raise `planner_write_failed`), `tests/test_plan_list_roundtrip.py` (events per local day, 30-day chunks, DST fold), `tests/test_encrypted_bookmarks.py` (favourites view, memberships, re-add after `forceDelete`). Not read in full: `tests/test_client_planner.py`, `tests/test_account.py`.
+2026-12-21, assertions read: `tests_ha/test_planner.py` (add, move and remove build the documented calls; too far and too old days raise `planner_write_failed`), `tests/test_plan_list_roundtrip.py` (events per local day, 30-day chunks, DST fold), `tests/test_encrypted_bookmarks.py` (favourites view, memberships, re-add after `forceDelete`). Not read in full: `tests/test_account.py`.
 
 ## Open gaps
 

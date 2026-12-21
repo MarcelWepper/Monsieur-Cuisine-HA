@@ -57,3 +57,17 @@ async def test_connect_needs_an_admin(
         result = await client.receive_json()
     assert result["error"]["code"] == "unauthorized"
     sync.assert_not_awaited()
+
+
+async def test_connect_replaces_a_refused_saved_address_with_the_default(
+    hass: HomeAssistant, config_entry, mock_cloud, hass_ws_client
+) -> None:
+    client = await _client(hass, config_entry, hass_ws_client)
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, "firebase_sync_url": "https://evil.example/haSyncDelta"})
+    with patch(SYNC, AsyncMock()) as sync, patch.object(hass.config_entries, "async_schedule_reload"):
+        await client.send_json_auto_id({"type": COMMAND, "token": TOKEN})
+        result = await client.receive_json()
+    assert result["success"]
+    assert sync.await_args.args[2] == DEFAULT_SYNC_URL
+    assert config_entry.options["firebase_sync_url"] == DEFAULT_SYNC_URL

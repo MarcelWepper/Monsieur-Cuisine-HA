@@ -618,7 +618,7 @@
         },
         "image_url": {
           "name": "Bild-URL",
-          "description": "HTTP- oder HTTPS-URL des Bildes (LAN-Adressen erlaubt, max. 15 MB)."
+          "description": "Öffentliche HTTP- oder HTTPS-URL des Bildes (max. 15 MB). Adressen im Heimnetz werden abgelehnt; für lokale Dateien den Dateipfad nutzen."
         },
         "ai_generated": {
           "name": "KI-generiertes Bild",
@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking-Relay",
-        "description": "Erlaubt der verbundenen IHateCooking-App, den ausgewählten Agenten zu verwenden, Rezepte auf dem Smart zu öffnen und freigegebene Geräte unter dem angegebenen Home-Assistant-Konto zu steuern.",
+        "description": "Erlaubt der verbundenen IHateCooking-App, den ausgewählten Agenten zu verwenden, Rezepte auf dem Smart zu öffnen und freigegebene Geräte unter dem angegebenen Home-Assistant-Konto zu steuern. Jede Person im IHateCooking-Haushalt, die einen Auftrag anlegen kann, handelt mit den Rechten dieses Kontos: Gib ihm so wenige Entitäten wie möglich.",
         "data": {
           "relay_enabled": "Relay aktivieren",
           "relay_agent": "Konversationsagent",
@@ -975,6 +975,10 @@
     "smart_not_paired": {
       "title": "Monsieur Cuisine Smart koppeln",
       "description": "Der Smart **{device}** im Konto {account} ist noch nicht mit Home Assistant gekoppelt. Ohne Kopplung bleibt er unter Umständen offline in der Monsieur-Cuisine-Cloud, obwohl sein WLAN verbunden ist. Dann kommt kein Live-Kochstatus an, und Rezepte lassen sich nicht auf ihm öffnen.\n\n1. Öffne am Smart **Einstellungen → Verbindungen**. Ein QR-Code erscheint.\n2. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Monsieur Cuisine Cloud → Konfigurieren**.\n3. Öffne den Scan-Link und fotografiere den QR-Code (oder scanne ihn live), oder füge den QR-Text ein. Der Code läuft nach kurzer Zeit ab.\n\nDieser Hinweis verschwindet, sobald der Smart gekoppelt ist."
+    },
+    "sync_url_refused": {
+      "title": "Die gespeicherte Sync-Adresse wurde abgelehnt",
+      "description": "Die für das Konto {account} gespeicherte Firebase-Sync-Adresse ist kein erlaubter Host, deshalb wird nichts dorthin gesendet. Erlaubt ist nur die Cloud-Functions-Adresse des Projekts (`*.cloudfunctions.net`, HTTPS), weil der Connector-Token dorthin geht.\n\nÖffne **Einstellungen → Geräte & Dienste → Monsieur Cuisine Cloud → Konfigurieren** und lösche die Adresse oder trage die aus der IHateCooking-App ein. Dieser Hinweis verschwindet, sobald die Adresse gültig oder leer ist."
     }
   },
   "selector": {

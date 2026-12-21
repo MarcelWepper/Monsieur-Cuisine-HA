@@ -1,6 +1,6 @@
 # H003 Recipes: panel, editor, cover, import and Lidl export
 
-Status: draft, written after the fact. Linked: IHateCooking spec 006-recipes (app side).
+Status: shipped; the spec was written after the fact. Linked: IHateCooking spec 006-recipes (app side).
 
 ## Scope
 
@@ -41,7 +41,7 @@ Lists and planner (H004), shopping (H005), machine steps in the cooking page (H0
 - FR-01 A web recipe is imported by link into a preview and saved as draft or privately. Link fetching refuses non-public addresses and handles redirects and errors.
 - FR-02 The translator turns recipe text into machine programme chains (time, temperature, speed, reverse, turbo, scale), warns where it rounds or cannot, and gives amounts with spoons their own text step before the programme.
 - FR-03 A private recipe without a cover gets a generated cover without a title in both sizes (1560x945, 780x473). Own photos stay untouched.
-- FR-04 `set_recipe_cover` is admin only, reads an allowed path or a URL, crops and resizes to both sizes and keeps list memberships.
+- FR-04 `set_recipe_cover` is admin only, reads an allowed path or a public URL (private and local addresses and redirects to them are refused, H012), crops and resizes to both sizes and keeps list memberships.
 - FR-05 The recipe editor reads and saves with a verified round trip and refuses a rewrite that would lose content.
 - FR-06 Recipe text from the cloud is unescaped wherever it is read.
 - FR-07 Actions for agents run the same panel commands as the panel.

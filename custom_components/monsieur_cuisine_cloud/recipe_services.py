@@ -20,6 +20,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, DOMAIN, SERVICE_SYNC_FIREBASE
+from .recipe_fetch import fetch_public_bytes
 from .cover_image import render_cover
 
 MAX_COVER_DOWNLOAD_BYTES = 15 * 1024 * 1024
@@ -193,25 +194,11 @@ def _read_local_cover(path: str) -> bytes:
 
 
 async def _download_cover(hass: HomeAssistant, url: str) -> bytes:
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
-    session = async_get_clientsession(hass)
-    timeout = aiohttp.ClientTimeout(total=20)
-    try:
-        async with session.get(url, timeout=timeout) as resp:
-            if resp.status != 200:
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
-            chunks = bytearray()
-            async for chunk in resp.content.iter_chunked(65536):
-                chunks.extend(chunk)
-                if len(chunks) > MAX_COVER_DOWNLOAD_BYTES:
-                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed")
-            return bytes(chunks)
-    except HomeAssistantError:
-        raise
-    except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed") from err
+    """Fetch the cover from a public address only (H012): no private target, checked redirects, size cap."""
+    body, _charset = await fetch_public_bytes(
+        hass, url, limit=MAX_COVER_DOWNLOAD_BYTES,
+        unavailable="cover_download_failed", not_public="cover_download_failed", too_large="cover_download_failed")
+    return body
 
 
 async def _set_cover(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:

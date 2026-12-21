@@ -1,6 +1,6 @@
 # H004 Recipe lists, favourites and weekly planner
 
-Status: draft, written after the fact. Linked: docs/WEB-API-BOOKMARKS.md
+Status: shipped; the spec was written after the fact. Linked: docs/WEB-API-BOOKMARKS.md
 
 ## Scope
 
@@ -24,11 +24,11 @@ Independent test: `tests/test_client_planner.py`, `tests_ha/test_planner.py`, `t
 
 - A route the cloud refuses is not asked again for ten minutes (FR-04).
 - The planner keeps the local day across daylight saving time and chunk boundaries (FR-06).
-- Planner writes are documented from the website's JS and were not verified live on `mc-api` (AGENTS.md).
+- `get_weekly_planner` lists today up to, not including, today + 30 days. A later entry exists in the cloud and the calendar but has no visible entry id until the window reaches it (tasks.md).
 
 ## Out of scope
 
-Shopping (H005). Planner writes were not verified live on `mc-api` at 1.15.0 (AGENTS.md): this spec does not claim a live result.
+Shopping (H005).
 
 ## Requirements
 
@@ -43,4 +43,4 @@ Shopping (H005). Planner writes were not verified live on `mc-api` at 1.15.0 (AG
 ## Success criteria
 
 - SC-01 Request bodies and day-window rejection are shown without a live cloud (FR-05).
-- SC-02 Live verification of planner writes is open (see state).
+- SC-02 Planner add, move and remove work live on `mc-api` (verified on 2026-12-21, see tasks.md).

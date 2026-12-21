@@ -156,30 +156,9 @@ async def test_recipe_services_and_panel_error_branches(hass: HomeAssistant, con
     with pytest.raises(ValueError):
         _read_local_cover(str(big))
 
-    # _download_cover invalid scheme + non-200 + ClientError
+    # _download_cover: invalid scheme refused (the real guard runs, nothing is fetched)
     with pytest.raises(HomeAssistantError):
         await _download_cover(hass, "ftp://example.com/a.jpg")
-
-    class _BadResp:
-        def __init__(self, status: int) -> None:
-            self.status = status
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-    fake_sess = MagicMock()
-    fake_sess.get.return_value = _BadResp(404)
-    with patch("custom_components.monsieur_cuisine_cloud.recipe_services.async_get_clientsession", return_value=fake_sess):
-        with pytest.raises(HomeAssistantError):
-            await _download_cover(hass, "https://example.com/missing.jpg")
-
-    fake_sess.get.side_effect = aiohttp.ClientError("down")
-    with patch("custom_components.monsieur_cuisine_cloud.recipe_services.async_get_clientsession", return_value=fake_sess):
-        with pytest.raises(HomeAssistantError):
-            await _download_cover(hass, "https://example.com/down.jpg")
 
     # set_recipe_cover with neither path nor url -> ServiceValidationError
     with pytest.raises(ServiceValidationError):

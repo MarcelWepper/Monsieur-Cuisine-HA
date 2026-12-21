@@ -618,7 +618,7 @@
         },
         "image_url": {
           "name": "Image URL",
-          "description": "HTTP or HTTPS URL of the image (LAN addresses allowed, up to 15 MB)."
+          "description": "Public HTTP or HTTPS URL of the image (up to 15 MB). Addresses in the home network are refused; use the image file path for local files."
         },
         "ai_generated": {
           "name": "AI-generated image",
@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking relay",
-        "description": "Allow the connected IHateCooking app to use the selected agent, open recipes on the Smart and control approved devices using the selected Home Assistant account.",
+        "description": "Allow the connected IHateCooking app to use the selected agent, open recipes on the Smart and control approved devices using the selected Home Assistant account. Everyone in the IHateCooking household who can queue a job acts with this account's permissions: give it the smallest possible set of entities.",
         "data": {
           "relay_enabled": "Enable relay",
           "relay_agent": "Conversation agent",
@@ -943,6 +943,10 @@
     "smart_not_paired": {
       "title": "Pair your Monsieur Cuisine Smart",
       "description": "The Smart **{device}** of account {account} is not paired with Home Assistant yet. Without pairing it may stay off the Monsieur Cuisine cloud even while its Wi-Fi is connected, so no live cooking status arrives, and recipes cannot be opened on it.\n\n1. On the Smart, open **Settings → Connections**. A QR code appears.\n2. In Home Assistant, open **Settings → Devices & services → Monsieur Cuisine Cloud → Configure**.\n3. Open the scan link and take a photo of the QR code (or scan it live), or paste the QR text. The code expires after a short time.\n\nThis notice disappears once the Smart is paired."
+    },
+    "sync_url_refused": {
+      "title": "The saved sync address was refused",
+      "description": "The Firebase sync address saved for account {account} is not an allowed host, so nothing is sent to it. Only the project's Cloud Functions address (`*.cloudfunctions.net`, HTTPS) is accepted, because the connector token goes there.\n\nOpen **Settings → Devices & services → Monsieur Cuisine Cloud → Configure** and clear the address or enter the one from the IHateCooking app. This notice disappears when the address is valid or empty."
     }
   },
   "selector": {

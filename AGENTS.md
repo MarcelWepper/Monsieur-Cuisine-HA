@@ -48,7 +48,8 @@ tools/browser_tests.sh
 
 1. Run the full test suite above (mandatory before every push / `Z` or `X` bump).
 2. Bump `version` in `manifest.json` and add a `CHANGELOG.md` entry at the top.
-3. Commit and push to `main`. Wait for the Tests, hassfest and HACS checks to pass.
+3. Merge the change into `main` through a pull request (see *Spec branches and pull requests*).
+   Wait for the Tests, hassfest and HACS checks to pass on `main`.
 4. Tag `vZ.X.Y` and push the tag. The Release workflow checks that the tag matches the
    manifest and uses the CHANGELOG section as release notes.
 5. Install on Marcel's Home Assistant: Marketplace (HACS) repository id `1491353449`,
@@ -82,8 +83,8 @@ tools/browser_tests.sh
     `pairing.js` extracts `min(G, B)` + contrast stretch, 3×3 box blur, and multi-scale
     full-frame decoding. **Verified live on iPhone 2026-12-10 (`ha-monsieur-cuisine` paired).**
 - **Opening a recipe on the Smart.** Works for private recipes. Since `0.8.0`/`0.8.1`,
-  `send_recipe` with `private: true` (and no `private_cover`) auto-generates a dark cover
-  (`#223843`) with centred white recipe title text at 1560×945 and 780×473, so
+  `send_recipe` with `private: true` (and no `private_cover`) auto-generates a plain dark cover
+  (`#223843`, no title since 1.14.0) at 1560×945 and 780×473, so
   `send_recipe(private=true)` + `open_recipe_on_smart` works in two calls.
 - **Recipe lists and favourites.** The plain bookmark routes are refused on `mc-api.tecpal.com`;
   the companion app's **encrypted** routes work (`_request_encrypted`, see
@@ -92,7 +93,7 @@ tools/browser_tests.sh
   `listId 0`). Removing from the favourites uses `forceDelete`, which empties **every** list; since
   1.3.1 `remove_recipes_from_list` re-adds the recipe's other lists right after.
 - **Sidebar panel (`www/recipes.js`, `recipe_panel.py`).** Tabs: Recipes, Favourites, Shopping,
-  Planner. The Favourites tab has list tiles (cover collage from `coverPhoto`), recipe cards, and
+  Planner, Bot. The Favourites tab has list tiles (cover collage from `coverPhoto`), recipe cards, and
   one chip per list (`role=checkbox`, `aria-checked`; never `aria-pressed`, which marks the search
   result rows). Own recipes get **Change photo** (panel command `cover`: read the own recipe,
   `recipe_from_api` → `build_payload`, upload both sizes, `update_recipe`).
@@ -117,8 +118,8 @@ tools/browser_tests.sh
   api/v1/users/shoppingList/recipes` with **one** object `{recipeId, servingSizeId}` per request,
   the serving size id as text. The website's `api/v2/...` array is not routed on `mc-api`.
   **Own recipes are refused** ("Recipe serving size not found"); the website has no button for
-  them either. Free items go to `api/v1/users/shoppingList/customItems` (`{name, amount}`, not
-  tried).
+  them either. Free items go to `api/v1/users/shoppingList/customItems` (`{name, amount}`);
+  add, tick and delete verified live on 2026-12-21.
 - **Ingredient names.** Catalogue recipes name their ingredients only for requests with
   `device-type: web`; the rows are in `servingSizes[].ingredients`, `ingredientGroups` holds
   headings.
@@ -138,7 +139,7 @@ tools/browser_tests.sh
   `chat_delete`): store `monsieur_cuisine_cloud.chats` keyed by user id; `chat._converse` wraps
   `conversation.async_converse` (patch it in tests: the HA harness has no `hassil`). A chat older than
   4 minutes is sent with `extra_system_prompt` holding its last 20 messages.
-- **Weekly planner writes (1.15.0, not yet verified live on `mc-api`).** Website JS routes:
+- **Weekly planner writes (1.15.0, add, move and remove verified live on `mc-api` on 2026-12-21).** Website JS routes:
   `POST api/v1/users/weeklyPlanner` with `{"recipeId": int, "plannedTime": "YYYY-MM-DD 00:00:00"}`;
   move via `PATCH api/v1/users/weeklyPlanner` with `[{"id": entry_id, "plannedTime": "YYYY-MM-DD 00:00:00", "status": true}]`;
   remove via the same `PATCH` with `[{"id": entry_id, "status": false}]`. `id` is the planner entry
@@ -148,7 +149,7 @@ tools/browser_tests.sh
   `move_planned`/`remove_planned` (in the `shopping` tier).
 - **Recipe cover action (1.15.0, `cover_image.py`, `set_recipe_cover`).** Admin-only action that
   reads `image_path` (checked via `hass.config.is_allowed_path`, max 15 MB) or downloads `image_url`
-  (http/https, LAN allowed, 20 s timeout, max 15 MB), centre-crops and resizes via Pillow to
+  (public http/https only, no private targets or blind redirects since H012, 20 s timeout, max 15 MB), centre-crops and resizes via Pillow to
   1560×945 and 780×473 (quality 88 down to 60 if > 2.8M base64 chars), and delegates to the panel's
   `cover` action (keeping `recipe_id` and list memberships).
   Options (all under **Configure**): `ai_tools`, `ai_access` (read | shopping | full, tool sets in

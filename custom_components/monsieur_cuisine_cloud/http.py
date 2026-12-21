@@ -26,6 +26,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 
+from .flow_tokens import pending as flow_pending, wrong_token as flow_wrong_token
 from .const import (
     CONF_WAKE,
     CALLBACK_PATH,
@@ -175,14 +176,14 @@ class McCallbackView(HomeAssistantView):
             _LOGGER.warning("MC-Callback: state nicht dekodierbar")
             return _page(browser_language, "invalid")
 
-        tokens = hass.data.get(DOMAIN, {}).get(DATA_FLOW_TOKENS, {})
-        pending = tokens.get(flow_id)
+        pending = flow_pending(hass, flow_id)
         if isinstance(pending, tuple):
             expected_token, language = pending
         else:
             expected_token, language = pending, browser_language
         if not isinstance(expected_token, str) or not hmac.compare_digest(
                 expected_token.encode(), str(token or "").encode()):
+            flow_wrong_token(hass, flow_id)
             return _page(browser_language, "expired")
         if not code:
             return _page(language, "missing")
@@ -344,11 +345,12 @@ class McStartView(HomeAssistantView):
         token = request.query.get("s", "")
         browser_language = request.headers.get("Accept-Language", "de").split(",", 1)[0].strip()
         data = hass.data.get(DOMAIN, {})
-        pending = data.get(DATA_FLOW_TOKENS, {}).get(flow_id)
+        pending = flow_pending(hass, flow_id)
         expected, language = pending if isinstance(pending, tuple) else (pending, browser_language)
         lidl_url = data.get(DATA_FLOW_STARTS, {}).get(flow_id)
         if (not isinstance(expected, str) or not lidl_url
                 or not hmac.compare_digest(expected.encode(), token.encode())):
+            flow_wrong_token(hass, flow_id)
             return _page(browser_language, "expired")
         mobile = bool(_MOBILE_UA.search(request.headers.get("User-Agent", "")))
         _LOGGER.debug("MC-Start: mobile=%s", mobile)

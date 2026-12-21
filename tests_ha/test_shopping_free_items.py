@@ -84,3 +84,16 @@ async def test_the_local_kitchen_adds_ticks_and_deletes_a_free_item(hass: HomeAs
     assert (await client.get_shopping_list())["shoppingListCustomItems"] == []
     with pytest.raises(McApiError):
         await client.add_custom_item("   ")
+
+
+async def test_todo_add_item_accepts_the_amount_as_description(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_cloud
+) -> None:
+    """Home Assistant refuses `description` unless the entity declares SET_DESCRIPTION_ON_ITEM (seen live on 2.8.0)."""
+    entity = await _todo(hass, config_entry)
+    assert entity.supported_features & TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+    with patch(f"{BASE}.add_custom_item", AsyncMock()) as add:
+        await hass.services.async_call(
+            "todo", "add_item",
+            {"entity_id": entity.entity_id, "item": "Eier", "description": "6"}, blocking=True)
+        add.assert_awaited_once_with("Eier", "6")

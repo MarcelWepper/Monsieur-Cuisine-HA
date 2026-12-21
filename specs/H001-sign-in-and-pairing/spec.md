@@ -1,6 +1,6 @@
 # H001 Lidl sign-in, account lifecycle and Smart pairing
 
-Status: draft, written after the fact. Linked: IHateCooking spec 003-distribution; HACS spec 027.
+Status: shipped; the spec was written after the fact. Linked: IHateCooking spec 003-distribution; HACS spec 027.
 
 ## Scope
 

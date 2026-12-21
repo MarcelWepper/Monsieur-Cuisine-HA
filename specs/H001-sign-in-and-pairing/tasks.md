@@ -14,7 +14,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Test bodies read
 
-2026-12-21, assertions read: `tests/test_redeem_once.py` (one redeem with concurrent drivers, one entry after two finishes, no retry after a failure), `tests/test_smart_requests.py` (pairing binds only the two identities, only the current request completes, rejection note repeats no credential), `tests/test_jwt_refresh.py` (401 is `McAuthError`, 503 is `McApiError` and not a reauth), `tests/test_authorize_url.py` (fixed redirect URI, S256 PKCE, nonce, prompt). Not read in full: `tests/test_callback_flow.py`, `tests/test_reauth.py`, `tests/test_paste.py`.
+2026-12-21, assertions read: `tests/test_redeem_once.py` (one redeem with concurrent drivers, one entry after two finishes, no retry after a failure), `tests/test_smart_requests.py` (pairing binds only the two identities, only the current request completes, rejection note repeats no credential), `tests/test_jwt_refresh.py` (401 is `McAuthError`, 503 is `McApiError` and not a reauth), `tests/test_authorize_url.py` (fixed redirect URI, S256 PKCE, nonce, prompt). Not read in full: `tests/test_reauth.py`, `tests/test_paste.py`.
 
 ## Open gaps
 

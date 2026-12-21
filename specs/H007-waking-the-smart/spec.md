@@ -1,6 +1,6 @@
 # H007 Waking a sleeping Smart
 
-Status: draft, written after the fact. Linked: HACS spec 027.
+Status: shipped; the spec was written after the fact. Linked: HACS spec 027.
 
 ## Scope
 

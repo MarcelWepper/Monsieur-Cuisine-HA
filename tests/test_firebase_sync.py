@@ -136,6 +136,36 @@ def test_token_and_url_validation() -> None:
     assert FS.validate_sync_url("") is False
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.test/haSyncDelta",
+        "https://192.168.1.50/haSyncDelta",
+        "https://[::1]/haSyncDelta",
+        "https://host.cloudfunctions.net.evil.example/haSyncDelta",
+        "https://evilcloudfunctions.net/haSyncDelta",
+        "https://cloudfunctions.net/haSyncDelta",
+        "https://good.cloudfunctions.net@evil.example/haSyncDelta",
+        "https://user:pw@good.cloudfunctions.net/haSyncDelta",
+        "https://good.cloudfunctions.net:8443/haSyncDelta",
+        "https://good.cloudfunctions.net:notaport/haSyncDelta",
+        "http://good.cloudfunctions.net/haSyncDelta",
+        "http://localhost.evil.example/haSyncDelta",
+    ],
+)
+def test_a_foreign_host_never_receives_the_connector_token(url: str) -> None:
+    assert FS.validate_sync_url(url) is False
+    with pytest.raises(ValueError):
+        FS.FirebaseSyncAdapter(None, url, "hh.conn.secret")
+
+
+def test_the_project_host_and_the_emulator_are_accepted() -> None:
+    assert FS.validate_sync_url(FS.DEFAULT_SYNC_URL) is True
+    assert FS.validate_sync_url("https://Europe-West3-Demo.CloudFunctions.net:443/haSyncDelta") is True
+    assert FS.validate_sync_url("http://127.0.0.1:5001/p/europe-west3/haSyncDelta") is True
+    assert FS.validate_sync_url("http://localhost:5001/haSyncDelta") is True
+
+
 def test_recipe_roundtrip_ha_to_firebase_and_back() -> None:
     ha_recipe = {
         "id": 1042,
@@ -332,7 +362,7 @@ def test_auth_error_never_leaks_bearer_token() -> None:
         secret = "SUPER_SECRET_RAW_VALUE_999"
         token = f"hh1.conn1.{secret}"
         session = _FakeSession([_FakeResponse(401, {"error": "unauthorized"})])
-        adapter = FS.FirebaseSyncAdapter(session, "https://example.com/haSyncDelta", token)
+        adapter = FS.FirebaseSyncAdapter(session, "https://demo.cloudfunctions.net/haSyncDelta", token)
         with pytest.raises(FS.FirebaseAuthError) as exc_info:
             await adapter.sync(store)
         assert secret not in str(exc_info.value)
@@ -352,7 +382,7 @@ def test_chunked_push_respects_zod_batch_limits() -> None:
             _FakeResponse(200, {"serverTimeMs": server_now, "syncMode": "local_primary", "accepted": {"recipes": 100}, "pull": {}}),
             _FakeResponse(200, {"serverTimeMs": server_now + 1, "syncMode": "local_primary", "accepted": {"recipes": 5}, "pull": {}}),
         ])
-        adapter = FS.FirebaseSyncAdapter(session, "https://example.com/haSyncDelta", "hh.c.sec")
+        adapter = FS.FirebaseSyncAdapter(session, "https://demo.cloudfunctions.net/haSyncDelta", "hh.c.sec")
         res = await adapter.sync(store)
         assert len(session.calls) == 2
         assert len(session.calls[0]["json"]["push"]["recipes"]) == 100
