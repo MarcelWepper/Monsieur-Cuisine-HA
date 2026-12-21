@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from types import SimpleNamespace
 from typing import Any
@@ -17,6 +18,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .chat import chat_command
 from .const import (
     ATTR_CONNECT_IF_NEEDED,
+    ATTR_DRY_RUN,
+    ATTR_RECIPE,
     ATTR_RECIPE_ID,
     CONF_RELAY_AGENT,
     CONF_RELAY_ENABLED,
@@ -27,6 +30,7 @@ from .const import (
     CONF_SWITCHABLE_DEVICES,
     DOMAIN,
     SERVICE_OPEN_RECIPE,
+    SERVICE_SEND_RECIPE,
 )
 from .device_switch import _SERVICE, SwitchRefused, refusal
 from .recipe_services import ATTR_CONFIG_ENTRY_ID
@@ -167,6 +171,52 @@ async def _open_on_smart(
     return "sent"
 
 
+async def _preview_recipe(
+    hass: HomeAssistant, entry: McConfigEntry, context: Context, job: dict[str, Any],
+) -> str:
+    recipe = job.get("recipe")
+    if not isinstance(recipe, dict):
+        raise FirebaseRelayError("Conversion request without a recipe")
+    result = await hass.services.async_call(
+        DOMAIN, SERVICE_SEND_RECIPE,
+        {ATTR_RECIPE: recipe, ATTR_DRY_RUN: True, ATTR_CONFIG_ENTRY_ID: entry.entry_id},
+        blocking=True, context=context, return_response=True,
+    )
+    if result is None:
+        raise FirebaseRelayError("Missing recipe conversion result")
+    return json.dumps({"steps": result["steps"], "instructions": result.get("preview", "")}, ensure_ascii=False)
+
+
+async def _linked_recipe_for_app(
+    hass: HomeAssistant, entry: McConfigEntry, user: User, job: dict[str, Any],
+) -> str:
+    from .lidl_export import linked_id
+    from .recipe_panel import account_allowed
+
+    recipe_id = job.get("firebaseRecipeId")
+    if not isinstance(recipe_id, str) or not recipe_id:
+        raise FirebaseRelayError("Missing app recipe ID")
+    if not account_allowed(hass, user, entry.entry_id, POLICY_CONTROL):
+        raise SwitchRefused("not_allowed")
+    store = entry.runtime_data.get("store")
+    account = entry.runtime_data.get("account")
+    if store is None or account is None:
+        raise SwitchRefused("no_home_assistant")
+
+    # The account refresh already syncs Firebase and exports recipes. Sharing that
+    # path prevents the relay and scheduled sync from creating separate copies.
+    await account.async_request_refresh()
+    async with store._lock:
+        recipes = (await store._ensure())["recipes"]
+        for recipe in recipes.values():
+            if recipe.get("firebaseId") == recipe_id:
+                remote_id = linked_id(recipe)
+                if remote_id and (recipe.get("lidlExportedMs") or recipe.get("lidlExportedMs") is None):
+                    return str(remote_id)
+                break
+    raise SwitchRefused("recipe_not_synced")
+
+
 async def _handle_job(
     hass: HomeAssistant,
     entry: McConfigEntry,
@@ -197,14 +247,19 @@ async def _handle_job(
             body = {"action": "complete", "jobId": job_id, "error": "failed"}
         await _post(session, endpoint, token, body)
         return
-    if job.get("kind") == "open_recipe":
+    if job.get("kind") in {"open_recipe", "preview_recipe", "link_recipe"}:
         try:
-            result = await _open_on_smart(hass, entry, context, job)
+            if job["kind"] == "open_recipe":
+                result = await _open_on_smart(hass, entry, context, job)
+            elif job["kind"] == "preview_recipe":
+                result = await _preview_recipe(hass, entry, context, job)
+            else:
+                result = await _linked_recipe_for_app(hass, entry, user, job)
             body = {"action": "complete", "jobId": job_id, "text": result}
         except asyncio.CancelledError:
             raise
         except Exception as err:
-            _LOGGER.warning("Opening a recipe for the app failed (%s)", type(err).__name__)
+            _LOGGER.warning("Processing a recipe for the app failed (%s)", type(err).__name__)
             # The key says why (pair_first, connection_unconfirmed, ...); the app words it.
             reason = str(getattr(err, "translation_key", None) or "failed")[:100]
             body = {"action": "complete", "jobId": job_id, "error": reason}
