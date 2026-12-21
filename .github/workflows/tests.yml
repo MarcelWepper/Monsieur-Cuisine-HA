@@ -68,6 +68,7 @@ jobs:
       - name: Install the Home Assistant test harness
         run: >-
           pip install pytest-homeassistant-custom-component==0.13.375 pytest-cov grpcio cryptography
+          habluetooth==7.3.0
           gazetteer-matcher==1.1.0 hassil==3.12.1 home-assistant-intents==2026.10.6
       - name: Setup, unload, diagnostics and config flow in Home Assistant (95 % coverage)
         run: python -m pytest tests_ha -q -o asyncio_mode=auto --cov=custom_components.monsieur_cuisine_cloud --cov-fail-under=95
