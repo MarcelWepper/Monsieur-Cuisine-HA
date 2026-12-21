@@ -6,6 +6,18 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+## [2.8.0] – 2026-12-21
+
+### Added
+- **Free shopping items:** you can add an item that is not from a recipe to the account's shopping
+  list with the to-do list's own "add item" (`todo.add_item`): the title is the name, the description
+  the amount. You can tick and delete it as before. The local kitchen does the same.
+
+### Changed
+- The planner (add, move, remove) was checked live against the Monsieur Cuisine cloud.
+- Development: the integration is specified in `specs/` (Spec Kit, H001-H010) with a requirement-to-test
+  check in CI, test names are English, and the Home Assistant test job pins `habluetooth==7.3.0`.
+
 ## [2.7.0] – 2026-12-20
 
 ### Added
