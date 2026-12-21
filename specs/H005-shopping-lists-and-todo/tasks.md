@@ -8,6 +8,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - [x] FR-04 `tests/test_account.py`
 - [x] FR-05 `tests_ha/test_cov_init_coord_entities.py::test_coordinator_live_sensors_todo_calendar_and_wake` (the to-do entity is updated and deleted, unknown uid and renamed item are refused).
 
+- [x] FR-06 `tests_ha/test_shopping_free_items.py` (client route and body, create through the to-do entity, empty name and failed write refused).
+
 ## Test bodies read
 
 2026-12-21, assertions read: `tests/test_local_list.py` (equal ingredients add up and a recipe counts once, no-number amounts stay apart, g to kg, scaling), `tests/test_shopping_copy.py` (repeat copy keeps identity, update on a changed quantity, missing and colliding ids reported, staples skipped). Not read in full: the Bring! compact-plan tests and the to-do entity test.
@@ -23,5 +25,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - tests/test_shopping_copy.py
 - tests/test_account.py
 - custom_components/monsieur_cuisine_cloud/shopping_sync.py
+- tests_ha/test_shopping_free_items.py
+- custom_components/monsieur_cuisine_cloud/mcbridge/client.py
+- custom_components/monsieur_cuisine_cloud/kitchen_store.py
 - custom_components/monsieur_cuisine_cloud/todo.py
 - custom_components/monsieur_cuisine_cloud/recipe_panel.py

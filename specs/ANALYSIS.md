@@ -18,10 +18,10 @@ Read-only cross-check of the ten drafts (the checks of `/speckit-analyze`, run b
 
 | Spec | FR with a test | FR open | Open gaps |
 |---|---|---|---|
-| H001 | 9 | - | 1 |
+| H001 | 9 | - | 0 |
 | H002 | 7 | - | 0 |
 | H003 | 9 | - | 0 |
-| H004 | 7 | - | 1 |
+| H004 | 7 | - | 0 |
 | H005 | 5 | - | 1 |
 | H006 | 4 | - | 0 |
 | H007 | 5 | - | 0 |

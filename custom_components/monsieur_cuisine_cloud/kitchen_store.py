@@ -301,6 +301,12 @@ class LocalMcClient:
         ]
         return {"shoppingListRecipes": [], "shoppingListCustomItems": custom}
 
+    async def add_custom_item(self, name: str, amount: str = "") -> None:
+        try:
+            await self.store.upsert_shopping_item(name=name, amount=amount)
+        except ValueError as err:
+            raise McApiError(400, 400, str(err)) from err
+
     async def tick_custom_item(self, item_id: Any, ticked: bool) -> None:
         try:
             await self.store.set_shopping_checked(str(item_id), ticked)

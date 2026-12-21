@@ -13,5 +13,8 @@ DRIVER=$("$VENV/bin/python" -c "import pathlib, playwright; print(pathlib.Path(p
 # The tests require("playwright"); the driver package is that module.
 mkdir -p "$VENV/node_modules"
 ln -sfn "$DRIVER/package" "$VENV/node_modules/playwright"
+# Optional local photo of the Smart's QR code (never in the repository); the test skips without it.
+QR_PHOTO="$HOME/.config/mc-dev/qr-test/smart-pairing-expired.jpg"
+[ -f "$QR_PHOTO" ] && export MC_QR_PHOTO="${MC_QR_PHOTO:-$QR_PHOTO}"
 NODE_PATH="$VENV/node_modules" "$DRIVER/node" --test tests/browser_helper.test.mjs \
-  tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs tests/cooking_page_browser.cjs tests/recipe_ingredients_browser.cjs tests/pantry_remix_photo_browser.cjs tests/full_ui_browser.cjs "$@"
+  tests/recipe_panel_browser.cjs tests/kitchen_card_browser.cjs tests/chat_tab_browser.cjs tests/cooking_page_browser.cjs tests/recipe_ingredients_browser.cjs tests/pantry_remix_photo_browser.cjs tests/pairing_photo_browser.cjs tests/full_ui_browser.cjs "$@"
