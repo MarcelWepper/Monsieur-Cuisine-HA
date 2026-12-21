@@ -166,3 +166,20 @@ async def test_finishing_without_a_sign_in_result_aborts(hass: HomeAssistant) ->
     flow.hass, flow.flow_id, flow.handler, flow.context = hass, "flow-x", DOMAIN, {}
     result = await flow.async_step_finish()
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "invalid_auth"
+
+
+async def test_the_sign_in_state_token_has_sixteen_random_bytes(hass: HomeAssistant) -> None:
+    from custom_components.monsieur_cuisine_cloud.config_flow import McConfigFlow
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.internal_url = "http://ha.test:8123"
+    flow = McConfigFlow()
+    flow.hass = hass
+    flow.flow_id = "flow-state"
+    flow._region = "DE"
+    with patch("custom_components.monsieur_cuisine_cloud.config_flow.secrets.token_urlsafe",
+               wraps=__import__("secrets").token_urlsafe) as token:
+        assert flow._new_state()
+    token.assert_called_once_with(16)
+    stored, language = hass.data[DOMAIN]["flow_tokens"]["flow-state"]
+    assert len(stored) == 22 and language == "de-DE"

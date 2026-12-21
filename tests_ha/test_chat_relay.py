@@ -358,3 +358,80 @@ async def test_relay_reconciles_saved_options(hass: HomeAssistant, monkeypatch) 
     assert starts == [AGENT, replacement, AGENT]
     await entry._async_process_on_unload(hass)
     assert not running
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"is_admin": True}, {"is_active": False}, {"system_generated": True}],
+    ids=["admin", "inactive", "system"],
+)
+async def test_relay_runs_only_for_an_active_non_admin_account(
+    hass: HomeAssistant, relay_user, overrides: dict[str, bool]
+) -> None:
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
+    assert await chat_relay._relay_identity(hass, entry) == (relay_user, AGENT)
+
+    for key, value in overrides.items():
+        setattr(relay_user, key, value)
+    assert not chat_relay.eligible_relay_user(relay_user)
+    assert await chat_relay._relay_identity(hass, entry) is None
+
+
+async def test_relay_agent_must_be_a_running_conversation_entity_the_account_may_control(
+    hass: HomeAssistant, relay_user
+) -> None:
+    assert chat_relay.relay_agent_allowed(hass, relay_user, AGENT)
+    assert not chat_relay.relay_agent_allowed(hass, relay_user, "light.kitchen")
+    assert not chat_relay.relay_agent_allowed(hass, relay_user, "conversation.missing")
+    assert not chat_relay.relay_agent_allowed(hass, relay_user, "")
+
+    hass.states.async_set(AGENT, "unavailable")
+    assert not chat_relay.relay_agent_allowed(hass, relay_user, AGENT)
+
+    hass.states.async_set(AGENT, "unknown")
+    relay_user.permissions.check_entity = lambda *_: False
+    assert not chat_relay.relay_agent_allowed(hass, relay_user, AGENT)
+
+
+async def test_relay_polls_with_the_documented_waits_and_pauses_ten_seconds_after_trouble(
+    hass: HomeAssistant, relay_user
+) -> None:
+    assert chat_relay._POLL_WAIT_MS == 25_000
+    assert chat_relay._COOKING_WAIT_MS == 4_000
+    assert chat_relay._TIMEOUT.total == 35
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
+    replies = [FirebaseRelayError("down"), asyncio.CancelledError()]
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    async def post_request(session, endpoint, token, body):
+        assert body["action"] == "poll" and body["waitMs"] == 25_000
+        reply = replies.pop(0)
+        raise reply
+
+    with (
+        patch.object(chat_relay, "_post", new=AsyncMock(side_effect=post_request)),
+        patch.object(chat_relay.asyncio, "sleep", new=fake_sleep),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await run_chat_relay(hass, entry)
+    assert sleeps == [10]
+
+    relay_user.is_admin = True
+    sleeps.clear()
+    replies[:] = []
+
+    async def stop_after_one(seconds: float) -> None:
+        sleeps.append(seconds)
+        raise asyncio.CancelledError
+
+    with (
+        patch.object(chat_relay, "_post", new=AsyncMock()) as post,
+        patch.object(chat_relay.asyncio, "sleep", new=stop_after_one),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await run_chat_relay(hass, entry)
+    post.assert_not_awaited()
+    assert sleeps == [10]

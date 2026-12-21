@@ -185,6 +185,10 @@ tools/browser_tests.sh
 - Diagnostics must stay redacted.
 - Credit upstream (MrVain74 and the PR authors) in the README, CHANGELOG and LICENSE.
 
+## Spec-driven work
+
+Every change belongs to one spec in `specs/` (IDs `H001`, `H002`, …). Follow `docs/SPEC-KIT.md` and `.specify/memory/constitution.md`. Run `./scripts/spec-context --check` before a pull request. Requirements of the IHateCooking app belong to the IHateCooking repository.
+
 ## Spec branches and pull requests
 
 Start each feature branch from main. Use one spec per branch and open a draft

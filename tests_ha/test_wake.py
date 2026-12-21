@@ -1,6 +1,7 @@
 """Waking a sleeping Smart through its smart plug, in a real Home Assistant."""
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -12,6 +13,8 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.monsieur_cuisine_cloud import wake
+
+PLUG_OFF_SECONDS = wake.OFF_SECONDS
 
 PLUG = "switch.kitchen_plug"
 POWER = "sensor.kitchen_plug_power"
@@ -125,3 +128,26 @@ async def test_wake_requires_plug_control(hass: HomeAssistant, hass_admin_user, 
         hass.services.async_register("switch", service, record)
     assert await wake.wake_if_asleep(hass, PLUG, None, context=context)
     assert contexts == [context, context]
+
+
+async def test_the_plug_stays_off_for_twenty_seconds_and_always_comes_back_on(hass: HomeAssistant) -> None:
+    assert PLUG_OFF_SECONDS == 20
+    calls = _plug(hass)
+    waits: list[float] = []
+
+    async def record(seconds: float) -> None:
+        waits.append(seconds)
+        assert calls == ["turn_off"]
+
+    with patch.object(wake, "OFF_SECONDS", PLUG_OFF_SECONDS), patch.object(wake.asyncio, "sleep", new=record):
+        assert await wake.wake_if_asleep(hass, PLUG, None)
+    assert waits == [20] and calls == ["turn_off", "turn_on"]
+
+    calls.clear()
+
+    async def give_up(seconds: float) -> None:
+        raise asyncio.CancelledError
+
+    with patch.object(wake.asyncio, "sleep", new=give_up), pytest.raises(asyncio.CancelledError):
+        await wake.wake_if_asleep(hass, PLUG, None)
+    assert calls == ["turn_off", "turn_on"], "the plug must not stay off when the caller gives up"
