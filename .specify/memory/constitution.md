@@ -1,3 +1,6 @@
+<!-- Sync Impact Report
+1.0.0 to 1.1.0. Clarified ownership across IHateCooking and Home Assistant. Existing Constitution Check applies. Affected specs: IHC 034 and 043–046, HA H008 and H009.
+-->
 # Monsieur Cuisine HA Constitution
 
 ## I. Spec first
@@ -15,7 +18,9 @@ Work happens on `main` or on a feature branch named after its spec. One spec per
 ## V. Bounded scope with the app
 Requirements of the IHateCooking app and its backend are tracked in the IHateCooking repository. This integration tracks only what Home Assistant does: the relay as transport, device sharing, recipe and shopping sync. A spec states what it leaves out.
 
+For IHateCooking, Home Assistant supplies machine observations, appliance-specific recipe conversion, household synchronization and explicitly requested device actions. IHateCooking owns ordinary Wiener chat routing, context selection, personal learning, cooking memories and saved variants. The connector must not require personal learning profiles or ordinary Wiener chat. The standalone Home Assistant bot retains its own local conversations and skills.
+
 ## Governance
 Marcel approves changes to this constitution. A change to a requirement updates its spec, its task mapping and its test in the same pull request. `scripts/spec-context --check` and `scripts/spec-gate` check structure and paths. They do not replace review of behavior.
 
-**Version** 1.0.0 | **Ratified** 2026-12-21 (Marcel delegated the decision to mc-dev in chat: "Mach du") | **Last amended** 2026-12-21
+**Version** 1.1.0 | **Ratified** 2026-12-21 (Marcel delegated the decision to mc-dev in chat: "Mach du") | **Last amended** 2026-12-21
