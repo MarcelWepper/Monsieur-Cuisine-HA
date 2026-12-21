@@ -467,3 +467,40 @@ async def test_a_history_that_is_not_a_list_is_not_passed_on(hass: HomeAssistant
     ):
         await _handle_job(hass, entry, object(), "https://example.test/relay", "token", job)
     assert chat_command.await_args.args[3]["history"] == []
+
+
+async def test_recipe_preview_uses_existing_dry_run_service(hass: HomeAssistant, relay_user) -> None:
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    async def send_recipe(call: ServiceCall) -> dict[str, object]:
+        assert call.context.user_id == relay_user.id
+        assert call.data["dry_run"] is True
+        assert call.data["recipe"] == {"name": "Soup"}
+        return {"steps": [{"title": "Simmer", "setting": "100 °C"}]}
+
+    hass.services.async_register(
+        "monsieur_cuisine_cloud", "send_recipe", send_recipe, supports_response=SupportsResponse.OPTIONAL,
+    )
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
+    with patch.object(chat_relay, "_post", AsyncMock()) as post:
+        job = {"id": "preview", "kind": "preview_recipe", "recipe": {"name": "Soup"}}
+        await _handle_job(hass, entry, object(), "https://x", "token", job)
+    assert "Simmer" in post.call_args.args[3]["text"]
+
+
+async def test_link_recipe_waits_for_existing_export(hass: HomeAssistant, relay_user) -> None:
+    recipe = {"firebaseId": "soup", "remote": {"provider": "lidl", "recipe_id": 42}, "lidlExportedMs": 0}
+    store = SimpleNamespace(_lock=asyncio.Lock(), _ensure=AsyncMock(return_value={"recipes": {"x": recipe}}))
+    account = SimpleNamespace(async_request_refresh=AsyncMock())
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account", runtime_data={"store": store, "account": account})
+    job = {"id": "link", "kind": "link_recipe", "firebaseRecipeId": "soup"}
+    with (
+        patch("custom_components.monsieur_cuisine_cloud.recipe_panel.account_allowed", return_value=True),
+        patch.object(chat_relay, "_post", AsyncMock()) as post,
+    ):
+        await _handle_job(hass, entry, object(), "https://x", "token", job)
+        assert post.call_args.args[3]["error"] == "recipe_not_synced"
+        recipe["lidlExportedMs"] = 1
+        await _handle_job(hass, entry, object(), "https://x", "token", job)
+        assert post.call_args.args[3]["text"] == "42"
+    assert account.async_request_refresh.await_count == 2
