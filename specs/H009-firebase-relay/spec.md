@@ -34,6 +34,8 @@ Independent test: `tests_ha/test_home_devices.py`, `tests_ha/test_device_switch.
 
 ## Out of scope
 
+- Server behaviour of the sync function: idempotent duplicate pushes, clock skew, paging of pulled changes, concurrent writers and old app versions belong to the IHateCooking backend (decision by Marcel, 2026-12-21). The client side is FR-02 and FR-05.
+
 - Plain text chat with a local model (IHateCooking spec 034-qwen-chat) is a requirement of the app and its backend, not of this integration. Marcel decided on 2026-12-21 that it is not built, measured or tracked here. The relay stays the transport for actions in Home Assistant (open a recipe, switch an allowed device, chat through the selected conversation agent). Which conversation agent the administrator selects is the administrator's choice.
 
 ## Requirements

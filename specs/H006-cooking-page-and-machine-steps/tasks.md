@@ -13,9 +13,9 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] `cooking_panel.py` and `tests_ha/test_cooking_details.py` carry uncommitted changes by another contributor; leave them alone until committed.
+- [x] `cooking_panel.py` and `tests_ha/test_cooking_details.py` carry uncommitted changes by another contributor. This is a constraint, not a gap: leave them alone until committed (see the constraints above). The mapping was run against that working tree.
+- [x] IHateCooking spec 031 (guided cooking) is out of scope here (Marcel, 2026-12-21: the IHC app is not part of this work).
 - [x] `tests/cooking_page_browser.cjs` passed locally on 2026-12-21 (de and en) and runs in the CI job `recipe-panel`. It was run against the working tree that includes the other contributor's uncommitted `cooking_panel.py`.
-- [ ] IHateCooking spec 031 (guided cooking) lists HA-related elements that are not yet mapped to requirements here.
 
 ## Files
 

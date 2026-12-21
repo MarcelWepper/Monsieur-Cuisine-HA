@@ -54,7 +54,7 @@ def test_in_out_request_grosse_user_id():
 
 
 @pytest.mark.parametrize("leer", ["", None])
-def test_in_out_request_ohne_app_id(leer):
+def test_in_out_request_without_app_id(leer):
     assert encode_in_out_request(5, leer) .startswith(b"\x08\x05\x12\x00")
 
 
@@ -90,7 +90,7 @@ def test_device_status_dekodieren():
     assert st.connected is True
 
 
-def test_device_status_leer_und_unbekannte_felder():
+def test_device_status_empty_and_unknown_fields():
     assert decode_device_status(b"") == DeviceStatus()
     # Feld 99 (varint) und Feld 98 (Zeichenkette) muessen uebersprungen werden
     roh = (_varint((99 << 3) | 0) + _varint(7)
@@ -99,7 +99,7 @@ def test_device_status_leer_und_unbekannte_felder():
     assert decode_device_status(roh).device_model == "MC3.0"
 
 
-def test_nicht_verbunden():
+def test_not_connected():
     assert decode_device_status(_antwort(iot_connection_status="DISCONNECT")).connected is False
 
 
@@ -133,18 +133,18 @@ def test_mc3_rahmen():
     assert st.problems == ()
 
 
-def test_mc3_heizung_aus():
+def test_mc3_heating_off():
     st = decode_mc3(_mc3_rahmen(ziel=0))
     assert st.target_temp is None
 
 
-def test_mc3_unplausible_sekunden_werden_vermerkt():
+def test_mc3_implausible_seconds_are_noted():
     st = decode_mc3(_mc3_rahmen(sekunden=90))
     assert st.problems and "90" in st.problems[0]
 
 
 @pytest.mark.parametrize("murks", ["", "aa", "nicht hex", "aa00" * 3])
-def test_mc3_murks_wird_abgewiesen(murks):
+def test_mc3_garbage_is_rejected(murks):
     with pytest.raises(McStatusError):
         decode_mc3(murks)
 
@@ -187,7 +187,7 @@ def test_extra_info_stoppuhr():
     assert st.tick_seconds == 45
 
 
-def test_extra_info_fahrenheit_und_turbo():
+def test_extra_info_fahrenheit_and_turbo():
     st = decode_extra_info(json.dumps({"temperatureUnit": "°F", "cookMode": 1,
                                        "isTurboRunningState": True}))
     assert st.temp_unit == "F"
@@ -233,7 +233,7 @@ def test_weiche_extra_info_hat_vorrang_rahmen_ergaenzt():
     assert set(st.sources) == {"extraInfo", "mc3"}
 
 
-def test_weiche_nur_rahmen():
+def test_switch_frame_only():
     st = decode_status(_mc3_rahmen(ziel=2), None)
     assert st.target_temp == 40
     assert st.sources == ("mc3",)
@@ -248,14 +248,14 @@ def test_weiche_erkennt_tlv_rahmen():
     assert st.problems == ()
 
 
-def test_weiche_erkennt_json_mit_main():
+def test_switch_recognises_json_with_main():
     hex_command = json.dumps({"main": _tlv_rahmen(), "footer": "x", "language": "de"})
     st = decode_status(hex_command, None)
     assert st.target_temp == 100
     assert st.sources == ("tlv",)
 
 
-def test_weiche_wirft_nie():
+def test_switch_never_raises():
     """Murks darf keine Ausnahme ergeben, sondern muss als Hinweis erscheinen."""
     st = decode_status("voelliger murks", "auch kein json")
     assert st.problems
@@ -263,7 +263,7 @@ def test_weiche_wirft_nie():
     assert any("hexCommand" in h for h in st.problems)
 
 
-def test_weiche_ohne_quelle():
+def test_switch_without_a_source():
     st = decode_status(None, None)
     assert st.problems == ("keine verwertbare Quelle",)
 
@@ -271,7 +271,7 @@ def test_weiche_ohne_quelle():
 # --- Gesamtkette: Draht → Codec → Weiche ------------------------------------
 
 
-def test_kette_von_den_rohbytes_bis_zum_status():
+def test_chain_from_raw_bytes_to_status():
     """So laeuft es im Betrieb: Bytes vom Dienst, dann deuten."""
     roh = _antwort(
         user_id=1234567, device_id="GERAET", device_model="MC3.0",
@@ -297,7 +297,7 @@ def test_kette_von_den_rohbytes_bis_zum_status():
     assert st.problems == ()
 
 
-def test_kette_ohne_rahmen_nur_extra_info():
+def test_chain_without_frame_only_extra_info():
     """Schickt der Dienst keinen Rahmen, tragen die JSON-Felder allein."""
     roh = _antwort(device_model="MC3.0", iot_connection_status="CONNECT",
                    extra_info=json.dumps({"commandType": "PAUSE", "speedLevel": 2}))
@@ -336,14 +336,14 @@ def test_extra_info_mc30_minus_eins_heisst_fehlt():
     assert st.speed_raw is None
 
 
-def test_extra_info_mc30_ohne_ist_temperatur_und_fehlercode():
+def test_extra_info_mc30_without_actual_temperature_and_error_code():
     """Beide Felder kommen nur beim MC0.5 vor - beim MC3.0 bleibt es leer."""
     st = decode_extra_info(json.dumps({"command": 1, "temperature": 80}))
     assert st.current_temp is None
     assert st.error_code is None
 
 
-def test_extra_info_fremdes_command_wird_vermerkt():
+def test_extra_info_foreign_command_is_noted():
     st = decode_extra_info(json.dumps({"command": 0, "commandType": "STOP"}))
     assert any("command=0" in h for h in st.problems)
     assert st.command_type == "stop"      # trotzdem ausgewertet
@@ -377,19 +377,19 @@ def _mc3_voll(ziel=0, stufe=0, richtung=0, modus=0, minuten=0, sekunden=0) -> st
     (0, "aus"), (1, "manuell"), (3, "dämpfen"), (5, "kneten"),
     (4, "braten"), (101, "waage"),
 ])
-def test_betriebsart_aus_byte19(roh, name):
+def test_operating_mode_from_byte19(roh, name):
     st = decode_mc3(_mc3_voll(modus=roh))
     assert (st.device_mode_raw, st.device_mode) == (roh, name)
 
 
-def test_unbekannte_betriebsart_wird_vermerkt():
+def test_unknown_operating_mode_is_noted():
     st = decode_mc3(_mc3_voll(modus=99))
     assert st.device_mode is None
     assert any("99" in h for h in st.problems)
 
 
 @pytest.mark.parametrize("roh,erwartet", [(0, "rechts"), (1, "links")])
-def test_drehrichtung_aus_byte17(roh, erwartet):
+def test_direction_from_byte17(roh, erwartet):
     assert decode_mc3(_mc3_voll(richtung=roh)).direction == erwartet
 
 
@@ -417,7 +417,7 @@ def test_extra_info_rezeptfelder():
     assert st.cook_mode == "dämpfen"
 
 
-def test_manueller_betrieb_ohne_rezeptfelder():
+def test_manual_operation_without_recipe_fields():
     """Beim manuellen Kochen schickt der Dienst die Rezeptfelder gar nicht."""
     st = decode_extra_info(json.dumps({"command": 1, "commandType": "RUNNING",
                                        "type": 2, "cookMode": 3, "recipeID": 0}))
@@ -426,7 +426,7 @@ def test_manueller_betrieb_ohne_rezeptfelder():
     assert st.recipe_id == 0
 
 
-def test_vorheizen_wird_uebernommen():
+def test_preheating_is_taken_over():
     st = decode_extra_info(json.dumps({"command": 1, "isPreHeat": True,
                                        "commandType": "RUNNING"}))
     assert st.is_preheat is True
@@ -447,7 +447,7 @@ def test_byte19_schlaegt_cookmode_124():
     assert st.cook_mode is None            # 124 steht in keiner Tabelle
 
 
-def test_verstrichen_wird_abgeleitet_wenn_runningtime_fehlt():
+def test_elapsed_is_derived_when_runningtime_is_missing():
     """Fix: beim Countdown ohne runningTime wird verstrichen = gesamt - rest."""
     st = decode_extra_info(json.dumps({
         "command": 1,

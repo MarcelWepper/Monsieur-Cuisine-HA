@@ -145,7 +145,7 @@ def _get(query, manager, tokens=None, beansprucht=None):
     return asyncio.run(view.get(Request(query, hass)))
 
 
-def test_callback_treibt_flow_bis_zum_eintrag():
+def test_callback_drives_the_flow_to_an_entry():
     """Der Kern: ohne offenen Dialog muss der Callback selbst abschließen."""
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY, "title": "MC"})
     response = _get({"code": "CODE123", "state": _state()}, manager)
@@ -158,7 +158,7 @@ def test_callback_treibt_flow_bis_zum_eintrag():
     assert "Angemeldet" in response.text
 
 
-def test_abbruch_wird_ehrlich_gemeldet():
+def test_an_abort_is_reported_honestly():
     """Bricht finish ab, darf die Seite nicht 'Angemeldet' behaupten."""
     manager = FakeFlowManager({"type": FlowResultType.ABORT, "reason": "invalid_auth"})
     response = _get({"code": "CODE123", "state": _state()}, manager)
@@ -170,7 +170,7 @@ def test_abbruch_wird_ehrlich_gemeldet():
     assert "Angemeldet" not in response.text
 
 
-def test_oberflaeche_war_schneller():
+def test_the_dialog_was_faster():
     """Hat der offene Dialog schon abgeschlossen, ist UnknownFlow in Ordnung."""
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY})
     manager.flow_open = True
@@ -188,7 +188,7 @@ def test_oberflaeche_war_schneller():
     assert "Angemeldet" in response.text
 
 
-def test_direkter_eintrag_ohne_zweiten_aufruf():
+def test_direct_entry_needs_no_second_call():
     """Liefert der erste Aufruf schon create_entry, kein zweiter Aufruf."""
     class Direct(FakeFlowManager):
         async def async_configure(self, flow_id, user_input=None):
@@ -206,21 +206,21 @@ def test_direkter_eintrag_ohne_zweiten_aufruf():
     ({"code": "CODE123"}, "Kein Code empfangen"),
     ({"code": "CODE123", "state": "###"}, "Ungültiger Status"),
 ])
-def test_unvollstaendige_aufrufe(query, erwartet):
+def test_incomplete_calls(query, erwartet):
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY})
     response = _get(query, manager)
     assert erwartet in response.text
     assert not manager.finish_ran
 
 
-def test_fremdes_token_wird_abgewiesen():
+def test_a_foreign_state_token_is_rejected():
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY})
     response = _get({"code": "CODE123", "state": _state(token="falsch")}, manager)
     assert "Abgelaufen" in response.text
     assert manager.calls == [], "bei falschem Token darf der Flow nicht angefasst werden"
 
 
-def test_dialog_bekommt_vortritt():
+def test_the_dialog_gets_priority():
     """Schließt der offene Dialog selbst ab, fasst der Callback den Flow nicht an.
 
     Das ist der Kern des v0.3.4-Fixes: vorher liefen Dialog und Empfangs-Adresse
@@ -237,7 +237,7 @@ def test_dialog_bekommt_vortritt():
     assert "abgeschlossen" in response.text
 
 
-def test_ohne_dialog_schliesst_der_callback_ab():
+def test_without_a_dialog_the_callback_finishes():
     """Bleibt der Flow offen (Dialog zu), treibt der Callback ihn selbst."""
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY, "title": "MC"})
     response = _get({"code": "CODE123", "state": _state()}, manager)
@@ -257,7 +257,7 @@ def test_ohne_dialog_schliesst_der_callback_ab():
 # (already_configured auf der Callback-Seite, "Invalid flow" im Dialog).
 
 
-def test_dialog_hat_beansprucht_trotz_noch_offenem_flow():
+def test_dialog_claim_counts_while_the_flow_is_still_open():
     """Der eigentliche Fix: Beanspruchung zählt, nicht "steht noch in progress"."""
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY, "title": "MC"})
     manager.flow_open = True            # Einrichtung läuft noch → Flow "offen"
@@ -273,7 +273,7 @@ def test_dialog_hat_beansprucht_trotz_noch_offenem_flow():
     assert "nicht abgeschlossen" not in response.text
 
 
-def test_beanspruchung_mitten_in_der_vortrittszeit():
+def test_claim_during_the_priority_window():
     """Die Oberfläche tritt erst während des Wartens an – auch dann kein Fehler."""
     manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY, "title": "MC"})
     manager.flow_open = True
@@ -298,7 +298,7 @@ def test_beanspruchung_mitten_in_der_vortrittszeit():
     assert "nicht abgeschlossen" not in response.text
 
 
-def test_already_configured_ist_kein_fehler():
+def test_already_configured_is_not_an_error():
     """Kommt die Oberfläche uns zuvor, ist das für den Nutzer ein Erfolg."""
     manager = FakeFlowManager({"type": FlowResultType.ABORT,
                                "reason": "already_configured"})
@@ -311,7 +311,7 @@ def test_already_configured_ist_kein_fehler():
     assert "already_configured" not in response.text
 
 
-def test_echter_abbruch_bleibt_ein_fehler():
+def test_a_real_abort_stays_an_error():
     """Nur already_configured gilt als Erfolg – invalid_auth nicht."""
     manager = FakeFlowManager({"type": FlowResultType.ABORT, "reason": "invalid_auth"})
     response = _get({"code": "CODE123", "state": _state()}, manager)

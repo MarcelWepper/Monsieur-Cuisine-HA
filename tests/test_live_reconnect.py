@@ -114,7 +114,7 @@ def test_kanal_hat_keepalive():
     assert keys.get("grpc.keepalive_permit_without_calls") == 1
 
 
-def test_watchdog_baut_neu_auf_und_erzwingt_frischen_token():
+def test_watchdog_reconnects_and_forces_a_fresh_token():
     """Kommt nichts, greift der Watchdog und der Reconnect holt frischen Token."""
     async def ablauf():
         c = _coord()
@@ -144,7 +144,7 @@ def test_watchdog_baut_neu_auf_und_erzwingt_frischen_token():
     assert c._auth.refreshes >= 1, "kein frischer Token beim Reconnect"
 
 
-def test_meldung_wird_verarbeitet():
+def test_a_message_is_processed():
     """Eine echte MC3.0-Meldung landet als Status an den Entitäten."""
     async def ablauf():
         c = _coord()

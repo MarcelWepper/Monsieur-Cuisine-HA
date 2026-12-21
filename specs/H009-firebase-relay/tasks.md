@@ -23,8 +23,8 @@ Mapping is by test name and not yet confirmed against the test bodies. [x] means
 
 ## Open gaps
 
-- [ ] Idempotent duplicate pushes, clock skew, more than one page of pulled changes, two concurrent writers and old app versions are decided by the server (`backend/functions/src/haSync.ts` in IHateCooking). This client sends ids and `sinceMs`. The IHateCooking board reports 59 HA sync Vitest checks including six Firestore emulator tests (spec 027, T-056). Production behaviour is not established. Nothing here proves them.
-- [ ] Token lifetime and rotation belong to the backend contract. An exposed Firebase connector token on the board still needs rotation (spec 027).
+- [x] Idempotent duplicate pushes, clock skew, more than one page of pulled changes, two concurrent writers and old app versions are decided by the server (`backend/functions/src/haSync.ts` in IHateCooking). They are outside this repository (Marcel, 2026-12-21: the app and backend are not part of this work). This client sends ids and `sinceMs` and keeps its own data when a sync fails (FR-02, FR-05). The spec's Out of scope section says so.
+- [ ] An exposed Firebase connector token on the board still needs rotation (IHateCooking spec 027). Nothing in this repository can do it; Marcel or the backend owner must.
 
 ## Files
 

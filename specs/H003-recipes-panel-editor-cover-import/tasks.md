@@ -18,9 +18,9 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
+- [x] Change photo and `rewrite_would_lose` are covered by named tests: `tests_ha/test_cov_panel_and_edit.py` (`rewrite_would_lose` is true for a rewrite that would lose steps or ingredients and false for a stored own recipe, assertions at lines 272-274), `tests_ha/test_cov_ha_deep.py::test_recipe_services_and_panel_error_branches` (`_replace_cover` refuses a missing recipe id, an invalid cover, a rewrite that would lose data, missing times and a cloud error) and `tests_ha/test_cover_service.py` (sizes, path, URL, permissions). Marcel also confirmed it on the phone.
+- [x] Assertions of `tests/test_translator.py` and `tests/test_lidl_export.py` read in full on 2026-12-21: the instruction parser (time, speed, temperature, direction, turbo and half speeds with warnings), step splitting with amounts in their own step, ingredient lines, the draft payload, an English recipe to preview and payload, and export once and again only after a change, never a second recipe, give up after the failure limit, imported titles never exported.
 - [x] Browser tests `tests/recipe_panel_browser.cjs` and `tests/recipe_ingredients_browser.cjs` passed locally on 2026-12-21 (de and en) and run in the CI job `recipe-panel`.
-- [ ] Change photo and `rewrite_would_lose` were confirmed by Marcel on the phone (AGENTS.md), not by a named test.
-- [ ] Test bodies of `tests/test_translator.py` and `tests/test_lidl_export.py` were not read in full.
 
 ## Files
 

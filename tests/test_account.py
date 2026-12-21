@@ -30,7 +30,7 @@ def _zutat(zid, name, amount, unit, order=0, cat_order=0, ticked=False):
     }
 
 
-def test_zutat_mit_einheit():
+def test_ingredient_with_unit():
     e = shopping_entries(_rezept_eintrag_liste(_zutat(1, "Mehl", "1000", "g")))
     assert len(e) == 1
     assert e[0].uid == "r:1"
@@ -47,12 +47,12 @@ def test_bruch_bleibt_text():
     assert e[0].summary == "½ Zitrone"          # keine float-Wandlung, Einheit leer
 
 
-def test_leere_einheit_kein_doppeltes_leerzeichen():
+def test_empty_unit_leaves_no_double_space():
     e = shopping_entries(_rezept_eintrag_liste(_zutat(3, "Ei", "2", "")))
     assert e[0].summary == "2 Ei"
 
 
-def test_sortierung_nach_kategorie_dann_order():
+def test_sorted_by_category_then_order():
     liste = _rezept_eintrag_liste(
         _zutat(10, "B", "1", "g", order=1, cat_order=2),
         _zutat(11, "A", "1", "g", order=0, cat_order=1),
@@ -62,7 +62,7 @@ def test_sortierung_nach_kategorie_dann_order():
     assert namen == ["A", "C", "B"]             # Kat 1 (A), dann Kat 2 nach order (C vor B)
 
 
-def test_freier_eintrag_ohne_einheit():
+def test_free_item_without_unit():
     liste = {"shoppingListRecipes": [], "shoppingListCustomItems": [
         {"id": 77, "name": "Spülmittel", "amount": "", "isTicked": False},
     ]}
@@ -72,7 +72,7 @@ def test_freier_eintrag_ohne_einheit():
     assert e[0].summary == "Spülmittel"         # amount leer → nur Name
 
 
-def test_freier_eintrag_mit_menge():
+def test_free_item_with_amount():
     liste = {"shoppingListCustomItems": [{"id": 8, "name": "Äpfel", "amount": "3", "isTicked": True}]}
     e = shopping_entries(liste)
     assert e[0].summary == "3 Äpfel"
@@ -88,13 +88,13 @@ def test_beide_quellen_zusammen():
     assert [x.uid for x in e] == ["r:1", "c:9"]
 
 
-def test_leere_und_fehlende_liste():
+def test_empty_and_missing_list():
     assert shopping_entries(None) == []
     assert shopping_entries({}) == []
     assert shopping_entries({"shoppingListRecipes": [], "shoppingListCustomItems": []}) == []
 
 
-def test_name_ohne_menge_faellt_auf_namen_zurueck():
+def test_name_without_amount_falls_back_to_the_name():
     liste = _rezept_eintrag_liste(_zutat(5, "Prise Salz", "", ""))
     assert shopping_entries(liste)[0].summary == "Prise Salz"
 
@@ -110,7 +110,7 @@ def test_plan_datum_leerzeichen_format():
     assert plan_date("2026-10-15 00:00:00") == date(2026, 10, 15)
 
 
-def test_plan_datum_nur_datum():
+def test_plan_date_is_only_a_date():
     assert plan_date("2026-10-15") == date(2026, 10, 15)
 
 
@@ -141,7 +141,7 @@ def test_private_recipe_with_placeholder_url_keeps_calendar_details():
     assert event.description == "Duration: 50 min"
 
 
-def test_planner_event_ohne_datum_ist_none():
+def test_planner_event_without_a_date_is_none():
     assert planner_event({"id": 1, "recipe": {"name": "X"}}) is None
 
 
@@ -159,7 +159,7 @@ def test_planner_events_ueberspringt_ungueltige():
     assert [e.uid for e in evs] == ["wp:1", "wp:3"]
 
 
-def test_planner_events_leer():
+def test_planner_events_empty():
     assert planner_events(None) == []
     assert planner_events([]) == []
 

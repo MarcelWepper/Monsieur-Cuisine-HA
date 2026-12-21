@@ -16,9 +16,9 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] Planner writes on `mc-api` are not verified live; they need Marcel's yes.
-- [ ] Test bodies of `tests/test_client_planner.py`, `tests_ha/test_planner.py` and `tests/test_plan_list_roundtrip.py` were not read in full.
-- [ ] Fixed 2026-12-21: `test_all_llm_tools_invocation` used the fixed date 2026-12-13, which the planner now rejects. The dates are relative to today.
+- [ ] Planner writes on `mc-api` are not verified live. They change Marcel's real planner and need his yes.
+- [x] Assertions of `tests/test_client_planner.py`, `tests_ha/test_planner.py` and `tests/test_plan_list_roundtrip.py` read in full on 2026-12-21: request bodies for add and change, add, move and remove calls with the entry id, `planner_write_failed` for days outside the window, local days across DST and 30-day chunks.
+- [x] Fixed 2026-12-21: `test_all_llm_tools_invocation` used a fixed date which the planner now rejects. The dates are relative to today.
 
 ## Files
 

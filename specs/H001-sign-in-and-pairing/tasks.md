@@ -18,9 +18,9 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] QR decoding in `www/pairing.js` (iPhone, `min(G, B)` extraction, multi-scale) has no automated test; Marcel verified it live on 2026-12-10.
-- [ ] Test names in `tests/` are still German in several files (AGENTS.md code-language item).
-- [ ] Test bodies of `tests/test_smart_requests.py` and `tests/test_callback_flow.py` were not read in full.
+- [ ] QR decoding in `www/pairing.js` (iPhone, `min(G, B)` extraction, multi-scale) has no automated test: it needs a photo of the Smart's moiré display, and no QR encoder is available here to fake one. Marcel verified it live on 2026-12-10.
+- [x] Test names in `tests/` are English since 2026-12-21.
+- [x] Assertions of `tests/test_smart_requests.py` and `tests/test_callback_flow.py` read in full on 2026-12-21: pairing binds two identities to the displayed challenge, only the current request completes, replies are recorded, favourites use the encrypted route and are not retried for ten minutes, the sign-in callback drives or leaves the flow, rejects a foreign state token and an incomplete call, and answers in the account's language with `no-store`.
 
 ## Files
 

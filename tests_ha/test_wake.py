@@ -151,3 +151,21 @@ async def test_the_plug_stays_off_for_twenty_seconds_and_always_comes_back_on(ha
     with patch.object(wake.asyncio, "sleep", new=give_up), pytest.raises(asyncio.CancelledError):
         await wake.wake_if_asleep(hass, PLUG, None)
     assert calls == ["turn_off", "turn_on"], "the plug must not stay off when the caller gives up"
+
+
+async def test_a_reading_that_arrives_late_is_checked_again_before_the_plug_is_touched(
+    hass: HomeAssistant, hass_admin_user
+) -> None:
+    """The plug's meter can lag: if the Smart is awake by the time the caller is resolved, nothing is switched."""
+    from homeassistant.core import Context
+
+    calls = _plug(hass)
+    real = hass.auth.async_get_user
+
+    async def resolve_then_report_power(user_id: str):
+        hass.states.async_set(POWER, "5.8", {"unit_of_measurement": "W"})  # the late reading: awake
+        return await real(user_id)
+
+    with patch.object(hass.auth, "async_get_user", new=resolve_then_report_power):
+        assert not await wake.wake_if_asleep(hass, PLUG, None, context=Context(user_id=hass_admin_user.id))
+    assert calls == []

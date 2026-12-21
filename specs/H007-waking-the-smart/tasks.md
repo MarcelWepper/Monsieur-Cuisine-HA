@@ -14,8 +14,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Open gaps
 
-- [ ] `wake.py` changed in origin/main (#1); the mapping was written against the pulled version and not rechecked line by line.
-- [ ] A plug that reports small changes late has no test.
+- [x] `wake.py` was rechecked line by line on 2026-12-21: `ACTIVE` states block a cycle, `_asleep` reads the plug state and the same-device power sensor (kW converted, unreadable means awake), `wake_if_asleep` checks the caller's control right and rechecks state after resolving the caller, `_power_cycle` turns off, waits `OFF_SECONDS` and always turns on under `asyncio.shield`.
+- [x] A plug that reports late is covered. The code decides only from the current reading, so a reading that stays high keeps the plug on (`test_plug_stays_on_unless_it_shows_a_sleeping_smart[5.8]`), and new `tests_ha/test_wake.py::test_a_reading_that_arrives_late_is_checked_again_before_the_plug_is_touched` (2026-12-21, passes) shows that a reading arriving while the caller is resolved cancels the cycle.
 
 ## Files
 
