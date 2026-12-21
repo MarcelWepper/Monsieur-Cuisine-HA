@@ -25,10 +25,10 @@ git config core.hooksPath .githooks     # run the gate before each commit
 IHC_SPEC=H009 git commit ...            # name the spec for the gate
 ```
 
-Spec Kit's own scripts find a spec through its folder: `SPECIFY_FEATURE_DIRECTORY=$PWD/specs/H009-firebase-relay .specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` passes for all ten specs (checked 2026-12-21).
+Spec Kit's own scripts find a spec through its folder: `SPECIFY_FEATURE_DIRECTORY=$PWD/specs/H009-firebase-relay .specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` passes for every spec folder (checked 2026-12-21).
 
 The gate lists files under `## Files` in `tasks.md`. It ignores specs, docs and top-level Markdown. CI runs `./scripts/spec-context --check` on every pull request. These checks verify structure and paths. They do not prove behavior: each `FR-NN` still needs a test or a recorded check, which review reads.
 
 ## Existing work
 
-Features written before this process get a draft spec after the fact. The spec states what the code and tests show, marks a requirement as covered only after the test body was read, and lists the rest as open.
+Features written before this process get a spec after the fact. The spec states what the code and tests show, marks a requirement as covered only after the test body was read, and lists the rest as open.

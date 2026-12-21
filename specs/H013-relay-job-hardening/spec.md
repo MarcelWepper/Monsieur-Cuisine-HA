@@ -1,6 +1,6 @@
 # H013 Relay job hardening: bounded input and a documented trust boundary
 
-Status: implemented and tested locally, not yet merged (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 3. Related: H009, H008 (the chat), IHateCooking spec 034.
+Status: merged in pull request 9 and released in 2.9.0 (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 3. Related: H009, H008 (the chat), IHateCooking spec 034.
 
 ## Scope
 

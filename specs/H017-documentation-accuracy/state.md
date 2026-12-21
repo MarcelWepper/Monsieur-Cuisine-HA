@@ -1,3 +1,3 @@
 # State
 
-Owner: HA (this repository). Texts corrected on 2026-12-21. Next: correct the older specs after pull request 10, then code comments and CI.
+Owner: HA (this repository). User texts merged in pull request 13, older specs corrected on 2026-12-21. Next: code comments and CI, once Marcel agrees.

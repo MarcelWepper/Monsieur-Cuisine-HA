@@ -1,6 +1,6 @@
 # H005 Shopping lists and Home Assistant to-do
 
-Status: draft, written after the fact. Linked: IHateCooking spec 009-ha-devices (shopping on the app side).
+Status: shipped; the spec was written after the fact. Linked: IHateCooking spec 009-ha-devices (shopping on the app side).
 
 ## Scope
 

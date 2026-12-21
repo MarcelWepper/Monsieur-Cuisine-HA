@@ -1,5 +1,6 @@
 """Statements in the guides that were once wrong stay corrected (H017)."""
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,3 +46,18 @@ def test_agent_instructions_have_no_superseded_facts() -> None:
     agents = _text("AGENTS.md")
     assert "not yet verified live" not in agents
     assert "Planner, Bot." in agents
+
+
+def test_released_specs_are_not_called_open() -> None:
+    released = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").partition("\n## [2.")[2]
+    numbers = set(re.findall(r"\bH\d{3}\b", released)) | {f"H{n:03}" for n in range(1, 11)}
+    assert {"H001", "H011", "H016"} <= numbers
+    index = (ROOT / "specs/README.md").read_text(encoding="utf-8").splitlines()
+    for number in sorted(numbers):
+        folder = next((ROOT / "specs").glob(f"{number}-*"))
+        for name in ("spec.md", "state.md"):
+            text = _text(f"specs/{folder.name}/{name}")
+            for phrase in ("Status: draft", "not yet merged", "not committed"):
+                assert phrase not in text, f"{folder.name}/{name}: {phrase}"
+        row = next(line for line in index if line.startswith(f"| {number} |"))
+        assert not row.endswith("| Draft |"), row

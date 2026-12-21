@@ -1,6 +1,6 @@
 # H011 Sync endpoint allowlist: the connector token goes only to the known host
 
-Status: implemented and tested locally, not yet merged (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 2. Related: H009 (Firebase sync and relay), IHateCooking spec 027 (token rotation).
+Status: merged in pull request 9 and released in 2.9.0 (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 2. Related: H009 (Firebase sync and relay), IHateCooking spec 027 (token rotation).
 
 ## Scope
 
