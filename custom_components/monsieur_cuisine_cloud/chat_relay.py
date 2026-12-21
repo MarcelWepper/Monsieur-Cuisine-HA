@@ -33,6 +33,7 @@ from .const import (
     SERVICE_SEND_RECIPE,
 )
 from .device_switch import _SERVICE, SwitchRefused, refusal
+from .firebase_sync import validate_sync_url
 from .recipe_services import ATTR_CONFIG_ENTRY_ID
 from .runtime import McConfigEntry
 
@@ -50,10 +51,9 @@ class FirebaseRelayError(Exception):
 def relay_url_from_sync_url(sync_url: str) -> str:
     """Map the configured haSyncDelta endpoint to its matching chat relay."""
     parsed = urlsplit((sync_url or "").strip())
-    # Like the data sync: plain http only towards an emulator on this very machine.
-    local = parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1")
-    if not (parsed.scheme == "https" or local) or not parsed.netloc or not parsed.path.rstrip("/").endswith("/haSyncDelta"):
-        raise ValueError("Firebase sync URL must end in /haSyncDelta")
+    # The same host rule as the data sync (H011): the connector token only goes to the known host.
+    if not validate_sync_url(sync_url) or not parsed.path.rstrip("/").endswith("/haSyncDelta"):
+        raise ValueError("Firebase sync URL must be an allowed host and end in /haSyncDelta")
     path = parsed.path.rstrip("/")[:-len("haSyncDelta")] + "haChatRelay"
     return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
 
@@ -171,6 +171,11 @@ async def _open_on_smart(
     return "sent"
 
 
+# Input from the app is untrusted: its permissions are the relay user's, so its size is bounded (H013).
+MAX_JOB_MESSAGE = 4000
+MAX_JOB_ID = 200
+
+
 async def _preview_recipe(
     hass: HomeAssistant, entry: McConfigEntry, context: Context, job: dict[str, Any],
 ) -> str:
@@ -269,8 +274,12 @@ async def _handle_job(
         uid = job.get("uid")
         message = job.get("message")
         chat_id = job.get("chatId")
-        if not all(isinstance(value, str) and value for value in (job_id, uid, message, chat_id)):
+        if not (isinstance(job_id, str) and isinstance(uid, str) and isinstance(message, str) and isinstance(chat_id, str)
+                and all(value for value in (job_id, uid, message, chat_id))):
             raise FirebaseRelayError("Chat relay job is missing required fields")
+        if len(message) > MAX_JOB_MESSAGE or len(chat_id) > MAX_JOB_ID or len(uid) > MAX_JOB_ID:
+            raise FirebaseRelayError("Chat relay job is too large")
+        history = job.get("history")
 
         # App UIDs scope transcripts. The dedicated HA user authorizes actions.
         chat = await chat_command(
@@ -282,7 +291,7 @@ async def _handle_job(
                 "chat_id": chat_id,
                 "create_if_missing": True,
                 "text": message,
-                "history": job.get("history", []),
+                "history": history if isinstance(history, list) else [],
                 "language": job.get("language") or hass.config.language or "en",
                 "agent_id": agent_id,
                 "detective_mode": job.get("detectiveMode") is True,

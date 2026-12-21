@@ -7,6 +7,7 @@ chat continues later, its recent messages go to the agent as context.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Any, cast
 
@@ -51,12 +52,26 @@ def _summary(chat: dict[str, Any]) -> dict[str, Any]:
             "updated": chat["updated"], "count": len(chat["messages"])}
 
 
+_ROLE_MARKER = re.compile(r"\b(user|you|assistant|system|human|ai)\s*:", re.IGNORECASE)
+
+
+def _history_text(text: str) -> str:
+    """One line without role markers, so a text cannot start a second speaker (H013)."""
+    return _ROLE_MARKER.sub(lambda m: m.group(1) + " -", " ".join(text.split()))[:HISTORY_CHARS - 100]
+
+
 def history_prompt(messages: list[dict[str, Any]]) -> str | None:
-    """The earlier part of a chat, for an agent that no longer remembers it."""
+    """The earlier part of a chat, for an agent that no longer remembers it.
+
+    Entries of a relay job come from outside: wrong types and unknown roles are ignored,
+    each text becomes a single line and role markers inside it are neutralised.
+    """
+    usable = [m for m in messages if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+              and isinstance(m.get("text"), str) and m["text"].strip()]
     lines: list[str] = []
     size = 0
-    for message in reversed(messages[-HISTORY_MESSAGES:]):
-        line = f"{'User' if message['role'] == 'user' else 'You'}: {message['text']}"
+    for message in reversed(usable[-HISTORY_MESSAGES:]):
+        line = f"{'User' if message['role'] == 'user' else 'You'}: {_history_text(message['text'])}"
         if size + len(line) > HISTORY_CHARS:
             break
         lines.insert(0, line)

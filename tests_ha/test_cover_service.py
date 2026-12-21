@@ -67,29 +67,17 @@ async def test_set_recipe_cover_path_url_and_permissions(
         )
     assert denied.value.translation_key == "cover_path_not_allowed"
 
-    # Mocked URL download calls the panel's cover action with the rendered private_cover.
-    async def iter_chunked(_size: int):
-        yield png
-
-    fake_resp = MagicMock()
-    fake_resp.status = 200
-    fake_resp.content.iter_chunked = iter_chunked
-    fake_cm = MagicMock()
-    fake_cm.__aenter__ = AsyncMock(return_value=fake_resp)
-    fake_cm.__aexit__ = AsyncMock(return_value=None)
-    fake_session = MagicMock()
-    fake_session.get = MagicMock(return_value=fake_cm)
-
+    # The guarded download (H012) is mocked here; its address rules are tested in test_cover_download_guard.
     run_mock = AsyncMock(return_value={"status": "private-publish", "image": "https://cdn.invalid/cover.jpg"})
     with (
-        patch("custom_components.monsieur_cuisine_cloud.recipe_services.async_get_clientsession",
-              return_value=fake_session),
+        patch("custom_components.monsieur_cuisine_cloud.recipe_services.fetch_public_bytes",
+              AsyncMock(return_value=(png, None))),
         patch("custom_components.monsieur_cuisine_cloud.recipe_services._run", run_mock),
     ):
         result = await hass.services.async_call(
             DOMAIN, "set_recipe_cover",
             {"config_entry_id": config_entry.entry_id, "recipe_id": 18,
-             "image_url": "http://192.168.1.5:8000/dish.png", "ai_generated": False},
+             "image_url": "https://img.example.net/dish.png", "ai_generated": False},
             blocking=True, return_response=True,
         )
 

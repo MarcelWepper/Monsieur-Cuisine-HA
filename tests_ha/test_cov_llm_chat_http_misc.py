@@ -94,7 +94,10 @@ async def test_all_llm_tools_invocation(hass: HomeAssistant, config_entry, mock_
         assert (await tools["save_recipe"].async_call(hass, llm.ToolInput("save_recipe", {"recipe_json": recipe_payload}), _ctx()))["recipe_id"] == 8
         not_obj = await tools["save_recipe"].async_call(hass, llm.ToolInput("save_recipe", {"recipe_json": "[1,2]"}), _ctx())
         assert not_obj.error
-        assert (await tools["delete_recipe"].async_call(hass, llm.ToolInput("delete_recipe", {"recipe_id": 7}), _ctx()))["deleted"] == 7
+        asked = await tools["delete_recipe"].async_call(hass, llm.ToolInput("delete_recipe", {"recipe_id": 7}), _ctx())
+        assert asked["confirmation_required"] is True  # H014: nothing is deleted by the first call
+        confirmed = {"recipe_id": 7, "confirmation": asked["confirmation"]}
+        assert (await tools["delete_recipe"].async_call(hass, llm.ToolInput("delete_recipe", confirmed), _ctx()))["deleted"] == 7
         shop = await tools["get_shopping_list"].async_call(hass, llm.ToolInput("get_shopping_list", {}), _ctx())
         assert shop["shopping_list"][0]["item"] == "Milch"
         added = await tools["add_to_shopping_list"].async_call(hass, llm.ToolInput("add_to_shopping_list", {"recipe_ids": [7]}), _ctx())
@@ -103,7 +106,10 @@ async def test_all_llm_tools_invocation(hass: HomeAssistant, config_entry, mock_
         assert "entries" in plan
         assert (await tools["add_to_planner"].async_call(hass, llm.ToolInput("add_to_planner", {"recipe_id": 7, "date": (date.today() + timedelta(days=1)).isoformat()}), _ctx()))["done"] is True
         assert (await tools["move_planned"].async_call(hass, llm.ToolInput("move_planned", {"entry_id": 1, "date": (date.today() + timedelta(days=2)).isoformat()}), _ctx()))["done"] is True
-        assert (await tools["remove_planned"].async_call(hass, llm.ToolInput("remove_planned", {"entry_id": 1}), _ctx()))["done"] is True
+        asked = await tools["remove_planned"].async_call(hass, llm.ToolInput("remove_planned", {"entry_id": 1}), _ctx())
+        assert asked["confirmation_required"] is True
+        confirmed = {"entry_id": 1, "confirmation": asked["confirmation"]}
+        assert (await tools["remove_planned"].async_call(hass, llm.ToolInput("remove_planned", confirmed), _ctx()))["done"] is True
         status = await tools["get_cooking_status"].async_call(hass, llm.ToolInput("get_cooking_status", {}), _ctx())
         assert "machines" in status
         opened = await tools["open_recipe_on_smart"].async_call(hass, llm.ToolInput("open_recipe_on_smart", {"recipe_id": 7}), _ctx())

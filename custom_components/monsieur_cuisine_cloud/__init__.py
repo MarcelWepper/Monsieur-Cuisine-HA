@@ -71,6 +71,7 @@ from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, McRuntimeData, loaded_runtimes
 from .wake import asleep_watts, wake_if_asleep, wake_switch
 from .pairing_issue import remove_pairing_issues, sync_pairing_issues
+from .sync_url_issue import remove_sync_url_issue, sync_url_issue
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_schema_org
@@ -355,6 +356,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     # Repair notice while a Smart is unpaired; checked again on every account poll.
     def _check_pairing() -> None:
         sync_pairing_issues(hass, entry, (coordinator.data or {}).get("devices"))
+        sync_url_issue(hass, entry)
 
     _check_pairing()
     entry.async_on_unload(coordinator.async_add_listener(_check_pairing))
@@ -420,6 +422,7 @@ async def _entry_updated(hass: HomeAssistant, entry: McConfigEntry) -> None:
 async def async_remove_entry(hass: HomeAssistant, entry: McConfigEntry) -> None:
     """Removing the account also removes its pairing notices."""
     remove_pairing_issues(hass, entry)
+    remove_sync_url_issue(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:

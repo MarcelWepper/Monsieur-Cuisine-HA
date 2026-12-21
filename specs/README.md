@@ -16,3 +16,22 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. Specs marked draft we
 | H008 | AI tools, cooking bot and skills | [spec](H008-ai-tools-bot-and-skills/spec.md) · [state](H008-ai-tools-bot-and-skills/state.md) | Draft |
 | H009 | Firebase sync, IHateCooking relay and device sharing | [spec](H009-firebase-relay/spec.md) · [state](H009-firebase-relay/state.md) | Draft |
 | H010 | Diagnostics, migration, setup and quality scale | [spec](H010-diagnostics-migration-quality/spec.md) · [state](H010-diagnostics-migration-quality/state.md) | Draft |
+| H011 | Sync endpoint allowlist: the connector token goes only to the known host | [spec](H011-sync-endpoint-allowlist/spec.md) · [state](H011-sync-endpoint-allowlist/state.md) | Draft |
+| H012 | Cover download guard: no private addresses, no blind redirects | [spec](H012-cover-download-guard/spec.md) · [state](H012-cover-download-guard/state.md) | Draft |
+| H013 | Relay job hardening: bounded input and a documented trust boundary | [spec](H013-relay-job-hardening/spec.md) · [state](H013-relay-job-hardening/state.md) | Draft |
+| H014 | Destructive tools ask for a confirmation in code | [spec](H014-destructive-tool-confirmation/spec.md) · [state](H014-destructive-tool-confirmation/state.md) | Draft |
+| H015 | Flow token lifetime, local secret files and housekeeping | [spec](H015-flow-tokens-local-files-housekeeping/spec.md) · [state](H015-flow-tokens-local-files-housekeeping/state.md) | Draft |
+| H016 | CI and dependency supply chain | [spec](H016-ci-supply-chain/spec.md) · [state](H016-ci-supply-chain/state.md) | Draft |
+
+## Security review of v2.8.0 (2026-12-21): finding to spec
+
+| Finding | Measure |
+|---|---|
+| 1 Firebase connector token rotation | Backend and Marcel (IHateCooking spec 027); not a change in this repository |
+| 2 Foreign sync host | H011 |
+| 3 Relay jobs and chat history | H013 (FR-05, real message roles, deliberately not built) |
+| 4 Cover download redirects and private targets | H012 |
+| 5 Destructive AI tools | H014 |
+| 6, 7, 9 Flow tokens, local secret files, housekeeping | H015 |
+| 8 CI and dependency supply chain | H016 |
+| 10 INFO, verified good, keep | H015 FR-06: regression tests |

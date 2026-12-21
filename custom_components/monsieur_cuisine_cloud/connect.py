@@ -22,6 +22,7 @@ from .const import (
     SYNC_MODE_LOCAL_PRIMARY,
 )
 from .firebase_sync import (
+    DEFAULT_SYNC_URL,
     FirebaseAuthError,
     FirebaseSyncError,
     sync_with_firebase,
@@ -31,7 +32,6 @@ from .firebase_sync import (
 from .runtime import loaded_runtimes
 
 COMMAND = f"{DOMAIN}/connect"
-DEFAULT_SYNC_URL = "https://europe-west3-ihatecooking-fb.cloudfunctions.net/haSyncDelta"
 
 
 def register_connect_command(hass: HomeAssistant) -> None:

@@ -117,6 +117,13 @@ Assistant shows the response in **Recipe request**. On the Cyprus Smart the priv
   Home Assistant receives the cooking status over the cloud.
 - It bypasses **no captcha** and stores no credentials in clear text in logs.
 - It talks to **your own account only**, with gentle intervals.
+- **Chat relay (IHateCooking).** The relay user's own Home Assistant permissions are the
+  boundary of what a relayed chat message can reach. Give that user the smallest possible set
+  of entities. Relay jobs are length-limited, and chat history from the relay is cut and stripped
+  of speaker markers before it reaches the agent.
+- **AI tools that change things.** Replacing a recipe, deleting a recipe and removing a planner
+  entry ask for a confirmation code first. The code only works for the same user, tool and
+  arguments, within five minutes, once, and only in a later chat turn.
 
 ## Limits / open
 

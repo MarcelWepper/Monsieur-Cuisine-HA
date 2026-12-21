@@ -4,10 +4,9 @@ Dieses Modul enthält die zwei Krypto-Funktionen, die der verschlüsselte
 App-Login braucht (AES-256-CBC + PKCS7 für den Inhalt, RSA/PKCS1v15 zum
 Verpacken des AES-Schlüssels, alles Base64).
 
->>> HIER DEN GEPRÜFTEN CODE AUS ``~/MCint`` EINSETZEN <<<
-Ersetze die zwei Platzhalter-Funktionen unten durch deine in ``MCint``
-getesteten Funktionen (identischer Code). Die ``import``-Zeilen oben sind
-schon da – du musst also nur die beiden ``def``-Blöcke austauschen.
+Protocol constraint: the vendor's login prescribes RSA PKCS1v15 for the key and AES-CBC
+without a MAC for the content. We cannot replace it with something stronger on our side;
+the connection itself also runs over TLS.
 
 Signaturen (müssen so bleiben, der Rest der Integration ruft sie so auf):
   encrypt_login_payload(plaintext: bytes, public_key_b64: str)

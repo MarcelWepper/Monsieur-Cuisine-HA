@@ -571,27 +571,9 @@ async def test_push_past_95_percent(hass: HomeAssistant, tmp_path) -> None:
                 blocking=True, return_response=True,
             )
 
-    class _BigResp:
-        status = 200
-
-        class content:
-            @staticmethod
-            async def iter_chunked(_n):
-                yield b"x" * 100
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-    class _BigSess:
-        def get(self, *args, **kwargs):
-            return _BigResp()
-
     with (
-        patch("custom_components.monsieur_cuisine_cloud.recipe_services.async_get_clientsession", return_value=_BigSess()),
-        patch("custom_components.monsieur_cuisine_cloud.recipe_services.MAX_COVER_DOWNLOAD_BYTES", 10),
+        patch("custom_components.monsieur_cuisine_cloud.recipe_services.fetch_public_bytes",
+              AsyncMock(side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key="cover_download_failed"))),
     ):
         with pytest.raises(HomeAssistantError):
             await _download_cover(hass, "https://example.com/big.jpg")
