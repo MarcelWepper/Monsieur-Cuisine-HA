@@ -8,7 +8,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - [x] FR-04 `tests/test_account.py`
 - [x] FR-05 `tests_ha/test_cov_init_coord_entities.py::test_coordinator_live_sensors_todo_calendar_and_wake` (the to-do entity is updated and deleted, unknown uid and renamed item are refused).
 
-- [x] FR-06 `tests_ha/test_shopping_free_items.py` (client route and body, create through the to-do entity, empty name and failed write refused).
+- [x] FR-06 `tests_ha/test_shopping_free_items.py` (client route and body, create through the to-do entity, empty name and failed write refused, and `test_todo_add_item_accepts_the_amount_as_description`: the entity declares `SET_DESCRIPTION_ON_ITEM`, so `todo.add_item` accepts `description` as the amount). Live check on 2026-12-21 with 2.8.0: add, tick and delete worked; `description` was refused with 400 until this flag was added.
 
 ## Test bodies read
 

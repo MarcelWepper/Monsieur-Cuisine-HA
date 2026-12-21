@@ -44,7 +44,8 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
 
     _attr_has_entity_name = True
     _attr_supported_features = (TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
-                                | TodoListEntityFeature.DELETE_TODO_ITEM)
+                                | TodoListEntityFeature.DELETE_TODO_ITEM
+                                | TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM)
     _attr_translation_key = "shopping_list"
 
     def __init__(self, coordinator: McAccountCoordinator, entry_id: str,

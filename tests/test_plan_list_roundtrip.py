@@ -35,7 +35,7 @@ def _platform(monkeypatch, name, zone):
     stub("homeassistant.components.calendar", CalendarEntity=object, CalendarEvent=SimpleNamespace)
     stub("homeassistant.components.todo", TodoListEntity=object, TodoItem=SimpleNamespace,
          TodoItemStatus=SimpleNamespace(COMPLETED="completed", NEEDS_ACTION="needs_action"),
-         TodoListEntityFeature=SimpleNamespace(CREATE_TODO_ITEM=1, UPDATE_TODO_ITEM=4, DELETE_TODO_ITEM=2))
+         TodoListEntityFeature=SimpleNamespace(CREATE_TODO_ITEM=1, UPDATE_TODO_ITEM=4, DELETE_TODO_ITEM=2, SET_DESCRIPTION_ON_ITEM=64))
     stub("homeassistant.core", HomeAssistant=object)
     stub("homeassistant.config_entries", ConfigEntry=object)
     stub("homeassistant.exceptions", HomeAssistantError=Exception)
