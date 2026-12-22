@@ -72,11 +72,18 @@ def test_readings_for_switches_and_vacuums() -> None:
 
 
 @pytest.mark.parametrize(
-    ("state", "running"),
-    [("cleaning", True), ("returning", True), ("docked", False), ("idle", False), ("paused", False), ("error", False)],
+    ("state", "expected"),
+    [
+        ("cleaning", {"running": True, "docked": False}),
+        ("returning", {"running": True, "docked": False}),
+        ("docked", {"running": False, "docked": True}),
+        ("paused", {"running": False, "docked": False}),
+        ("idle", {"running": False}),  # idle may or may not be on the dock: docked stays unknown
+        ("error", {"running": False}),
+    ],
 )
-def test_vacuum_running_follows_the_ha_activity_states(state: str, running: bool) -> None:
-    assert device_readings("vacuum", None, State("vacuum.roboter", state)) == {"running": running}
+def test_vacuum_running_and_docked_follow_the_ha_activity_states(state: str, expected: dict) -> None:
+    assert device_readings("vacuum", None, State("vacuum.roboter", state)) == expected
 
 
 async def test_vacuum_is_shared_with_kind_and_running_reading(hass: HomeAssistant) -> None:
@@ -87,7 +94,7 @@ async def test_vacuum_is_shared_with_kind_and_running_reading(hass: HomeAssistan
     assert item["kind"] == "vacuum"
     assert item["name"] == "Saugroboter"
     assert item["reachable"] is True
-    assert item["readings"] == {"running": True}
+    assert item["readings"] == {"running": True, "docked": False}
 
 
 async def test_unreachable_vacuum_reports_no_running_state(hass: HomeAssistant) -> None:
