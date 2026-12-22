@@ -763,14 +763,10 @@
         "description": "Letzter Abgleich: {last_sync}. Nächster Schritt: nichts – der Abgleich läuft automatisch.",
         "data": {
           "sync_firebase_now": "Jetzt abgleichen",
-          "disconnect_firebase": "Verbindung trennen",
-          "shared_device_ids": "Geräte mit IHateCooking teilen",
-          "switchable_device_ids": "Geräte, die die App schalten darf"
+          "disconnect_firebase": "Verbindung trennen"
         },
         "data_description": {
-          "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden.",
-          "shared_device_ids": "Nur angehakte Geräte verlassen Home Assistant. Schlösser und Alarme werden nie geteilt.",
-          "switchable_device_ids": "Nur geteilte Geräte kommen in diese Liste. Die App schaltet nur, was du hier angehakt hast, und nur auf Tipp."
+          "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden."
         }
       },
       "sync_paused": {

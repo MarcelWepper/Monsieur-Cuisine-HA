@@ -16,8 +16,7 @@ import probatio as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, Platform
-from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.helpers.event import EventStateChangedData, async_call_later, async_track_state_change_event
+from homeassistant.helpers.event import EventStateChangedData, async_track_state_change_event
 from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
@@ -26,7 +25,6 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    CONF_SHARED_DEVICES,
     CONF_SHOPPING_LIST,
     ATTR_CONFIG_ENTRY_ID,
     ATTR_CONNECT_IF_NEEDED,
@@ -66,7 +64,6 @@ from .const import (
     SERVICE_RENAME_RECIPE_LIST,
     SERVICE_SEND_RECIPE,
 )
-from .home_devices import async_push_shared_devices
 from .migration import CURRENT_VERSION, migrate_data
 from .runtime import McConfigEntry, McRuntimeData, loaded_runtimes
 from .wake import asleep_watts, wake_if_asleep, wake_switch
@@ -228,36 +225,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-DEVICE_PUSH_DELAY_S = 10
-
-
-def _start_device_share(hass: HomeAssistant, entry: McConfigEntry) -> None:
-    """A ticked device that changes reaches IHateCooking within seconds, not at the next poll."""
-    pending: dict[str, Any] = {}
-
-    async def _push(_now: Any) -> None:
-        pending.pop("cancel", None)
-        await async_push_shared_devices(hass, entry)
-
-    @callback
-    def _changed(event: Event[EventStateChangedData]) -> None:
-        if event.data.get("entity_id") not in (entry.options.get(CONF_SHARED_DEVICES) or []):
-            return
-        if cancel := pending.pop("cancel", None):
-            cancel()
-        pending["cancel"] = async_call_later(hass, DEVICE_PUSH_DELAY_S, _push)
-
-    def _stop() -> None:
-        if cancel := pending.pop("cancel", None):
-            cancel()
-
-    entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _changed))
-    entry.async_on_unload(_stop)
-
-
 def _start_firebase_sync(hass: HomeAssistant, entry: McConfigEntry, account: McAccountCoordinator) -> None:
     """The first account refresh runs before runtime_data holds the store, so sync once it does."""
-    _start_device_share(hass, entry)
     if not entry.options.get(CONF_FIREBASE_TOKEN):
         return
     entry.async_create_task(hass, account.async_refresh(), "mc-firebase-initial-sync")
@@ -415,8 +384,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
 async def _entry_updated(hass: HomeAssistant, entry: McConfigEntry) -> None:
     from .llm_api import sync_api
     sync_api(hass, entry)
-    # Unticking a device must delete it in the cloud right away, not at the next poll.
-    await async_push_shared_devices(hass, entry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: McConfigEntry) -> None:

@@ -24,15 +24,12 @@ from .const import (
     CONF_RELAY_AGENT,
     CONF_RELAY_ENABLED,
     CONF_RELAY_USER,
-    CONF_SHARED_DEVICES,
     CONF_FIREBASE_TOKEN,
     CONF_FIREBASE_URL,
-    CONF_SWITCHABLE_DEVICES,
     DOMAIN,
     SERVICE_OPEN_RECIPE,
     SERVICE_SEND_RECIPE,
 )
-from .device_switch import _SERVICE, SwitchRefused, refusal
 from .firebase_sync import validate_sync_url
 from .recipe_services import ATTR_CONFIG_ENTRY_ID
 from .runtime import McConfigEntry
@@ -42,6 +39,14 @@ _POLL_WAIT_MS = 25_000
 # While someone cooks the app shows the step, so report more often.
 _COOKING_WAIT_MS = 4_000
 _TIMEOUT = aiohttp.ClientTimeout(total=35)
+
+
+class RelayRefused(Exception):
+    """A request the relay refuses; the reason key is what the app shows (translation_key)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.translation_key = reason
 
 
 class FirebaseRelayError(Exception):
@@ -133,29 +138,6 @@ async def _relay_identity(hass: HomeAssistant, entry: McConfigEntry) -> tuple[Us
     return user, agent_id
 
 
-async def _switch_on_behalf(
-    hass: HomeAssistant, entry: McConfigEntry, user: User, context: Context, job: dict[str, Any],
-) -> str:
-    entity_id, action = job.get("entityId"), job.get("action")
-    if not isinstance(entity_id, str) or not isinstance(action, str):
-        raise SwitchRefused("invalid_request")
-    state = hass.states.get(entity_id)
-    if state is None:
-        raise SwitchRefused("not_found")
-    allowed = set(entry.options.get(CONF_SWITCHABLE_DEVICES) or [])
-    allowed.intersection_update(entry.options.get(CONF_SHARED_DEVICES) or [])
-    reason = refusal(entity_id, str(state.attributes.get("friendly_name") or ""), allowed, action)
-    if reason:
-        raise SwitchRefused(reason)
-    if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
-        raise SwitchRefused("failed")
-    await hass.services.async_call(
-        entity_id.partition(".")[0], _SERVICE[action], {"entity_id": entity_id},
-        blocking=True, context=context,
-    )
-    return action
-
-
 async def _open_on_smart(
     hass: HomeAssistant, entry: McConfigEntry, context: Context, job: dict[str, Any],
 ) -> str:
@@ -202,11 +184,11 @@ async def _linked_recipe_for_app(
     if not isinstance(recipe_id, str) or not recipe_id:
         raise FirebaseRelayError("Missing app recipe ID")
     if not account_allowed(hass, user, entry.entry_id, POLICY_CONTROL):
-        raise SwitchRefused("not_allowed")
+        raise RelayRefused("not_allowed")
     store = entry.runtime_data.get("store")
     account = entry.runtime_data.get("account")
     if store is None or account is None:
-        raise SwitchRefused("no_home_assistant")
+        raise RelayRefused("no_home_assistant")
 
     # The account refresh already syncs Firebase and exports recipes. Sharing that
     # path prevents the relay and scheduled sync from creating separate copies.
@@ -219,7 +201,7 @@ async def _linked_recipe_for_app(
                 if remote_id and (recipe.get("lidlExportedMs") or recipe.get("lidlExportedMs") is None):
                     return str(remote_id)
                 break
-    raise SwitchRefused("recipe_not_synced")
+    raise RelayRefused("recipe_not_synced")
 
 
 async def _handle_job(
@@ -239,19 +221,6 @@ async def _handle_job(
         return
     user, agent_id = identity
     context = Context(user_id=user.id)
-    if job.get("kind") == "switch_device":
-        try:
-            result = await _switch_on_behalf(hass, entry, user, context, job)
-            body = {"action": "complete", "jobId": job_id, "text": result}
-        except asyncio.CancelledError:
-            raise
-        except SwitchRefused as err:
-            body = {"action": "complete", "jobId": job_id, "error": err.translation_key}
-        except Exception as err:
-            _LOGGER.warning("Switching a device for the app failed (%s)", type(err).__name__)
-            body = {"action": "complete", "jobId": job_id, "error": "failed"}
-        await _post(session, endpoint, token, body)
-        return
     if job.get("kind") in {"open_recipe", "preview_recipe", "link_recipe"}:
         try:
             if job["kind"] == "open_recipe":
