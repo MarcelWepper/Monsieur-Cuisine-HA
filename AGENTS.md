@@ -36,7 +36,7 @@ tools/browser_tests.sh
 - Run the **full test suite** (unit, HA, smoke, and Playwright browser tests including `tests/full_ui_browser.cjs` across Chromium + WebKit when installed) before pushing and at every `Z` or `X` version bump. `full_ui_browser.cjs` checks all 5 tabs end-to-end, mobile `390×844` layout/overflow bugs, and zero console/page errors.
 - **Protect the Cooking Bot (`Koch`):** Never ship changes to `chat.py`, `llm_api.py`, `pantry_index.py`, `skills.py`, or the Bot tab in `www/recipes.js` without verifying:
   1. Normal text chat, photo chat (including `ai_task` auto-fallback when no preferred entity is set in HA General settings), LLM tools, and skills loading in `tests_ha/`.
-  2. Mobile 390px layout (`noOverlap` between `#chatLog` and `#chatForm`, hidden Agent picker when default is set, photo upload + 1-tap quick chips) in `tests/chat_tab_browser.cjs`.
+  2. Mobile 390px layout (`noOverlap` between `#chatLog` and `#chatForm`, visible Agent picker, photo upload + 1-tap quick chips) in `tests/chat_tab_browser.cjs`.
   3. Live HA compatibility of `conversation.koch` and `ai_task.google_ai_task` before releasing, and **never** restart HA while `sensor.monsieur_cuisine_cooking_state` / `kitchen_status` shows active cooking.
 - Some stubbed tests (`tests/test_redeem_once.py`, `tests/test_reauth.py`) load
   `config_flow.py` by rewriting its relative imports by hand. A new module imported

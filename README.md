@@ -82,7 +82,7 @@ The **Favourites** tab shows your favourites and your own recipe lists, as in th
 
 While the Smart cooks, the status card above the recipes shows the current step with its settings and the timer, lets you read ahead and back, and has a folded **Ingredients** list with every amount. The same view is on its own page, **Kochen**, which appears in the sidebar only while a Smart is cooking and disappears afterwards; a dashboard card can link to `/mc-cooking`.
 
-The **Bot** tab is a chat with a conversation agent of your choice (see *Talk to your recipes* below). Start as many chats as you like, switch between them and delete them; they are kept per Home Assistant user on the server, so the phone and the computer show the same ones. Home Assistant forgets a conversation after five minutes; when you continue an older chat, its recent messages go to the agent so it still knows what you talked about.
+The **Bot** tab is a chat with a conversation agent of your choice (see *Talk to your recipes* below). Start as many chats as you like, switch between them and delete them; they are kept per Home Assistant user on the server, so the phone and the computer show the same ones. **Agent** shows who answers and can be changed within a chat; a new chat starts with your default agent. Home Assistant forgets a conversation after five minutes; when you continue an older chat, its recent messages go to the agent so it still knows what you talked about.
 
 To import a web recipe, paste its link, review the preview and choose **Save as draft** or **Save privately** (with an optional cover photo — if omitted, a plain default cover is generated so the recipe can be opened on the Smart right away). The manufacturer editor can finish existing drafts.
 

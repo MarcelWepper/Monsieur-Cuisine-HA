@@ -8,10 +8,13 @@
 - [x] FR-04 `tests_ha/test_llm_confirmation.py` (`test_the_prompt_names_the_code_and_calls_fetched_text_data`).
 - [x] FR-05 Decided by HA: own confirmation code; Home Assistant's `destructive` annotation is only a hint.
 
+- [x] FR-03 A slow answer cannot confirm its own call either (`test_the_same_turn_cannot_confirm_its_own_call`).
+
 ## Files
 
 - custom_components/monsieur_cuisine_cloud/llm_api.py
 - custom_components/monsieur_cuisine_cloud/skills.py
 - docs/HOW-IT-WORKS.md
+- CHANGELOG.md
 - tests_ha/test_llm_confirmation.py
 - tests_ha/test_cov_llm_chat_http_misc.py

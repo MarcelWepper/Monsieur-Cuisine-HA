@@ -9,6 +9,8 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - [x] FR-05 `tests_ha/test_chat.py`
 - [x] FR-06 `tests_ha/test_skills.py`
 - [x] FR-07 `tests_ha/test_cov_llm_chat_http_misc.py::test_all_llm_tools_invocation` (passes since the planner dates are relative).
+- [x] FR-08 `tests/chat_tab_browser.cjs` (agent shown with a configured default, changed within a chat, new chat starts with the configured agent)
+- [x] FR-09 `tests/chat_tab_browser.cjs` (both forms of a lost connection, other errors keep their text)
 
 ## Test bodies read
 
@@ -29,6 +31,7 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - tests_ha/test_cov_llm_chat_http_misc.py
 - tests_ha/test_cov_pantry_and_photo.py
 - tests/chat_tab_browser.cjs
+- custom_components/monsieur_cuisine_cloud/www/recipes.js
 - custom_components/monsieur_cuisine_cloud/llm_api.py
 - custom_components/monsieur_cuisine_cloud/chat.py
 - custom_components/monsieur_cuisine_cloud/skills.py

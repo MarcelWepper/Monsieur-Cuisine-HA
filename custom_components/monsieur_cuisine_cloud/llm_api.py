@@ -115,8 +115,11 @@ class _McTool(llm.Tool):
         code = args.get("confirmation")
         item = store.get(code) if isinstance(code, str) else None
         if item and item["key"] == key and item["user"] == user:
-            later_turn = turn is not None and item["turn"] is not None and turn != item["turn"]
-            if later_turn or _now() - item["issued"] >= CONFIRM_MIN_WAIT:
+            if turn is not None and item["turn"] is not None:
+                user_answered = turn != item["turn"]
+            else:
+                user_answered = _now() - item["issued"] >= CONFIRM_MIN_WAIT
+            if user_answered:
                 del store[code]  # type: ignore[arg-type]  # item exists, so code is a str
                 return None
         if len(store) >= _CONFIRM_MAX:

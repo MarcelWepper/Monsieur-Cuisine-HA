@@ -30,6 +30,7 @@ Independent test: `tests_ha/test_chat.py`, `tests_ha/test_skills.py`, `tests/cha
 
 - Gemini turns free-form object parameters into a `json` string, so `save_recipe` takes text (AGENTS.md).
 - A chat older than 4 minutes is sent with the last 20 messages as extra system prompt (AGENTS.md; not mapped to a test).
+- A chat whose agent no longer exists continues with the configured agent (FR-08).
 - The app chat and its model choice belong to the IHateCooking app (spec 034), not here.
 
 ## Out of scope
@@ -45,6 +46,8 @@ The IHateCooking app chat and its model choice (spec 034, app side). The relay a
 - FR-05 Chats are separate and keep their history. A chat needs a user. The Firebase chat reuses a stable chat.
 - FR-06 Skills are stored and offered as a tool. Panel skill commands check permissions.
 - FR-07 Every tool call runs an existing action with the caller's context.
+- FR-08 The Bot tab always shows the agent that answers, and it can be changed within a chat. An existing chat keeps its agent; a new chat starts with the configured agent.
+- FR-09 When the connection to Home Assistant is lost, the panel names that as the cause.
 
 ## Success criteria
 
