@@ -11,6 +11,9 @@ affiliated with Lidl, SilverCrest or Tecpal.
   the device, its mode and the text of the next step.
 
 ### Changed
+- **Agent in the Bot tab (H008):** the tab always shows which agent answers, and you can change it within a
+  chat. Before, the choice was hidden once a default agent was set, so an old chat stayed with its old agent
+  unnoticed. A new chat now starts with the default agent, not with the one last used on the device.
 - **Documentation (H017):** the README, setup guides and action texts match the current behaviour:
   `image_url` accepts public addresses only, the planner can be edited, the browser helper is
   optional, and the local kitchen without a Lidl account is described. The specs H001 to H016 no
@@ -25,6 +28,8 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Shopping list without a Lidl account (H020):** in the local kitchen, adding a recipe to the shopping
   list and clearing the list failed with an error. A recipe now adds its ingredients as single items,
   and adding it again creates no duplicates.
+- **Lost connection (H008):** the panel says that the connection to Home Assistant was interrupted instead of
+  only "Action failed".
 
 ## [2.9.0] – 2026-12-21
 

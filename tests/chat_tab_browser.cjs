@@ -36,7 +36,8 @@ for (const language of ["en", "de"]) {
       window.skills = [];
       window.ha = {language: lang, user: {id: "user1"}, states: {
         "conversation.home_assistant": {state: "", attributes: {friendly_name: "Home Assistant"}},
-        "conversation.koch": {state: "", attributes: {friendly_name: "Koch"}}},
+        "conversation.koch": {state: "", attributes: {friendly_name: "Koch"}},
+        "conversation.lokal": {state: "", attributes: {friendly_name: "Lokal"}}},
         callWS: async req => {
           calls.push(req);
           if (req.action === "accounts") return [{id: "A", name: "CY", write: true, admin: true, devices: [], chat_agent: "conversation.koch"}];
@@ -54,7 +55,7 @@ for (const language of ["en", "de"]) {
           if (req.action === "chat_get") return chats[req.chat_id];
           if (req.action === "chat_delete") { delete chats[req.chat_id]; return {done: true}; }
           if (req.action === "chat_send") {
-            await new Promise(resolve => { window.answer = resolve; });
+            await new Promise((resolve, reject) => { window.answer = resolve; window.fail = reject; });
             const chat = chats[req.chat_id] || {id: "c3", title: req.text, agent_id: req.agent_id, messages: []};
             chat.messages = [...chat.messages, {role: "user", text: req.text}, {role: "assistant", text: "Echo: " + req.text}];
             chat.updated = 3; chat.agent_id = req.agent_id;
@@ -71,13 +72,13 @@ for (const language of ["en", "de"]) {
     const el = id => page.locator("#" + id);
     const bubbles = () => el("chatLog").locator(".bubble").allTextContents();
 
-    // The tab opens the newest chat, with the configured default agent (picker stays hidden).
+    // The tab opens the newest chat, and shows which agent answers.
     await page.locator("[data-page=chat][aria-current=page]").waitFor();
     assert.equal(await page.locator("[data-page=chat]").textContent(), "Bot");
     await el("chatLog").getByText("Lauch, Hack, Brühe.").waitFor();
     assert.deepEqual(await bubbles(), ["Zutaten Lauchsuppe?", "Lauch, Hack, Brühe."]);
     assert.equal(await el("chatAgent").inputValue(), "conversation.koch");
-    assert.equal(await el("chatAgentWrap").isVisible(), false);
+    assert.equal(await el("chatAgentWrap").isVisible(), true);
     assert.equal(await el("find").isVisible(), false);
 
     // Switching shows the other chat; sending shows a pending answer, then the reply.
@@ -93,6 +94,39 @@ for (const language of ["en", "de"]) {
     assert.equal(sent[0].chat_id, "c2");
     assert.equal(sent[0].agent_id, "conversation.koch");
     assert.equal(sent[0].account, "A");
+
+    // The agent can be changed within a chat. A new chat starts with the configured agent again, even
+    // though this device remembers the other one; the old chat keeps its new agent.
+    await el("chatAgent").selectOption("conversation.lokal");
+    await el("chatText").fill("Noch da?");
+    await el("chatText").press("Enter");
+    await page.evaluate(() => window.answer());
+    await el("chatLog").getByText("Echo: Noch da?").waitFor();
+    const switched = await page.evaluate(() => calls.filter(c => c.action === "chat_send").at(-1));
+    assert.deepEqual([switched.chat_id, switched.agent_id], ["c2", "conversation.lokal"]);
+    await el("chatNew").click();
+    await page.waitForFunction(() => document.querySelector("mc-recipe-panel").shadowRoot
+      .getElementById("chatAgent").value === "conversation.koch");
+    await el("chatPick").selectOption("c2");
+    await el("chatLog").getByText("Echo: Noch da?").waitFor();
+    assert.equal(await el("chatAgent").inputValue(), "conversation.lokal");
+
+    // A lost connection is named, in both forms Home Assistant's frontend uses; other errors keep their text.
+    const lost = de ? /^Die Verbindung zu Home Assistant war unterbrochen/ : /^The connection to Home Assistant was interrupted/;
+    for (const [error, shown] of [
+      [3, lost],
+      [{type: "result", success: false, error: {code: 3, message: "Connection lost"}}, lost],
+      [{code: "home_assistant_error", message: "Broken"}, de ? /^Aktion fehlgeschlagen\. Broken$/ : /^Action failed\. Broken$/],
+    ]) {
+      await el("chatText").fill("Hallo?");
+      await el("chatText").press("Enter");
+      await el("chatLog").locator(".thinking").waitFor();
+      await page.evaluate(err => window.fail(err), error);
+      await el("chatLog").locator(".thinking").waitFor({state: "detached"});
+      assert.match((await bubbles()).at(-1), shown);
+    }
+    await el("chatPick").selectOption("c1");
+    await el("chatLog").getByText("Lauch, Hack, Brühe.").waitFor();
 
     // A long chat scrolls inside its own box; the page itself does not grow with it.
     await page.evaluate(() => {

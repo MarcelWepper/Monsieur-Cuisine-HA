@@ -112,6 +112,8 @@ const words = {
   draft_changed: ["Refresh your drafts.", "Bitte deine Entwürfe erneut abrufen."],
   draft_journal_unavailable: ["Draft recovery is unavailable.", "Der Entwurfsabgleich ist nicht verfügbar."],
   draft_unknown: ["Check the account for the draft.", "Bitte prüfe die Entwürfe im Konto."],
+  connection_lost: ["The connection to Home Assistant was interrupted. Check whether your request arrived, then try again.",
+    "Die Verbindung zu Home Assistant war unterbrochen. Prüfe, ob deine Anfrage angekommen ist, und versuch es dann noch einmal."],
   none: ["No accessible account", "Kein zugängliches Konto"], failed: ["Action failed", "Aktion fehlgeschlagen"],
   current: ["Request on Smart", "Anfrage am Smart"], pair: ["Pair the Smart in the integration settings first.", "Den Smart zuerst in den Integrationseinstellungen koppeln."],
   similar: ["Similar recipes", "Ähnliche Rezepte"], week: ["This week", "Diese Woche"], mine: ["My recipes", "Meine Rezepte"],
@@ -247,6 +249,12 @@ class McRecipePanel extends HTMLElement {
     });
     this.el(id).replaceChildren(new Option(this.t("choose"), ""), ...options);
   }
+  // Known translation keys and a lost connection get the panel's own text. Home Assistant's frontend
+  // reports a lost connection as the bare code 3 or as a result that wraps it, both without a message.
+  errorText(err) {
+    const key = [err, err?.code, err?.error?.code].includes(3) ? "connection_lost" : err?.translation_key || err?.message || "";
+    return Object.hasOwn(words, key) ? this.t(key) : this.t("failed") + ". " + (err?.message || key);
+  }
   async run(fn) {
     if (this.busy) return;
     const generation = this.generation;
@@ -255,11 +263,7 @@ class McRecipePanel extends HTMLElement {
     this.message("");
     try { await fn(); }
     catch (err) {
-      if (generation === this.generation) {
-        // Translated service errors carry their key; the panel shows its own text for known keys.
-        const key = Object.hasOwn(words, err.translation_key || "") ? err.translation_key : err.message || "";
-        this.message(Object.hasOwn(words, key) ? this.t(key) : this.t("failed") + ". " + key);
-      }
+      if (generation === this.generation) this.message(this.errorText(err));
     } finally {
       if (generation === this.generation) {
         this.busy = false;
@@ -1044,10 +1048,11 @@ class McRecipePanel extends HTMLElement {
     const agents = this.agents(), select = this.el("chatAgent");
     let saved = null;
     try { saved = localStorage.getItem("mc-chat-agent"); } catch {}
-    const pick = [chosen, saved, this.account?.chat_agent, agents[0]?.id].find(id => id && agents.some(a => a.id === id));
+    // An existing chat keeps its agent; a new one starts with the configured agent.
+    const pick = [chosen, this.account?.chat_agent, saved, agents[0]?.id].find(id => id && agents.some(a => a.id === id));
     select.replaceChildren(...agents.map(a => new Option(a.name, a.id)));
     if (pick) select.value = pick;
-    this.el("chatAgentWrap").hidden = !!this.account?.chat_agent || agents.length < 2;
+    this.el("chatAgentWrap").hidden = !agents.length;
     return agents.length;
   }
   async loadChats(keep = true) {
@@ -1060,7 +1065,7 @@ class McRecipePanel extends HTMLElement {
       const current = keep && this.chat && chats.some(c => c.id === this.chat.id) ? this.chat.id : chats[0]?.id || null;
       await this.openChat(current);
       this.loadSkills().catch(() => {});
-    } catch (err) { this.message(this.t("failed") + ". " + (err.message || "")); }
+    } catch (err) { this.message(this.errorText(err)); }
   }
   async loadSkills() {
     if (!this.account) return;
@@ -1212,8 +1217,7 @@ class McRecipePanel extends HTMLElement {
       this.el("chatDelete").hidden = false;
       this.renderChat();
     } catch (err) {
-      const key = Object.hasOwn(words, err.translation_key || "") ? err.translation_key : null;
-      shown.messages = [...shown.messages, {role:"assistant", text:key ? this.t(key) : this.t("failed") + ". " + (err.message || ""), error:true}];
+      shown.messages = [...shown.messages, {role:"assistant", text:this.errorText(err), error:true}];
       this.chat = shown;
       this.renderChat();
       if (!shown.id) { box.value = text; box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; }
