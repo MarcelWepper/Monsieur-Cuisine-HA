@@ -32,3 +32,4 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 - custom_components/monsieur_cuisine_cloud/migration.py
 - custom_components/monsieur_cuisine_cloud/quality_scale.yaml
 - custom_components/monsieur_cuisine_cloud/manifest.json
+- .github/ISSUE_TEMPLATE/bug_report.yml

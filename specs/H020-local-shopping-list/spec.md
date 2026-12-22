@@ -1,6 +1,6 @@
 # H020 The shopping list works in the local kitchen
 
-Status: in progress. Linked: H005 (shopping lists). Found by the end-to-end run of the IHateCooking repository (its spec 048) on 2026-12-22.
+Status: merged (pull request 17, 2026-12-22). Linked: H005 (shopping lists). Found by the end-to-end run of the IHateCooking repository (its spec 048) on 2026-12-22.
 
 ## Scope
 
