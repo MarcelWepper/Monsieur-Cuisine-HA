@@ -1,6 +1,6 @@
 # H018 Code notes, source strings and CI match the current state
 
-Status: in progress. Linked: H016 (CI supply chain), H017 (the same clean-up for the documentation).
+Status: merged in pull request 15 on 2026-12-22. Linked: H016 (CI supply chain), H017 (the same clean-up for the documentation).
 
 ## Scope
 

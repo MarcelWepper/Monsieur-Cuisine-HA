@@ -102,3 +102,4 @@ jobs:
             aiohasupervisor==0.8.1 infrared-protocols==10.5.0 rf-protocols==4.3.0
           .havenv/bin/python -m playwright install --with-deps chromium
       - run: .havenv/bin/python tools/real_ha_playwright.py
+      - run: .havenv/bin/python tools/panel_ha_playwright.py

@@ -23,7 +23,8 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H015 | Flow token lifetime, local secret files and housekeeping | [spec](H015-flow-tokens-local-files-housekeeping/spec.md) · [state](H015-flow-tokens-local-files-housekeeping/state.md) | Released in 2.9.0 |
 | H016 | CI and dependency supply chain | [spec](H016-ci-supply-chain/spec.md) · [state](H016-ci-supply-chain/state.md) | Released in 2.9.0 |
 | H017 | Documentation matches the current behaviour | [spec](H017-documentation-accuracy/spec.md) · [state](H017-documentation-accuracy/state.md) | Merged |
-| H018 | Code notes, source strings and CI match the current state | [spec](H018-code-notes-and-ci-accuracy/spec.md) · [state](H018-code-notes-and-ci-accuracy/state.md) | In progress |
+| H018 | Code notes, source strings and CI match the current state | [spec](H018-code-notes-and-ci-accuracy/spec.md) · [state](H018-code-notes-and-ci-accuracy/state.md) | Merged |
+| H019 | The recipe panel is tested in a real Home Assistant | [spec](H019-panel-e2e-in-real-home-assistant/spec.md) · [state](H019-panel-e2e-in-real-home-assistant/state.md) | In progress |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 
