@@ -446,8 +446,7 @@ def exercise(config, ha_port, fixture_port):
 
             path, form = menu("sync")
             require(form["step_id"] == "sync_connected", "connected Sync form")
-            submit(path, {"shared_device_ids": ["light.qa_lamp"],
-                          "switchable_device_ids": ["light.qa_lamp"]})
+            submit(path, {"shared_device_ids": ["light.qa_lamp"]})
             wait_fixture(lambda state: state["shared_count"] == 1, "shared device exported")
             report("Sync exports an explicitly shared device to the fixture")
 
