@@ -18,7 +18,7 @@ Given a new action or package version, Dependabot opens a pull request.
 
 ## Edge cases
 
-- `hacs/action@main` and `home-assistant/actions/hassfest@master` follow a moving branch. `release.yml` needs `contents: write` only in its release job.
+- `hacs/action` and `home-assistant/actions/hassfest` were on a moving branch before this spec and are now pinned. `release.yml` needs `contents: write` only in its release job.
 - `manifest.json` has `grpcio>=1.60.0` without an upper bound.
 
 ## Out of scope

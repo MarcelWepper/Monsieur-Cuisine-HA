@@ -3,7 +3,7 @@
 Reine Datenlogik (gut testbar). Die HA-Plattformen ``todo.py``/``calendar.py``
 wickeln das Ergebnis nur noch in ``TodoItem`` bzw. ``CalendarEvent``.
 
-Formate (am echten Konto bestätigt, Details in ``claude/api.md``):
+Formate (am echten Konto bestätigt):
   * Einkaufsliste: ``shoppingListRecipes[].recipe.ingredients[]`` (verschachtelt)
     plus ``shoppingListCustomItems[]`` (flach, ohne Einheit/Kategorie).
     ``amount`` ist eine Zeichenkette und kann Unicode-Brüche enthalten (½, ¼) –

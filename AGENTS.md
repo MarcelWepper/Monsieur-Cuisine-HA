@@ -23,7 +23,7 @@ are merged. Owner: Marcel (@MarcelWepper). Write commits and docs in English.
 ## Test
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest aiohttp cryptography grpcio pyyaml jinja2 probatio
+python3 -m venv .venv && .venv/bin/pip install -r requirements_test.txt grpcio
 .venv/bin/python -m pytest tests -q
 uv venv -p 3.14 .havenv && uv pip install -p .havenv/bin/python pytest-homeassistant-custom-component grpcio cryptography pyyaml jinja2
 .havenv/bin/python -m pytest tests_ha -q -o asyncio_mode=auto
@@ -132,8 +132,8 @@ tools/browser_tests.sh
   follows). The sensor attribute `ingredients` comes from `ingredients_of(portionsgroesse_waehlen(...))`.
 - **AI tools (1.15.0, `llm_api.py`).** An `llm.API` per account (`monsieur_cuisine_cloud-<entry_id>`),
   registered while the option `ai_tools` is on (default). Each tool calls one of the integration's
-  actions with `llm_context.context`. Tool schemas use `probatio` (HA 2026.10+), with a voluptuous
-  fallback. `repair_recipe` is deliberately not a tool: it replaces the recipe's photo. Gemini turns
+  actions with `llm_context.context`. Tool schemas use `probatio`.
+  `repair_recipe` is deliberately not a tool: it replaces the recipe's photo. Gemini turns
   free-form object parameters into a `json` string field, so `save_recipe` takes `recipe_json` (text).
   Cooking bot tab (`chat.py`, panel actions `chats`, `chat_get`, `chat_send`, `chat_rename`,
   `chat_delete`): store `monsieur_cuisine_cloud.chats` keyed by user id; `chat._converse` wraps

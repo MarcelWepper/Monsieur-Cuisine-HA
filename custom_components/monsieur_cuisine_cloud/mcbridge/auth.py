@@ -1,10 +1,10 @@
 """Anmeldung bei der Monsieur-Cuisine-Cloud (inoffiziell).
 
-Ablauf (vollständig beschrieben in der Projektdatei anmeldung-und-live.md):
+Ablauf:
   1. Lidl-Login im Browser (OIDC Authorization Code + PKCE, mit reCAPTCHA) –
      NICHT automatisiert; der Nutzer meldet sich selbst an. authorize_url()
-     baut den Link; den `code` fängt der Browser-Helfer ab und übergibt ihn an
-     die Empfangs-Adresse von HA.
+     baut den Link; den `code` übergibt der Browser-Helfer an die
+     Empfangs-Adresse von HA, oder der Nutzer fügt die Adresse selbst ein.
   2. exchange_code():  POST /sso/token (grant_type=authorization_code) → Lidl-Tokens
   3. app_login():      POST /api/v2/users/login (verschlüsselt) → Tecpal-JWT
   4. refresh_jwt():    POST /api/v1/token/refresh → neues JWT (unverschlüsselt)
@@ -90,17 +90,6 @@ async def exchange_code(session: aiohttp.ClientSession, code: str, verifier: str
         body = await resp.json(content_type=None)
     if resp.status != 200 or "access_token" not in body:
         raise McAuthError(f"Code-Einlösung fehlgeschlagen: {resp.status} {body.get('error')}")
-    tokens: dict[str, Any] = body
-    return tokens
-
-
-async def refresh_lidl(session: aiohttp.ClientSession, refresh_token: str) -> dict[str, Any]:
-    """Lidl-Tokens erneuern (grant_type=refresh_token)."""
-    data = {"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID}
-    async with session.post(f"{API_BASE}/sso/token", data=data) as resp:
-        body = await resp.json(content_type=None)
-    if resp.status != 200 or "access_token" not in body:
-        raise McAuthError(f"Lidl-Refresh fehlgeschlagen: {resp.status} {body.get('error')}")
     tokens: dict[str, Any] = body
     return tokens
 

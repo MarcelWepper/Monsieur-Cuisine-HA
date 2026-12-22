@@ -11,6 +11,9 @@ affiliated with Lidl, SilverCrest or Tecpal.
   `image_url` accepts public addresses only, the planner can be edited, the browser helper is
   optional, and the local kitchen without a Lidl account is described. The specs H001 to H016 no
   longer list merged, released or verified work as open.
+- **Development (H018):** outdated code comments and unused helpers are gone, `strings.json` matches the
+  English translation, CI runs the relay acceptance on Home Assistant 2026.11 and Dependabot can read
+  the Python test packages.
 
 ## [2.9.0] – 2026-12-21
 
@@ -677,8 +680,7 @@ Own repository, based on [MrVain74/ha-monsieur-cuisine](https://github.com/MrVai
 ### Fixed (from open upstream pull requests)
 - #6 (@fight4christ): `send_recipe` picks a loaded config entry.
 
-## [Unreleased]
-### Added
+### Added (after 0.4.13, first released with 0.5.0)
 - **Cyprus (English) accounts.** Setup and **Reconfigure** offer Cyprus / English and Germany / German. Cyprus signs in with `country_code=CY` and `language=en-CY` and reads data with `en-US`; Germany keeps `de-DE`.
 - The account locale is used for shopping lists, weekly plans, recipe details and imported drafts.
 - English machine instructions and fractional ingredients are imported from schema.org pages and JSON.

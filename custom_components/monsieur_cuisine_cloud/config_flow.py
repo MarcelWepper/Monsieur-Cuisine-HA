@@ -1,25 +1,19 @@
-"""Einrichtung über die Oberfläche – Lidl-Login direkt in Home Assistant.
+"""Setup in the UI: choose a region, sign in at Lidl, create the entry.
 
-Ein Weg, und zwar der **Browser-Helfer**: Die kleine Erweiterung fängt nach dem
-Lidl-Login die Weiterleitung auf die App-Adresse ab und ruft damit die
-Empfangs-Adresse von HA auf. Der Einrichtungsdialog läuft von allein durch –
-ohne Klick, ohne Kopieren.
+Lidl hands the one-time code only to the fixed address of the manufacturer's app
+(``lidl-com…://login/prod``). A browser cannot pass that address on to Home Assistant, so the
+``method`` menu offers two routes:
 
-Warum nur dieser Weg? Lidl übergibt den Einmal-Code ausschließlich an eine fest
-in der Hersteller-App einkompilierte Adresse (``lidl-com…://login/prod``), und
-die kann ein Browser nicht an Home Assistant weitergeben: In Chrome wird die
-Navigation auf dieses Schema **stillschweigend verworfen** – die Adresse
-erscheint nirgends, auch nicht in der Adressleiste. Abfangen kann sie daher nur
-etwas, das neben der Seite mitlesen darf. Frühere Versuche über ein Lesezeichen
-(``response_mode=form_post``) und über manuelles Einfügen waren in Chrome nicht
-zuverlässig und sind wieder entfallen.
+* ``login``: the optional browser helper catches the redirect and calls Home Assistant's
+  callback address. The dialog continues by itself.
+* ``login_manual``: the user copies the final address from the browser's developer tools and
+  pastes it (``paste.py``).
 
-Ablauf: ein kurzer Hinweis-Schritt („läuft der Helfer?"), danach der External
-Step mit der Lidl-Anmeldung, zuletzt ``finish`` für den Eintrag.
+The region ``LOCAL`` needs no Lidl account and creates the local kitchen.
 
-Technisch: Authorization Code mit PKCE. Der ``state`` trägt die Flow-ID, die
-HA-Empfangsadresse und ein kurzlebiges Token, damit die Erweiterung weiß, wohin
-sie den Code schicken soll, und damit HA ihn dem richtigen Dialog zuordnet.
+Authorization code with PKCE. ``state`` carries the flow id, Home Assistant's callback address and
+a short-lived token, so that the helper knows where to send the code and Home Assistant can match
+it to the right dialog. Reauthentication and Reconfigure use the same steps on the existing entry.
 """
 from __future__ import annotations
 
@@ -123,11 +117,10 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
 
     # --- Hinweis vor dem Login ------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Kurzer Hinweis, bevor sich die Lidl-Anmeldung öffnet.
+        """Choose the account's region, or the local kitchen without an account.
 
-        Ohne diesen Schritt sprang HA beim Hinzufügen sofort in den External
-        Step und öffnete die Lidl-Seite, bevor der Nutzer überhaupt lesen
-        konnte, dass dafür der Browser-Helfer laufen muss. Die Region des Kontos bestimmt die Sprache für Anmeldung und Cloud.
+        The region decides the language of the sign-in and the cloud. The sign-in route follows
+        in ``async_step_method``.
         """
         # Empfangs-Adresse schon jetzt registrieren – beim allerersten
         # Hinzufügen gibt es noch keinen Config-Entry, also läuft async_setup

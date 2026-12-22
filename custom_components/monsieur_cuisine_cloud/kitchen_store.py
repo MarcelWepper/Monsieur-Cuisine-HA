@@ -262,11 +262,6 @@ class KitchenStore:
             await self._save()
             return True
 
-    async def all_notes(self) -> dict[str, dict[str, Any]]:
-        async with self._lock:
-            data = await self._ensure()
-            return {k: dict(v) for k, v in data["notes"].items() if isinstance(v, dict)}
-
     async def history(self, limit: int = 30) -> list[dict[str, Any]]:
         async with self._lock:
             data = await self._ensure()

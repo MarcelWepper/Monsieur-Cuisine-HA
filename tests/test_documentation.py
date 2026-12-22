@@ -61,3 +61,25 @@ def test_released_specs_are_not_called_open() -> None:
                 assert phrase not in text, f"{folder.name}/{name}: {phrase}"
         row = next(line for line in index if line.startswith(f"| {number} |"))
         assert not row.endswith("| Draft |"), row
+
+
+def _keys(node: dict, path: str = "") -> set[str]:
+    found: set[str] = set()
+    for key, value in node.items():
+        found |= _keys(value, f"{path}{key}.") if isinstance(value, dict) else {path + key}
+    return found
+
+
+def test_the_source_strings_and_translations_have_the_same_keys() -> None:
+    texts = {name: json.loads((COMPONENT / name).read_text(encoding="utf-8"))
+             for name in ("strings.json", "translations/en.json", "translations/de.json")}
+    assert texts["strings.json"] == texts["translations/en.json"]
+    assert _keys(texts["translations/en.json"]) == _keys(texts["translations/de.json"])
+
+
+def test_code_comments_name_only_documents_that_exist() -> None:
+    gone = ("docs/api.md", "claude/api.md", "anmeldung-und-live.md", "befund-schritttext.md")
+    for path in COMPONENT.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for name in gone:
+            assert name not in text, f"{path.name}: {name}"
