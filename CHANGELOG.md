@@ -30,6 +30,8 @@ affiliated with Lidl, SilverCrest or Tecpal.
   and adding it again creates no duplicates.
 - **Lost connection (H008):** the panel says that the connection to Home Assistant was interrupted instead of
   only "Action failed".
+- **Confirmation before the assistant deletes (H014):** an answer that took longer than five seconds could
+  confirm its own deletion of a recipe or planner entry. The code now only works after your next message.
 
 ## [2.9.0] – 2026-12-21
 

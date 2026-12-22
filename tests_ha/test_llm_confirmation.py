@@ -63,6 +63,10 @@ async def test_the_same_turn_cannot_confirm_its_own_call(hass: HomeAssistant, co
     asked = await _call(hass, tools, "delete_recipe", {"recipe_id": 7}, turn)
     retry = await _call(hass, tools, "delete_recipe", {"recipe_id": 7, "confirmation": asked["confirmation"]}, turn)
     assert retry["confirmation_required"] is True
+    args = {"recipe_id": 7, "confirmation": retry["confirmation"]}
+    with patch.object(llm_api, "_now", return_value=llm_api._now() + llm_api.CONFIRM_MIN_WAIT + 1):
+        slow = await _call(hass, tools, "delete_recipe", args, turn)
+    assert slow["confirmation_required"] is True
     trash.assert_not_awaited()
 
 
