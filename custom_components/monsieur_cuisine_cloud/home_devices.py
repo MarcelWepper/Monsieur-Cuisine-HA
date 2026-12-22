@@ -64,14 +64,8 @@ def device_readings(domain: str, device_class: str | None, state: State) -> dict
         return {"on": raw == "on"}
     if domain == "vacuum":
         # HA vacuum states: cleaning, returning (driving back to the dock) and running are active;
-        # docked, idle, paused and error are not. "docked" is only claimed when HA says so: "idle"
-        # may or may not be on the dock, so it stays unknown.
-        readings: dict[str, Any] = {"running": raw in ("cleaning", "returning")}
-        if raw == "docked":
-            readings["docked"] = True
-        elif raw in ("cleaning", "returning", "paused"):
-            readings["docked"] = False
-        return readings
+        # docked, idle, paused and error are not.
+        return {"running": raw in ("cleaning", "returning")}
     value = _number(raw)
     if value is None:
         return {}

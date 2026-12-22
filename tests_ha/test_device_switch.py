@@ -36,14 +36,6 @@ def test_refusal_keeps_locks_alarms_and_covers_out() -> None:
         assert refusal(entity, "x", [entity], "on") == "not_switchable"
 
 
-def test_printers_are_display_only_including_their_chamber_lamp() -> None:
-    # Spec H021: the printer's lamp is a light entity, so the printer name must refuse it.
-    assert refusal("light.drucker_kammerlampe", "Kammerlampe", ["light.drucker_kammerlampe"], "on") == "not_switchable"
-    assert refusal("light.bambu_x1c_chamber", "Chamber", ["light.bambu_x1c_chamber"], "off") == "not_switchable"
-    assert refusal("switch.prusa_steckdose", "Steckdose", ["switch.prusa_steckdose"], "off") == "not_switchable"
-    assert refusal("light.kueche", "Küchenlicht", ["light.kueche"], "on") is None
-
-
 def test_refusal_needs_the_allowlist_and_a_known_action() -> None:
     assert refusal("light.kueche", "Küche", [], "on") == "not_allowed"
     assert refusal("light.kueche", "Küche", ["light.kueche"], "start") == "action_not_allowed"

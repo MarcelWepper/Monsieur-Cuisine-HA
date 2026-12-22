@@ -49,19 +49,12 @@ _PROTECTED = re.compile(
     re.IGNORECASE,
 )
 _LIGHT_NAME = re.compile(r"licht|lampe|leuchte|light|lamp", re.IGNORECASE)
-# 3D printers are display only (spec H021): no switch at all, not even their chamber lamp (a light entity).
-# Mirrored in backend/functions/src/device-switch.ts (PRINTER).
-_PRINTER = re.compile(r"drucker|printer|bambu|prusa|creality|anycubic", re.IGNORECASE)
 
 
 def is_protected(entity_id: str, name: str) -> bool:
     if entity_id.startswith("light.") or _LIGHT_NAME.search(entity_id) or _LIGHT_NAME.search(name):
         return False
     return bool(_PROTECTED.search(entity_id) or _PROTECTED.search(name))
-
-
-def is_printer(entity_id: str, name: str) -> bool:
-    return bool(_PRINTER.search(entity_id) or _PRINTER.search(name))
 
 
 def is_heating(entity_id: str, name: str) -> bool:
@@ -78,7 +71,7 @@ def refusal(
     domain = entity_id.partition(".")[0]
     if domain not in SWITCH_DOMAINS:
         return "not_switchable"
-    if is_protected(entity_id, name) or is_printer(entity_id, name):
+    if is_protected(entity_id, name):
         return "not_switchable"
     if action not in ACTIONS_BY_DOMAIN[domain]:
         return "action_not_allowed"
