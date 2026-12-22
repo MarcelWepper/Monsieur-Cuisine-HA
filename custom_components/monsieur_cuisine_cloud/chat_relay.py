@@ -24,15 +24,13 @@ from .const import (
     CONF_RELAY_AGENT,
     CONF_RELAY_ENABLED,
     CONF_RELAY_USER,
-    CONF_SHARED_DEVICES,
     CONF_FIREBASE_TOKEN,
     CONF_FIREBASE_URL,
-    CONF_SWITCHABLE_DEVICES,
     DOMAIN,
     SERVICE_OPEN_RECIPE,
     SERVICE_SEND_RECIPE,
 )
-from .device_switch import _SERVICE, SwitchRefused, refusal
+from .device_switch import SwitchRefused
 from .firebase_sync import validate_sync_url
 from .recipe_services import ATTR_CONFIG_ENTRY_ID
 from .runtime import McConfigEntry
@@ -133,29 +131,6 @@ async def _relay_identity(hass: HomeAssistant, entry: McConfigEntry) -> tuple[Us
     return user, agent_id
 
 
-async def _switch_on_behalf(
-    hass: HomeAssistant, entry: McConfigEntry, user: User, context: Context, job: dict[str, Any],
-) -> str:
-    entity_id, action = job.get("entityId"), job.get("action")
-    if not isinstance(entity_id, str) or not isinstance(action, str):
-        raise SwitchRefused("invalid_request")
-    state = hass.states.get(entity_id)
-    if state is None:
-        raise SwitchRefused("not_found")
-    allowed = set(entry.options.get(CONF_SWITCHABLE_DEVICES) or [])
-    allowed.intersection_update(entry.options.get(CONF_SHARED_DEVICES) or [])
-    reason = refusal(entity_id, str(state.attributes.get("friendly_name") or ""), allowed, action)
-    if reason:
-        raise SwitchRefused(reason)
-    if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
-        raise SwitchRefused("failed")
-    await hass.services.async_call(
-        entity_id.partition(".")[0], _SERVICE[action], {"entity_id": entity_id},
-        blocking=True, context=context,
-    )
-    return action
-
-
 async def _open_on_smart(
     hass: HomeAssistant, entry: McConfigEntry, context: Context, job: dict[str, Any],
 ) -> str:
@@ -239,19 +214,6 @@ async def _handle_job(
         return
     user, agent_id = identity
     context = Context(user_id=user.id)
-    if job.get("kind") == "switch_device":
-        try:
-            result = await _switch_on_behalf(hass, entry, user, context, job)
-            body = {"action": "complete", "jobId": job_id, "text": result}
-        except asyncio.CancelledError:
-            raise
-        except SwitchRefused as err:
-            body = {"action": "complete", "jobId": job_id, "error": err.translation_key}
-        except Exception as err:
-            _LOGGER.warning("Switching a device for the app failed (%s)", type(err).__name__)
-            body = {"action": "complete", "jobId": job_id, "error": "failed"}
-        await _post(session, endpoint, token, body)
-        return
     if job.get("kind") in {"open_recipe", "preview_recipe", "link_recipe"}:
         try:
             if job["kind"] == "open_recipe":

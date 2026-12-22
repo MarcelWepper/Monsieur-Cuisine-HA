@@ -1,15 +1,11 @@
 """Stufe 2 switching in Home Assistant: allowlist, action rules, heating never ON, and the relay branch."""
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.monsieur_cuisine_cloud import chat_relay
-from custom_components.monsieur_cuisine_cloud.const import CONF_SHARED_DEVICES, CONF_SWITCHABLE_DEVICES
 from custom_components.monsieur_cuisine_cloud.device_switch import (
     SwitchRefused,
     is_heating,
@@ -87,53 +83,6 @@ async def test_switch_device_refuses_heating_on_from_the_state_name(hass: HomeAs
     with pytest.raises(SwitchRefused) as info:
         await switch_device(hass, ["switch.steckdose_9"], {"entityId": "switch.steckdose_9", "action": "on"})
     assert info.value.translation_key == "heating_never_on"
-
-
-@pytest.fixture
-def relay_identity(monkeypatch: pytest.MonkeyPatch):
-    user = SimpleNamespace(
-        id="relay-user", permissions=SimpleNamespace(check_entity=lambda *_: True),
-    )
-    monkeypatch.setattr(chat_relay, "_relay_identity", AsyncMock(return_value=(user, "conversation.test")))
-    return user
-
-
-async def test_relay_completes_a_switch_job_with_the_action_or_the_reason(
-    hass: HomeAssistant, relay_identity,
-) -> None:
-    calls = _register_services(hass)
-    hass.states.async_set("light.kueche", "off", {"friendly_name": "Küchenlicht"})
-    hass.states.async_set("lock.haustuer", "locked", {"friendly_name": "Haustür"})
-    devices = ["light.kueche", "lock.haustuer"]
-    entry = SimpleNamespace(options={CONF_SHARED_DEVICES: devices, CONF_SWITCHABLE_DEVICES: devices})
-    session: Any = object()
-    job = {"id": "j1", "kind": "switch_device", "entityId": "light.kueche", "action": "on"}
-
-    with patch.object(chat_relay, "_post", new=AsyncMock()) as post:
-        await chat_relay._handle_job(hass, entry, session, "https://example.test/relay", "token", job)
-    assert post.await_args.args[3] == {"action": "complete", "jobId": "j1", "text": "on"}
-    assert calls["light.turn_on"].await_args.args[0].context.user_id == relay_identity.id
-
-    with patch.object(chat_relay, "_post", new=AsyncMock()) as post:
-        await chat_relay._handle_job(hass, entry, session, "https://example.test/relay", "token",
-                                     {**job, "id": "j2", "entityId": "lock.haustuer", "action": "on"})
-    assert post.await_args.args[3]["error"] == "not_switchable"
-
-
-async def test_relay_reports_failed_when_the_service_breaks(
-    hass: HomeAssistant, relay_identity,
-) -> None:
-    hass.states.async_set("light.kueche", "off", {"friendly_name": "Küchenlicht"})
-    service = AsyncMock(side_effect=RuntimeError("boom"))
-    hass.services.async_register("light", "turn_on", service)
-    devices = ["light.kueche"]
-    entry = SimpleNamespace(options={CONF_SHARED_DEVICES: devices, CONF_SWITCHABLE_DEVICES: devices})
-    job = {"id": "j3", "kind": "switch_device", "entityId": "light.kueche", "action": "on"}
-
-    with patch.object(chat_relay, "_post", new=AsyncMock()) as post:
-        await chat_relay._handle_job(hass, entry, object(), "https://example.test/relay", "token", job)
-    service.assert_awaited_once()
-    assert post.await_args.args[3] == {"action": "complete", "jobId": "j3", "error": "failed"}
 
 
 def test_name_lock_refuses_locks_alarms_doors_and_gates_as_plain_switches() -> None:
