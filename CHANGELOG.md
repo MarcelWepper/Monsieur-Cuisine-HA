@@ -4,6 +4,19 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.11.0] – 2026-12-22
+
+### Added
+- **Vacuum status in the house (H021):** the vacuum robot reports "docked" when Home Assistant says so.
+  It reports "not docked" while cleaning, returning or paused, and nothing when the state is unclear.
+- **Values for the house roles (H022):** the device that IHateCooking assigns to the solar system sends its
+  yield (one total energy sensor) and battery (one battery sensor in %). The assigned printer sends its progress
+  (one sensor in %). Values that are not certain are left out. Assigned devices are sent even when they were not
+  shared by hand.
+
+### Safety
+- 3D printers are never switched from IHateCooking, including their chamber lamp. The rule is checked here, too.
+
 ## [2.10.0] – 2026-12-22
 
 ### Added
