@@ -4,7 +4,7 @@ Status: shipped; the spec was written after the fact from code, CHANGELOG 2.7.0 
 
 ## Scope
 
-Modules: `firebase_sync.py`, `chat_relay.py`, `home_devices.py`, `auto_sync.py`. The integration talks to the IHateCooking Firebase endpoint (`haSyncDelta`, `haChatRelay`) with a connector token saved in Home Assistant. Bring! and Lidl stay in Home Assistant.
+Modules: `firebase_sync.py`, `chat_relay.py`, `auto_sync.py`. The integration talks to the IHateCooking Firebase endpoint (`haSyncDelta`, `haChatRelay`) with a connector token saved in Home Assistant. Bring! and Lidl stay in Home Assistant.
 
 ## User Scenarios & Testing
 
@@ -24,7 +24,7 @@ Independent test: `tests_ha/test_chat_relay.py` (FR-06 to FR-10). Isolated real 
 
 Given nothing is shared by default, when the user ticks a light, socket, fan, extractor hood or the vacuum robot, then it appears in the app within about 10 seconds. It can be switched only if it is also ticked in the second list. A lock, alarm, door or gate name is refused, heating is never switched on, and disconnecting clears both lists.
 
-Independent test: `tests_ha/test_home_devices.py` (FR-11 to FR-14; switching was removed with H023).
+Independent test: the connector and relay tests in `tests_ha` (FR-11 to FR-14; device sharing and switching were removed with H023).
 
 ## Edge cases
 

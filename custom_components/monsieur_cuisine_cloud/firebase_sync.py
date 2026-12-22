@@ -1165,18 +1165,12 @@ class FirebaseSyncAdapter:
 
         return counts
 
-    async def push_devices(self, devices: list[dict[str, Any]]) -> dict[str, Any]:
-        """Sends the complete shared device set in one call (replace: unlisted devices are deleted)."""
-        body = {"sinceMs": _now_ms(), "push": {"devices": {"replace": True, "items": devices}}}
-        return await self._post_delta(body)
-
     async def sync(
         self,
         store: KitchenStore,
         *,
         push: bool = True,
         overwrite_local: bool | None = None,
-        devices: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Run a full bidirectional delta sync against IHateCooking's ``haSyncDelta``."""
         sync_started_ms = _now_ms()
@@ -1234,10 +1228,8 @@ class FirebaseSyncAdapter:
                 # Only pull full delta on the final call; intermediate calls skip redundant pull scans.
                 "sinceMs": since_ms if is_last else (sync_started_ms + 86_400_000),
             }
-            # Devices go with the first call only: one replace-call always carries the whole set.
-            devices_part = {"replace": True, "items": devices} if (push and devices is not None and idx == 0) else None
-            if push and (any(chunk_push.values()) or devices_part is not None):
-                req_body["push"] = {**chunk_push, **({"devices": devices_part} if devices_part is not None else {})}
+            if push and any(chunk_push.values()):
+                req_body["push"] = chunk_push
 
             resp = await self._post_delta(req_body)
             server_time_ms = _parse_timestamp_ms(resp.get("serverTimeMs"), default=server_time_ms)
@@ -1305,8 +1297,7 @@ async def sync_with_firebase(
     *,
     language: str = "de-DE",
     overwrite_local: bool | None = None,
-    devices: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Convenience helper matching ``sync_from_lidl`` for running a full delta sync."""
     adapter = FirebaseSyncAdapter(session, endpoint_url, bearer_token, language=language)
-    return await adapter.sync(store, push=True, overwrite_local=overwrite_local, devices=devices)
+    return await adapter.sync(store, push=True, overwrite_local=overwrite_local)

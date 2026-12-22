@@ -66,7 +66,7 @@ async def test_connected_shows_status_without_address_or_key(hass) -> None:
     assert form["step_id"] == "sync_connected"
     assert form["description_placeholders"] == {"last_sync": "noch nie"}
     keys = _top_level_keys(form)
-    assert keys == {"shared_device_ids", "sync_firebase_now", "disconnect_firebase"}
+    assert keys == {"sync_firebase_now", "disconnect_firebase"}
     assert FB_TOKEN not in str(form)
     assert FB_URL not in str(form)
 

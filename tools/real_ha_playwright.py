@@ -446,9 +446,7 @@ def exercise(config, ha_port, fixture_port):
 
             path, form = menu("sync")
             require(form["step_id"] == "sync_connected", "connected Sync form")
-            submit(path, {"shared_device_ids": ["light.qa_lamp"]})
-            wait_fixture(lambda state: state["shared_count"] == 1, "shared device exported")
-            report("Sync exports an explicitly shared device to the fixture")
+            submit(path, {"sync_firebase_now": False})
 
             path, _ = menu("relay")
             denied = api(path, {"relay_enabled": True})
@@ -502,8 +500,7 @@ def exercise(config, ha_port, fixture_port):
             require(form["step_id"] == "sync_connected", "disconnect is on connected Sync form")
             submit(path, {"disconnect_firebase": True})
             state = fixture()
-            require(not state["connected"] and not state["enabled"] and state["shared_count"] == 0
-                    and state["counts"].get("device_replace", 0) > 0, "connector removed and device set cleared")
+            require(not state["connected"] and not state["enabled"], "connector removed")
             path, form = menu("sync")
             require(form["step_id"] == "sync", "connector setup returns after disconnect")
             path, form = menu("relay")
