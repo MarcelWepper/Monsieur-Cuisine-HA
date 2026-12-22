@@ -1,4 +1,5 @@
 """CI workflows pin third-party actions to commit SHAs and default to read-only permissions (H016)."""
+import json
 import re
 from pathlib import Path
 
@@ -42,3 +43,19 @@ def test_dependabot_watches_actions_and_pip() -> None:
 
 def test_the_bluetooth_pin_of_the_ha_job_stays() -> None:
     assert "habluetooth==7.3.0" in (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+
+
+def test_dependabot_finds_the_python_pins_that_ci_installs() -> None:
+    """Without a requirements file in the root, Dependabot's pip job fails on every run."""
+    lines = [line for line in (ROOT / "requirements_test.txt").read_text().splitlines()
+             if line and not line.startswith("#")]
+    assert lines and all(re.fullmatch(r"[\w.-]+==[\w.]+", line) for line in lines)
+    assert "pip install -r requirements_test.txt" in (ROOT / ".github/workflows/tests.yml").read_text()
+
+
+def test_ci_runs_home_assistant_at_or_above_the_supported_minimum() -> None:
+    minimum = json.loads((ROOT / "hacs.json").read_text())["homeassistant"]
+    pins = re.findall(r"\bhomeassistant==([\d.]+)", (ROOT / ".github/workflows/tests.yml").read_text())
+    assert len(pins) == 2
+    for pin in pins:
+        assert tuple(map(int, pin.split("."))) >= tuple(map(int, minimum.split("."))), pin

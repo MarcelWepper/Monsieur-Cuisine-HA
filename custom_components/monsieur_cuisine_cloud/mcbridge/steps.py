@@ -6,7 +6,7 @@ Der Live-Strom liefert nur die **Nummer** des laufenden Schritts
 
 Hier stehen nur reine Funktionen – kein Netz, kein Home Assistant –, damit die
 Auswahllogik prüfbar bleibt. Am 14.10.2026 an Rezept „Kartoffeln kochen"
-verifiziert; Details in der Projektunterlage ``befund-schritttext.md``.
+verifiziert.
 
 Drei Dinge, die man dabei falsch machen kann:
 

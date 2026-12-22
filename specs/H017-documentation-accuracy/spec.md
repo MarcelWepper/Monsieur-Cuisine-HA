@@ -1,6 +1,6 @@
 # H017 Documentation matches the current behaviour
 
-Status: in progress. User texts merged in pull request 13; the older specs follow in this change. Linked: H003, H004, H005, H012 (the behaviour described).
+Status: merged in pull requests 13 and 14 (2026-12-21). Linked: H003, H004, H005, H012 (the behaviour described).
 
 ## Scope
 
@@ -22,7 +22,7 @@ Given a released spec, when a contributor reads its status and next step, then f
 
 ## Out of scope
 
-Code comments and CI. They follow in their own changes. The requirements of the older specs do not change.
+Code comments and CI (H018). The requirements of the older specs do not change.
 
 ## Requirements
 

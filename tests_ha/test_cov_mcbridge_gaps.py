@@ -43,7 +43,6 @@ from custom_components.monsieur_cuisine_cloud.mcbridge.status import (
     DeviceLiveStatus,
     McStatusError,
     decode_extra_info,
-    decode_hexcommand,
     decode_main,
     decode_status,
     extract_main,
@@ -276,7 +275,7 @@ def test_translator_sources_and_status_gaps() -> None:
         + struct.pack("<HB", TAG_TICK_TIME, 3) + struct.pack("<HB", 45, 1)
     )
     frame = START_LAB + bytes([0, 0x02, 0]) + struct.pack("<HB", len(tlv_payload), 0) + tlv_payload
-    st_tlv = decode_hexcommand(json.dumps({"main": "0x" + frame.hex()}))
+    st_tlv = decode_main("0x" + frame.hex())
     assert st_tlv.recipe_id == 0 and st_tlv.current_temp == 88 and st_tlv.elapsed_seconds == 45
 
     with pytest.raises(McStatusError):

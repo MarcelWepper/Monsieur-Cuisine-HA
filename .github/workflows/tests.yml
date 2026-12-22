@@ -13,12 +13,12 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install test deps
-        run: pip install pytest aiohttp cryptography pyyaml jinja2 probatio
+        run: pip install -r requirements_test.txt
       - name: Run tests
         run: python3 -m pytest tests -q
       - name: Check the browser helper
@@ -27,8 +27,8 @@ jobs:
   specs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Check the spec index and requirement coverage
@@ -38,8 +38,8 @@ jobs:
     # Playwright 1.58 has no Chromium build for ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Install browser test dependencies
@@ -52,8 +52,8 @@ jobs:
   home-assistant:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
       - name: Install Home Assistant Core
@@ -64,10 +64,12 @@ jobs:
   pytest-homeassistant:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      # The newest harness release still brings Home Assistant 2026.10.4. The job
+      # "home-assistant" covers the supported minimum from hacs.json.
       - name: Install the Home Assistant test harness
         run: >-
           pip install pytest-homeassistant-custom-component==0.13.375 pytest-cov grpcio cryptography
@@ -84,19 +86,19 @@ jobs:
     name: HA relay browser acceptance
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - run: |
           python -m venv .havenv
           # The isolated HA worker skips runtime package installation. The
           # dashboard also imports dependencies when enumerating services.
-          .havenv/bin/python -m pip install homeassistant==2026.10.4 grpcio playwright==1.58.0 \
-            home-assistant-frontend==20260930.5 \
-            gazetteer-matcher==1.1.0 hassil==3.12.1 home-assistant-intents==2026.10.6 \
+          .havenv/bin/python -m pip install homeassistant==2026.11.3 grpcio playwright==1.58.0 \
+            home-assistant-frontend==20261028.8 \
+            gazetteer-matcher==1.1.0 hassil==3.12.1 home-assistant-intents==2026.10.27 \
             av==19.0.2 numpy==2.3.2 PyTurboJPEG==1.8.3 \
             ha-ffmpeg==3.2.2 mutagen==1.48.1 pymicro-vad==1.0.1 pyspeex-noise==1.0.2 \
-            aiohasupervisor==0.6.0 infrared-protocols==10.1.0 rf-protocols==4.3.0
+            aiohasupervisor==0.8.1 infrared-protocols==10.5.0 rf-protocols==4.3.0
           .havenv/bin/python -m playwright install --with-deps chromium
       - run: .havenv/bin/python tools/real_ha_playwright.py

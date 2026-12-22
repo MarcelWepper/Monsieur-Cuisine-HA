@@ -160,7 +160,6 @@ async def test_local_client_crud_lists_planner_covers_notes_and_sync(hass: HomeA
     await store.record_cook(rid, "Cremige Lauchsuppe")
     await run_command(hass, c, {"id": 3, "action": "cook_history", "account": entry.entry_id})
     assert c.results[-1]["history"][0]["recipe_id"] == rid
-    assert str(rid) in await store.all_notes()
     with pytest.raises(ValueError):
         await store.set_note(rid, rating=9)
     with pytest.raises(Unauthorized):

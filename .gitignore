@@ -5,4 +5,6 @@ __pycache__/
 local/
 secrets*.json
 .pwvenv/
+.venv/
+.havenv/
 .coverage
