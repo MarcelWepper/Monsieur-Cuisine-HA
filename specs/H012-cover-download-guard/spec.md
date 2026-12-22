@@ -1,6 +1,6 @@
 # H012 Cover download guard: no private addresses, no blind redirects
 
-Status: implemented and tested locally, not yet merged (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 4. Related: H003 FR-04 (`set_recipe_cover`).
+Status: merged in pull request 9 and released in 2.9.0 (2026-12-21). Linked: Security review of v2.8.0 by the reviewer session, relayed on 2026-12-21, finding 4. Related: H003 FR-04 (`set_recipe_cover`).
 
 ## Scope
 

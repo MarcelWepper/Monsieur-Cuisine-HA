@@ -1,6 +1,6 @@
 # H002 Live status and kitchen sensors
 
-Status: draft, written after the fact. Linked: HACS spec 027 (hacs/default PR 16144).
+Status: shipped; the spec was written after the fact. Linked: HACS spec 027 (hacs/default PR 16144).
 
 ## Scope
 

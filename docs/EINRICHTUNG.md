@@ -8,13 +8,14 @@
 
 ## Was du brauchst
 - Home Assistant (aktuell), mit [HACS](https://hacs.xyz).
-- Ein **Monsieur-Cuisine-Konto** und einen gekoppelten **Monsieur Cuisine Smart**.
-- **Chrome, Edge oder Brave am Computer** für die einmalige Anmeldung. Auf iPhone, iPad
+- Ein **Monsieur-Cuisine-Konto** und einen **Monsieur Cuisine Smart**. Ohne Konto wählst
+  du als Region **Local Kitchen**: Rezepte, Listen und Planer bleiben dann in Home
+  Assistant, und Schritt 3 entfällt.
+- **Einen Browser am Computer** für die einmalige Anmeldung. Auf iPhone, iPad
   oder Android klappt sie nicht: Dort schnappt sich die Monsieur-Cuisine-App den
   Anmelde-Code. Der Anmelde-Link aus dem Einrichtungsdialog prüft das und sagt Bescheid.
-- Den kleinen **Browser-Helfer** aus `browser-helper/`. Er ist für die einmalige
-  Anmeldung **nötig** – ohne ihn kommt der Anmelde-Code nicht bei Home Assistant
-  an (Begründung unten).
+- Optional: den kleinen **Browser-Helfer** aus `browser-helper/` (Chrome, Edge oder Brave).
+  Mit ihm läuft die Anmeldung von allein durch, ohne ihn fügst du eine Adresse ein (Schritt 3).
 
 ## 1. Installation über HACS (benutzerdefiniertes Repository)
 1. HACS → oben rechts **⋮** → **Benutzerdefinierte Repositorys**.
@@ -73,8 +74,8 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
   - Diagnose **Cloud-Verbindung** (verbunden/getrennt).
   - Sensor **Eigene Rezepte** (Anzahl).
 - **Einkaufsliste** als To-do-Liste und **Wochenplaner** als Kalender aus deinem
-  Konto. Einträge lassen sich abhaken, freie Einträge löschen; der Wochenplaner
-  ist nur lesend.
+  Konto. Einträge lassen sich abhaken, freie Einträge löschen; im Wochenplaner
+  kannst du Rezepte eintragen, verschieben und entfernen.
 - **Aktion „Rezept an Monsieur Cuisine senden"** (`monsieur_cuisine_cloud.send_recipe`):
   wandelt eine Rezept-Webseite (schema.org, z. B. Chefkoch/Mealie) in ein Gerät-Rezept
   mit Maschinenschritten um.
@@ -82,8 +83,9 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
 ## Problemlösung
 - **„Anmeldung fehlgeschlagen":** Der `code` gilt nur kurz. Den Dialog abbrechen
   und die Anmeldung neu starten.
-- **Dialog bleibt beim Anmelde-Schritt stehen:** Der Browser-Helfer ist nicht
-  installiert oder nicht aktiv – ohne ihn kommt der Code nicht an.
+- **Dialog bleibt beim Anmelde-Schritt stehen:** Falls du den Browser-Helfer
+  gewählt hast, ist er nicht installiert oder nicht aktiv. Installiere ihn oder starte neu und
+  wähle **Ohne Erweiterung**.
 - **„Verbindung fehlgeschlagen":** Netz/Cloud gerade nicht erreichbar – später erneut.
 - **Cloudverbindung zeigt „getrennt“, obwohl aktuelle Kochwerte eintreffen.** Vergleiche den Zeitpunkt der Gerätemeldung mit der letzten Abfrage der Cloud-Geräteliste. Beide Quellen aktualisieren sich unabhängig voneinander.
 
@@ -95,7 +97,7 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
 
 Öffne **Monsieur Cuisine** in der HA-Seitenleiste. Bei mehreren Konten oder Geräten wählst du das gewünschte Ziel. Suche nach einem eigenen Rezept, wähle es anhand von Titel und Bild und tippe auf **Auf dem Smart öffnen**. Bestätige am Gerät mit **Open**. Die Rückmeldung erscheint bei der Rezeptauswahl. Ist dein Telefon gerade verbunden, kannst du die Übernahme der Verbindung durch HA ausdrücklich zulassen.
 
-Für einen neuen Entwurf füge einen Rezeptlink ein und prüfe die Vorschau. **Als Entwurf speichern** speichert die geprüfte Fassung. Ergänze das Bild im Herstellereditor und schließe das Rezept dort als privat ab.
+Für einen neuen Entwurf füge einen Rezeptlink ein und prüfe die Vorschau. **Als Entwurf speichern** speichert die geprüfte Fassung als Entwurf. **Privat speichern** legt sie gleich so ab, dass der Smart sie öffnen kann, mit eigenem Foto oder einem schlichten erzeugten Titelbild.
 
 ## Rezept aus dem Teilen-Menü des iPhones prüfen
 

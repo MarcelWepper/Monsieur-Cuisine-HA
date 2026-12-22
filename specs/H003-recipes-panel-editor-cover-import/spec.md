@@ -1,6 +1,6 @@
 # H003 Recipes: panel, editor, cover, import and Lidl export
 
-Status: draft, written after the fact. Linked: IHateCooking spec 006-recipes (app side).
+Status: shipped; the spec was written after the fact. Linked: IHateCooking spec 006-recipes (app side).
 
 ## Scope
 

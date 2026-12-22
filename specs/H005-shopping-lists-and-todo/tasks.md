@@ -12,11 +12,11 @@ Mapping is by test name. [x] means a test with a matching name exists and its bo
 
 ## Test bodies read
 
-2026-12-21, assertions read: `tests/test_local_list.py` (equal ingredients add up and a recipe counts once, no-number amounts stay apart, g to kg, scaling), `tests/test_shopping_copy.py` (repeat copy keeps identity, update on a changed quantity, missing and colliding ids reported, staples skipped). Not read in full: the Bring! compact-plan tests and the to-do entity test.
+2026-12-21, assertions read: `tests/test_local_list.py` (equal ingredients add up and a recipe counts once, no-number amounts stay apart, g to kg, scaling), `tests/test_shopping_copy.py` (repeat copy keeps identity, update on a changed quantity, missing and colliding ids reported, staples skipped). Not read in full: the to-do entity test.
 
 ## Open gaps
 
-- [ ] Free items (`customItems`) were not tried against the cloud. A call would write to Marcel's real shopping list and needs his yes.
+- [x] Free items (`customItems`) were tried against the cloud on 2026-12-21: add, tick and delete worked (FR-06).
 - [x] Assertions of `tests/test_shopping_copy.py` and `tests/test_local_list.py` read in full on 2026-12-21: a repeat copy keeps quantity and identity, ticks stay scoped to the chosen list, missing or colliding source ids are reported, staples stay out unless asked, equal ingredients add up, grams and kilograms merge, compact lists keep what was typed by hand, Bring! names map to sections, amounts scale with servings.
 
 ## Files

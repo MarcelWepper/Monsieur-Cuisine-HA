@@ -7,10 +7,11 @@ it does not, so it is in the sidebar only during a live cook. The dashboard star
 from __future__ import annotations
 
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
+from .mcbridge.steps import schritt_info
 from .runtime import loaded_runtimes
 
 PANEL = "mc-cooking"
@@ -34,8 +35,35 @@ def is_cooking(hass: HomeAssistant) -> bool:
                for entity in kitchen_sensors(hass))
 
 
+_UNREADABLE = ("", "unknown", "unavailable")
+
+
+def _device_name(hass: HomeAssistant, device: str) -> str | None:
+    """The name the user sees in HA (renamed or not), from the device registry."""
+    registry = dr.async_get(hass)
+    dev = next((found for entry_id in loaded_runtimes(hass)
+                if (found := registry.async_get_device_by_identifier((DOMAIN, device), entry_id))), None)
+    name = (dev.name_by_user or dev.name) if dev else None
+    return " ".join(name.split())[:100] if name and name.strip() else None
+
+
+def _next_instruction(hass: HomeAssistant, device: str) -> str | None:
+    """Text of the step after the running one, from the recipe the Smart is cooking."""
+    for runtime in loaded_runtimes(hass).values():
+        live = runtime.get("live")
+        if live is None or device not in live.recipes:
+            continue
+        status = live.data.get(device) if live.data else None
+        if status is None or not status.step_index:
+            return None
+        info = schritt_info(live.recipes.get(device), status.serving_size_id, status.step_index + 1)
+        text = info.get("text")
+        return text[:2000] if isinstance(text, str) and text.strip() else None
+    return None
+
+
 def cooking_details(hass: HomeAssistant) -> dict[str, object] | None:
-    """What the running Smart is doing, for the app: step, settings and time."""
+    """What the running Smart is doing, for the app: device, mode, step, next step, settings and time."""
     registry = er.async_get(hass)
     for entity in kitchen_sensors(hass):
         state = hass.states.get(entity)
@@ -44,6 +72,14 @@ def cooking_details(hass: HomeAssistant) -> dict[str, object] | None:
         entry = registry.async_get(entity)
         device = entry.unique_id.removesuffix("_kitchen_status") if entry else ""
         details: dict[str, object] = {"state": state.state}
+        if name := _device_name(hass, device):
+            details["device"] = name
+        mode_entity = registry.async_get_entity_id("sensor", DOMAIN, f"{device}_device_mode")
+        mode_state = hass.states.get(mode_entity) if mode_entity else None
+        if mode_state and mode_state.state not in _UNREADABLE:
+            details["mode"] = mode_state.state[:40]
+        if next_text := _next_instruction(hass, device):
+            details["nextInstruction"] = next_text
         for name, key, limit in (("recipe", "recipe", 200), ("instruction", "instruction", 2000)):
             if isinstance(value := state.attributes.get(name), str):
                 details[key] = value[:limit]

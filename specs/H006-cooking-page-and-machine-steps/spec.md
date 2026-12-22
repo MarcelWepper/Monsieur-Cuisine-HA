@@ -1,6 +1,6 @@
 # H006 Cooking page, step details and machine steps
 
-Status: draft, written after the fact. Linked: IHateCooking spec 031-language and guided cooking (HA part); spec 012-live-activity.
+Status: shipped; the spec was written after the fact. Linked: IHateCooking spec 031-language and guided cooking (HA part); spec 012-live-activity.
 
 ## Scope
 
@@ -49,4 +49,4 @@ The live decoder (H002), the Smart step screen itself (AGENTS.md: a programme st
 ## Success criteria
 
 - SC-01 Cooking-page registration follows the state in the Home Assistant harness (FR-01).
-- SC-02 `tests/cooking_page_browser.cjs` checks the page in a browser; it was not run for this spec.
+- SC-02 `tests/cooking_page_browser.cjs` checks the page in a browser (passed locally on 2026-12-21, runs in the CI job `recipe-panel`).

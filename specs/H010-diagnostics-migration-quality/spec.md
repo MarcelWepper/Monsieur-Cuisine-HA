@@ -1,6 +1,6 @@
 # H010 Diagnostics, migration, setup and quality scale
 
-Status: draft, written after the fact. Linked: HACS spec 027, spec 032-spec-ci.
+Status: shipped; the spec was written after the fact. Linked: HACS spec 027, spec 032-spec-ci.
 
 ## Scope
 
@@ -29,7 +29,7 @@ Independent test: `.github/workflows/tests.yml`, `hassfest.yml`, `hacs.yml` (FR-
 ## Edge cases
 
 - Actions are registered once in `async_setup` and raise a translated error while no account is loaded (FR-02).
-- `quality_scale.yaml`: 48 rules done, 3 exempt, 1 todo (`dependency-transparency`) on 2026-12-21. AGENTS.md lists more open items than the file shows (FR-05).
+- `quality_scale.yaml`: 48 rules done, 3 exempt, 1 todo (`dependency-transparency`) on 2026-12-21 (FR-05).
 
 ## Out of scope
 

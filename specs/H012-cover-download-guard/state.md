@@ -1,3 +1,3 @@
 # State
 
-Owner: HA (this repository). Implemented and tested locally on branch `specs/security-review` (2026-12-21); not committed. Mutation check: 9 tests fail without the guard.
+Owner: HA (this repository). Merged in pull request 9 and released in 2.9.0 (2026-12-21). Mutation check: 9 tests fail without the guard.

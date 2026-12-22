@@ -13,9 +13,8 @@ behaves differently:
 - `GET api/v2/bookmarks/recipe/details/page/1/size/12` with `sortBy`: **HTTP 422, code 10005** (`"sortBy" is not allowed`); without `sortBy`: **HTTP 500**.
 - `GET api/v2/bookmarks/details/page/1/size/12` with `Device-Type: android`: **HTTP 400, code 90002** (`Invalid request header`).
 
-To support bookmarking/listing recipes directly via `mc-api.tecpal.com`, a traffic capture from
-the **iOS/Android Companion App** (not the website) is needed to obtain the app's exact route,
-headers and payload.
+The integration therefore uses the companion app's encrypted routes, see
+[Companion app routes](#companion-app-routes-android-apk-read-2026-12-10) below.
 
 ## Transport (website)
 

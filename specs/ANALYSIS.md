@@ -1,6 +1,6 @@
 # Spec analysis, 2026-12-21
 
-Read-only cross-check of the ten drafts (the checks of `/speckit-analyze`, run by `scripts/spec-context --check` and by reading), and a comparison of code against spec (`/speckit-converge`). The Spec Kit skills themselves were not invoked in this session.
+Read-only cross-check of H001 to H010 (the checks of `/speckit-analyze`, run by `scripts/spec-context --check` and by reading), and a comparison of code against spec (`/speckit-converge`). The Spec Kit skills themselves were not invoked in this session. The table and findings were brought up to date the same day after pull requests 9, 10 and 13; H011 to H016 were added by reading their `tasks.md`.
 
 ## What the check proves
 
@@ -16,26 +16,32 @@ Read-only cross-check of the ten drafts (the checks of `/speckit-analyze`, run b
 
 ## Status per spec
 
-| Spec | FR with a test | FR open | Open gaps |
+| Spec | FR | Without a test of their own | Open gaps |
 |---|---|---|---|
 | H001 | 9 | - | 0 |
 | H002 | 7 | - | 0 |
 | H003 | 9 | - | 0 |
 | H004 | 7 | - | 0 |
-| H005 | 5 | - | 1 |
+| H005 | 6 | - | 0 |
 | H006 | 4 | - | 0 |
 | H007 | 5 | - | 0 |
 | H008 | 7 | - | 0 |
-| H009 | 14 | - | 1 |
-| H010 | 6 | - | 0 |
+| H009 | 16 | - | 1 |
+| H010 | 6 | FR-06 (mypy run in CI) | 0 |
+| H011 | 5 | FR-05 (decision) | 0 |
+| H012 | 5 | FR-04 (wording in H003) | 0 |
+| H013 | 5 | FR-04 (texts), FR-05 (deliberately not built) | 1 |
+| H014 | 5 | FR-05 (decision) | 0 |
+| H015 | 6 | - | 0 |
+| H016 | 4 | - | 0 |
 
 ## Findings
 
-- Every requirement now has a named test. The process rule "never restart Home Assistant while cooking" is a constraint in H006 and constitution III, enforced by review.
+- Every requirement of H001 to H010 has a named test or check. The process rule "never restart Home Assistant while cooking" is a constraint in H006 and constitution III, enforced by review.
 - New tests on 2026-12-21: relay account and agent eligibility and timing, failed sync keeps data, state token length, plug pause, chat history cap, sync timeout, quality scale file.
 - hassfest, HACS and coverage are CI results, not tests (H010 SC-02).
-- Spec Kit's `check-prerequisites.sh` accepts all ten specs when `SPECIFY_FEATURE_DIRECTORY` points to the folder.
-- `AGENTS.md` still lists quality-scale items as open that `quality_scale.yaml` marks done.
+- Spec Kit's `check-prerequisites.sh` accepts H001 to H010 when `SPECIFY_FEATURE_DIRECTORY` points to the folder.
+- Open gaps: rotation of the exposed connector token (H009, outside this repository) and real message roles in the chat history (H013 FR-05, open for Marcel).
 - H009: server-side idempotency, clock skew, paging and concurrent writers are owned by the IHateCooking backend.
 - `tools/real_ha_playwright.py` passed 11 of 11 locally on 2026-12-21 with simulated services (H009 SC-02).
-- The constitution is a draft until Marcel ratifies it.
+- The constitution was ratified on 2026-12-21.

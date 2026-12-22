@@ -6,6 +6,12 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+### Changed
+- **Documentation (H017):** the README, setup guides and action texts match the current behaviour:
+  `image_url` accepts public addresses only, the planner can be edited, the browser helper is
+  optional, and the local kitchen without a Lidl account is described. The specs H001 to H016 no
+  longer list merged, released or verified work as open.
+
 ## [2.9.0] – 2026-12-21
 
 ### Security
