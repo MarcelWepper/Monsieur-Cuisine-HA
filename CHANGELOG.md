@@ -17,6 +17,11 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Development (H019):** CI clicks through recipes, favourites, shopping list, planner and bot in a real
   Home Assistant, against a simulated Lidl cloud that refuses every request outside the known contract.
 
+### Fixed
+- **Shopping list without a Lidl account (H020):** in the local kitchen, adding a recipe to the shopping
+  list and clearing the list failed with an error. A recipe now adds its ingredients as single items,
+  and adding it again creates no duplicates.
+
 ## [2.9.0] – 2026-12-21
 
 ### Security

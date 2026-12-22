@@ -1,6 +1,6 @@
 # H019 The recipe panel is tested in a real Home Assistant
 
-Status: in progress. Linked: H003 (recipes), H004 (lists and planner), H005 (shopping), H008 (bot and skills), H018 (CI on the supported Home Assistant).
+Status: merged (pull request 16, 2026-12-22). Linked: H003 (recipes), H004 (lists and planner), H005 (shopping), H008 (bot and skills), H018 (CI on the supported Home Assistant).
 
 ## Scope
 
