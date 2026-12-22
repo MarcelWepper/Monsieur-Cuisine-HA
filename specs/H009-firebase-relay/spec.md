@@ -4,7 +4,7 @@ Status: shipped; the spec was written after the fact from code, CHANGELOG 2.7.0 
 
 ## Scope
 
-Modules: `firebase_sync.py`, `chat_relay.py`, `device_switch.py`, `home_devices.py`, `auto_sync.py`. The integration talks to the IHateCooking Firebase endpoint (`haSyncDelta`, `haChatRelay`) with a connector token saved in Home Assistant. Bring! and Lidl stay in Home Assistant.
+Modules: `firebase_sync.py`, `chat_relay.py`, `home_devices.py`, `auto_sync.py`. The integration talks to the IHateCooking Firebase endpoint (`haSyncDelta`, `haChatRelay`) with a connector token saved in Home Assistant. Bring! and Lidl stay in Home Assistant.
 
 ## User Scenarios & Testing
 
@@ -24,7 +24,7 @@ Independent test: `tests_ha/test_chat_relay.py` (FR-06 to FR-10). Isolated real 
 
 Given nothing is shared by default, when the user ticks a light, socket, fan, extractor hood or the vacuum robot, then it appears in the app within about 10 seconds. It can be switched only if it is also ticked in the second list. A lock, alarm, door or gate name is refused, heating is never switched on, and disconnecting clears both lists.
 
-Independent test: `tests_ha/test_home_devices.py`, `tests_ha/test_device_switch.py` (FR-11 to FR-14).
+Independent test: `tests_ha/test_home_devices.py` (FR-11 to FR-14; switching was removed with H023).
 
 ## Edge cases
 
@@ -61,7 +61,7 @@ Independent test: `tests_ha/test_home_devices.py`, `tests_ha/test_device_switch.
 - FR-11 Only devices the user ticked under "Geräte mit IHateCooking teilen" are shared (default none). Locks and alarms are never shared. The set is capped and names are trimmed.
 - FR-12 A device can be switched from the app only if it is also ticked under "Geräte, die die App schalten darf" (default none).
 - FR-13 Names that read as lock, alarm, door or gate are refused. Lights are not affected. Heating is never switched on. The vacuum robot accepts start, pause and return to base.
-- FR-14 Disconnect clears the shared and the switchable devices.
+- FR-14 Disconnect clears the shared devices (the switchable part was removed with H023).
 - FR-16 The relay long-polls for up to 25 s, or 4 s while a Smart is cooking, with a request timeout of 35 s. After a failed poll, or while the account or agent is ineligible, it pauses 10 s before trying again. The data sync uses a 30 s request timeout.
 - FR-15 Connecting the app needs an administrator. A rejected connection keeps the old settings.
 

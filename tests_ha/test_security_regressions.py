@@ -3,14 +3,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
 from custom_components.monsieur_cuisine_cloud import skills
-from custom_components.monsieur_cuisine_cloud.device_switch import refusal
 from custom_components.monsieur_cuisine_cloud.diagnostics import async_get_config_entry_diagnostics
 from custom_components.monsieur_cuisine_cloud.http import McCoverView
 from custom_components.monsieur_cuisine_cloud.kitchen_store import read_cover_bytes
@@ -58,18 +56,6 @@ def test_a_skill_path_outside_the_skills_folder_is_refused(tmp_path: Path) -> No
     with pytest.raises(ValueError):
         skills._safe_resolve(root, link / "SKILL.md")
     assert skills._safe_resolve(root, root / "ok" / "SKILL.md") == (root / "ok" / "SKILL.md").resolve()
-
-
-@pytest.mark.parametrize(("entity", "allowed", "action", "expected"), [
-    ("light.kitchen", [], "on", "not_allowed"),
-    ("light.kitchen", ["light.kitchen"], "on", None),
-    ("lock.front_door", ["lock.front_door"], "on", "not_switchable"),
-    ("climate.heater", ["climate.heater"], "on", "not_switchable"),
-    ("switch.heater_plug", ["switch.heater_plug"], "on", "heating_never_on"),
-    ("switch.heater_plug", ["switch.heater_plug"], "off", None),
-])
-def test_relay_switch_jobs_stay_inside_the_allowlist(entity: str, allowed: list[str], action: str, expected: str | None) -> None:
-    assert refusal(entity, entity, allowed, action) == expected
 
 
 async def test_diagnostics_redact_tokens_and_identifiers(hass: HomeAssistant, config_entry, mock_cloud) -> None:

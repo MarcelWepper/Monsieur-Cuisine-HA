@@ -11,9 +11,9 @@ Mapping is by test name and not yet confirmed against the test bodies. [x] means
 - [x] FR-07 and FR-08 `tests_ha/test_chat_relay.py::test_relay_rechecks_permissions_after_poll` (body read), new `test_relay_runs_only_for_an_active_non_admin_account` (admin, inactive, system) and `test_relay_agent_must_be_a_running_conversation_entity_the_account_may_control` (2026-12-21, pass); 
 - [x] FR-10 `tests_ha/test_chat_relay.py::test_relay_url_uses_the_matching_firebase_function`, `test_relay_url_rejects_non_firebase_sync_urls`
 - [x] FR-11 `tests_ha/test_home_devices.py::test_only_kitchen_kinds_are_shareable`, `test_build_lists_only_ticked_shareable_devices`, `test_build_caps_the_set_and_trims_long_names`
-- [x] FR-12 `tests_ha/test_device_switch.py::test_refusal_needs_the_allowlist_and_a_known_action`
-- [x] FR-13 `tests_ha/test_device_switch.py::test_name_lock_refuses_locks_alarms_doors_and_gates_as_plain_switches`, `test_heating_is_never_switched_on_but_can_be_switched_off`, `test_vacuum_start_pause_return_call_their_services_and_on_is_refused`
-- [x] FR-14 `tests_ha/test_home_devices.py::test_disconnect_clears_everything_best_effort`, `test_disconnect_clears_switchable_devices_too`
+- [x] FR-12 Entfernt mit H023 (Schalten über die Integration ist weg, Spec 064)
+- [x] FR-13 Entfernt mit H023 (Schutzregeln für das Schalten wandern in die App, Spec 064)
+- [x] FR-14 `tests_ha/test_home_devices.py::test_disconnect_clears_everything_best_effort`; der Teil für schaltbare Geräte ist mit H023 entfernt
 - [x] FR-15 `tests_ha/test_connect.py::test_connect_needs_an_admin`, `test_connect_keeps_the_old_settings_when_rejected`, `test_connect_stores_the_token_and_reloads`
 - [x] FR-16 new `tests_ha/test_chat_relay.py::test_relay_polls_with_the_documented_waits_and_pauses_ten_seconds_after_trouble` (2026-12-21, passes). The 30 s sync timeout is asserted by new `tests_ha/test_firebase_sync.py::test_the_data_sync_request_times_out_after_thirty_seconds`.
 
@@ -31,6 +31,6 @@ Mapping is by test name and not yet confirmed against the test bodies. [x] means
 - tests_ha/test_chat_relay.py
 - tests_ha/test_connect.py
 - tests_ha/test_firebase_sync.py
-- tests_ha/test_device_switch.py
+- (Testdatei für das Schalten ist mit H023 entfernt)
 - tests_ha/test_home_devices.py
 - custom_components/monsieur_cuisine_cloud/chat_relay.py

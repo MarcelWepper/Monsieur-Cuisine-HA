@@ -7,7 +7,7 @@
 - [x] FR-03 `tests/test_security_hygiene.py` (`test_the_secrets_file_is_created_private`, `test_an_existing_loose_secrets_file_is_tightened_and_rewritten`).
 - [x] FR-04 `tests/test_security_hygiene.py` (`test_the_crypto_module_names_the_protocol_constraint_and_has_no_placeholder`).
 - [x] FR-05 `tests_ha/test_flow_tokens.py` (`test_a_token_is_never_written_to_the_log`).
-- [x] FR-06 `tests_ha/test_security_regressions.py` (`test_the_address_guard_refuses_private_mapped_nat64_and_site_local`, `test_the_cover_view_requires_a_logged_in_user`, `test_a_skill_name_cannot_traverse_paths`, `test_relay_switch_jobs_stay_inside_the_allowlist`, `test_diagnostics_redact_tokens_and_identifiers`).
+- [x] FR-06 `tests_ha/test_security_regressions.py` (`test_the_address_guard_refuses_private_mapped_nat64_and_site_local`, `test_the_cover_view_requires_a_logged_in_user`, `test_a_skill_name_cannot_traverse_paths`, `test_diagnostics_redact_tokens_and_identifiers`).
 
 ## Files
 

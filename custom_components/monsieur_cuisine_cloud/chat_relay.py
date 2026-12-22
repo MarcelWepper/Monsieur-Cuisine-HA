@@ -30,7 +30,6 @@ from .const import (
     SERVICE_OPEN_RECIPE,
     SERVICE_SEND_RECIPE,
 )
-from .device_switch import SwitchRefused
 from .firebase_sync import validate_sync_url
 from .recipe_services import ATTR_CONFIG_ENTRY_ID
 from .runtime import McConfigEntry
@@ -40,6 +39,14 @@ _POLL_WAIT_MS = 25_000
 # While someone cooks the app shows the step, so report more often.
 _COOKING_WAIT_MS = 4_000
 _TIMEOUT = aiohttp.ClientTimeout(total=35)
+
+
+class RelayRefused(Exception):
+    """A request the relay refuses; the reason key is what the app shows (translation_key)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.translation_key = reason
 
 
 class FirebaseRelayError(Exception):
@@ -177,11 +184,11 @@ async def _linked_recipe_for_app(
     if not isinstance(recipe_id, str) or not recipe_id:
         raise FirebaseRelayError("Missing app recipe ID")
     if not account_allowed(hass, user, entry.entry_id, POLICY_CONTROL):
-        raise SwitchRefused("not_allowed")
+        raise RelayRefused("not_allowed")
     store = entry.runtime_data.get("store")
     account = entry.runtime_data.get("account")
     if store is None or account is None:
-        raise SwitchRefused("no_home_assistant")
+        raise RelayRefused("no_home_assistant")
 
     # The account refresh already syncs Firebase and exports recipes. Sharing that
     # path prevents the relay and scheduled sync from creating separate copies.
@@ -194,7 +201,7 @@ async def _linked_recipe_for_app(
                 if remote_id and (recipe.get("lidlExportedMs") or recipe.get("lidlExportedMs") is None):
                     return str(remote_id)
                 break
-    raise SwitchRefused("recipe_not_synced")
+    raise RelayRefused("recipe_not_synced")
 
 
 async def _handle_job(
