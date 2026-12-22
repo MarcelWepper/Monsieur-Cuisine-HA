@@ -1,0 +1,3 @@
+# Plan
+
+`tools/lidl_cloud_fixture.py` keeps one account in memory and serves it over TLS on loopback; Home Assistant trusts its certificate through `REQUESTS_CA_BUNDLE`, so picture uploads work as in production. `tools/panel_ha_playwright.py` starts Home Assistant in a child process, points the client's `API_BASE` to the fixture, turns off the pause between requests and the gRPC stream, and adds a conversation agent and a to-do list. It checks every step on the screen and in the fixture's data. It reuses the helpers of `tools/real_ha_playwright.py`, which stays unchanged. Unit tests keep the fixture strict.

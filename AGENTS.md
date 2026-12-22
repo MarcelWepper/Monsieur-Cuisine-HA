@@ -18,6 +18,8 @@ are merged. Owner: Marcel (@MarcelWepper). Write commits and docs in English.
 - `tests/`: unit tests with Home Assistant stubbed out.
 - `tests_ha/`: tests in Home Assistant's own harness.
 - `tests/ha_runtime_smoke.py`: smoke test against a local cloud fixture.
+- `tools/panel_ha_playwright.py`: clicks through the recipe panel in a real Home Assistant.
+  `tools/lidl_cloud_fixture.py` is its strict cloud: a new or changed request needs its route there.
 - `browser-helper/`: optional Chrome extension for sign-in.
 
 ## Test

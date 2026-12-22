@@ -14,6 +14,8 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Development (H018):** outdated code comments and unused helpers are gone, `strings.json` matches the
   English translation, CI runs the relay acceptance on Home Assistant 2026.11 and Dependabot can read
   the Python test packages.
+- **Development (H019):** CI clicks through recipes, favourites, shopping list, planner and bot in a real
+  Home Assistant, against a simulated Lidl cloud that refuses every request outside the known contract.
 
 ## [2.9.0] – 2026-12-21
 
