@@ -26,6 +26,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H018 | Code notes, source strings and CI match the current state | [spec](H018-code-notes-and-ci-accuracy/spec.md) · [state](H018-code-notes-and-ci-accuracy/state.md) | Merged |
 | H019 | The recipe panel is tested in a real Home Assistant | [spec](H019-panel-e2e-in-real-home-assistant/spec.md) · [state](H019-panel-e2e-in-real-home-assistant/state.md) | Merged |
 | H020 | Shopping list works in the local kitchen | [spec](H020-local-shopping-list/spec.md) · [state](H020-local-shopping-list/state.md) | Merged |
+| H021 | The vacuum robot shows docked and printers stay display only | [spec](H021-house-vacuum-and-printer-rules/spec.md) · [state](H021-house-vacuum-and-printer-rules/state.md) | In progress |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 
