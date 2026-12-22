@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
+from .house_roles import ROLE_KIND, role_readings, valid_assignments
 from .const import (
     CONF_FIREBASE_TOKEN,
     CONF_FIREBASE_URL,
@@ -24,6 +25,8 @@ _LOGGER = logging.getLogger(__name__)
 
 SHAREABLE_DOMAINS = ("light", "switch", "fan", "vacuum", "sensor")
 DEVICE_SOURCE = "home_assistant"
+# hass.data key: per config entry, the house roles the cloud assigned (Spec H022).
+HOUSE_ROLES_KEY = f"{DOMAIN}_house_roles"
 MAX_SHARED_DEVICES = 200
 _UNREACHABLE = ("unavailable", "unknown")
 _NAME_MAX = 120
@@ -87,11 +90,21 @@ def device_readings(domain: str, device_class: str | None, state: State) -> dict
     return {}
 
 
-def build_home_devices(hass: HomeAssistant, shared_ids: list[str]) -> list[dict[str, Any]]:
-    """The complete shared set right now. Missing or non-shareable entities are simply not listed."""
+def build_home_devices(
+    hass: HomeAssistant, shared_ids: list[str], roles: dict[str, dict[str, str]] | None = None,
+) -> list[dict[str, Any]]:
+    """The complete shared set right now. Missing or non-shareable entities are simply not listed.
+
+    ``roles`` (Spec H022): the devices that stand for a house role are sent even when they were not
+    ticked, with the kind of their role and the values that role can be sure of.
+    """
     registry = er.async_get(hass)
+    role_of: dict[str, str] = {}
+    for role, assignment in (roles or {}).items():
+        role_of.setdefault(assignment["entity_id"], role)
+    ids = sorted(set(shared_ids) | set(role_of))[:MAX_SHARED_DEVICES]
     items: list[dict[str, Any]] = []
-    for entity_id in sorted(set(shared_ids))[:MAX_SHARED_DEVICES]:
+    for entity_id in ids:
         domain = entity_id.partition(".")[0]
         if domain not in SHAREABLE_DOMAINS:
             continue
@@ -102,7 +115,11 @@ def build_home_devices(hass: HomeAssistant, shared_ids: list[str]) -> list[dict[
         if state is None:
             continue
         device_class = state.attributes.get("device_class")
-        kind = device_kind(domain, device_class)
+        role = role_of.get(entity_id)
+        if role is not None:
+            kind: str | None = ROLE_KIND[role]
+        else:
+            kind = device_kind(domain, device_class)
         if kind is None:
             continue
         item: dict[str, Any] = {
@@ -111,7 +128,10 @@ def build_home_devices(hass: HomeAssistant, shared_ids: list[str]) -> list[dict[
             "name": str(state.attributes.get("friendly_name") or entity_id)[:_NAME_MAX],
             "kind": kind,
             "reachable": state.state not in _UNREACHABLE,
-            "readings": device_readings(domain, device_class, state),
+            "readings": {
+                **device_readings(domain, device_class, state),
+                **(role_readings(hass, role, entity_id) if role is not None else {}),
+            },
             "updatedAtMs": int(state.last_updated.timestamp() * 1000),
         }
         items.append(item)
@@ -137,7 +157,10 @@ async def async_push_shared_devices(hass: HomeAssistant, entry: Any) -> None:
     shared = list(entry.options.get(CONF_SHARED_DEVICES) or [])
     try:
         adapter = FirebaseSyncAdapter(async_get_clientsession(hass), url, token)
-        await adapter.push_devices(build_home_devices(hass, shared))
+        roles_by_entry = hass.data.setdefault(HOUSE_ROLES_KEY, {})
+        result = await adapter.push_devices(build_home_devices(hass, shared, roles_by_entry.get(entry.entry_id)))
+        # The answer tells which device stands for which house role (Spec H022). The next push uses it.
+        roles_by_entry[entry.entry_id] = valid_assignments((result or {}).get("houseRoles"))
     except (FirebaseSyncError, ValueError) as err:
         _LOGGER.debug("Sharing devices with IHateCooking skipped: %s", err)
 
