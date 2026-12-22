@@ -8,6 +8,7 @@ left out. Printers stay display only; the inverter is never switched.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
@@ -60,7 +61,7 @@ def _family(hass: HomeAssistant, entity_id: str) -> list[tuple[str, State]]:
     return out
 
 
-def _only(items: list[tuple[str, State]], predicate) -> State | None:
+def _only(items: list[tuple[str, State]], predicate: Callable[[State], bool]) -> State | None:
     """The one entity that matches; with zero or several matches the value is not known."""
     matches = [state for _eid, state in items if predicate(state)]
     return matches[0] if len(matches) == 1 else None

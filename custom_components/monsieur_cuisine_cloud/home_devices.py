@@ -115,11 +115,8 @@ def build_home_devices(
         if state is None:
             continue
         device_class = state.attributes.get("device_class")
-        role = role_of.get(entity_id)
-        if role is not None:
-            kind: str | None = ROLE_KIND[role]
-        else:
-            kind = device_kind(domain, device_class)
+        house_role = role_of.get(entity_id)
+        kind = ROLE_KIND[house_role] if house_role is not None else device_kind(domain, device_class)
         if kind is None:
             continue
         item: dict[str, Any] = {
@@ -130,7 +127,7 @@ def build_home_devices(
             "reachable": state.state not in _UNREACHABLE,
             "readings": {
                 **device_readings(domain, device_class, state),
-                **(role_readings(hass, role, entity_id) if role is not None else {}),
+                **(role_readings(hass, house_role, entity_id) if house_role is not None else {}),
             },
             "updatedAtMs": int(state.last_updated.timestamp() * 1000),
         }
