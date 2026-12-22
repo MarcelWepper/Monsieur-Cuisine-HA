@@ -23,7 +23,9 @@ from homeassistant.helpers.storage import Store
 from .const import COVER_PATH, DOMAIN
 from .mcbridge.account import search_key
 from .mcbridge.client import McApiError, McClient
+from .mcbridge.local_list import ingredients_of
 from .mcbridge.payload import STATUS_PRIVATE, plain
+from .mcbridge.steps import portionsgroesse_waehlen
 
 _COVER_ID_RE = re.compile(r"^[0-9a-f]{24}$")
 _MAX_HISTORY = 500
@@ -311,6 +313,24 @@ class LocalMcClient:
     async def delete_custom_item(self, item_id: Any) -> None:
         if not await self.store.delete_shopping_item(str(item_id)):
             raise McApiError(404, 404, f"Shopping item {item_id} not found")
+
+    async def add_shopping_recipe(self, recipe_id: int, serving_size_id: str) -> None:
+        """Put the ingredients of a local recipe on the list as single items.
+
+        The item ids are fixed per recipe and row, so adding a recipe again creates no duplicates.
+        """
+        recipe = await self.get_own_recipe(recipe_id)
+        rows = ingredients_of(portionsgroesse_waehlen(recipe, None) or {})
+        if not rows:
+            raise McApiError(400, 400, f"Local recipe {recipe_id} has no ingredients")
+        for number, (amount, unit, name) in enumerate(rows):
+            await self.store.upsert_shopping_item(
+                f"ha-r{int(recipe_id)}-{number}", name=name, amount=amount, unit=unit,
+                recipe_id=recipe.get("firebaseId"), source="recipe")
+
+    async def clear_shopping_list(self) -> None:
+        for item in await self.store.list_shopping():
+            await self.store.delete_shopping_item(item["id"])
 
     async def upload_cover(self, image: bytes, role: str) -> int:
         cover_id = await save_cover_bytes(self.store.hass, image)
