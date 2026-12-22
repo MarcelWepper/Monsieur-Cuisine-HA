@@ -4,7 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
-## [Unreleased]
+## [2.10.0] – 2026-12-22
+
+### Added
+- **Cooking details for the app (H006):** while a Smart is cooking, IHateCooking also receives the name of
+  the device, its mode and the text of the next step.
 
 ### Changed
 - **Documentation (H017):** the README, setup guides and action texts match the current behaviour:
