@@ -50,3 +50,7 @@ The IHateCooking app chat and its model choice (spec 034, app side). The relay a
 
 - SC-01 Tool registration, levels and chat separation hold in the harness (FR-01 to FR-03, FR-05).
 - SC-02 Cooking-bot changes also need `tests/chat_tab_browser.cjs` and live checks of `conversation.koch` and `ai_task.google_ai_task` (AGENTS.md).
+
+## Boundary with Wiener
+
+The standalone Home Assistant bot retains its own conversations and skills. IHateCooking owns Wiener’s recipe context, personal preferences, cooking attempts and saved variants (IHC specs 043–046). The existing Firebase conversational relay can process an app chat, so restricting the IHC route to machine requests requires a separate routing change and acceptance test.

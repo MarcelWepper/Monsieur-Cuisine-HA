@@ -70,3 +70,7 @@ Independent test: `tests_ha/test_home_devices.py`, `tests_ha/test_device_switch.
 - SC-01 Each requirement above maps to at least one test (see tasks.md). Gaps are listed there as open.
 - SC-02 Relay behaviour is shown on an isolated Home Assistant instance with synthetic data (spec 027 T006, 11 of 11 checks, simulated Firebase, conversation provider and Smart transport).
 - SC-03 Production behaviour is not claimed by tests. Production evidence is recorded in the IHateCooking board.
+
+## Boundary with Wiener
+
+For IHateCooking, the integration supplies machine observations, appliance-specific recipe conversion and explicitly requested device actions. Existing household sync and HA history provide data to the app. The IHateCooking app owns interpretation, personal preferences, corrections and saved variants. Personal learning profiles are outside this connector contract.
