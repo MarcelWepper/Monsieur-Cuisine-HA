@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [2.11.0] – 2026-12-22
+
+### Removed
+- **Devices no longer go through the integration (H023):** the app reads and controls Home Assistant devices itself.
+  The integration no longer shares devices with IHateCooking and no longer runs the app's switch requests
+  (start, pause, return, on, off). The options "Share devices with IHateCooking" and "Devices the app may switch"
+  are gone. Stored lists are dropped the next time the options are saved; nothing else changes.
+  Recipes, Monsieur Cuisine, cooking details, Bring! and Lidl are unchanged.
+
 ## [2.10.0] – 2026-12-22
 
 ### Added
