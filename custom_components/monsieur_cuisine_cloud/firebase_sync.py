@@ -1,6 +1,6 @@
 """Bidirectional delta sync adapter between Home Assistant's KitchenStore and IHateCooking Firebase.
 
-Implements the ``SyncAdapter`` protocol alongside ``LidlSyncAdapter`` while keeping a
+Works alongside ``LidlSyncAdapter`` while keeping a
 strict boundary:
 
 - Home Assistant owns Bring! and Lidl / Monsieur Cuisine device & appliance logic.
@@ -498,7 +498,7 @@ def _chunks(items: list[Any], size: int) -> list[list[Any]]:
 class FirebaseSyncAdapter:
     """Bidirectional delta sync adapter for IHateCooking's ``haSyncDelta`` Cloud Function.
 
-    Satisfies the ``SyncAdapter`` protocol (``name`` + ``pull``) and additionally provides
+    Offers ``name`` and ``pull`` like ``LidlSyncAdapter`` and additionally provides
     ``sync(store, ...)`` for full bidirectional push + pull delta synchronization across:
     ``recipes``, ``lists``, ``planner``, ``shopping``, ``notes``, and ``history``.
     """
@@ -1268,7 +1268,7 @@ class FirebaseSyncAdapter:
         }
 
     async def pull(self, store: KitchenStore, *, overwrite_local: bool = True) -> dict[str, int]:
-        """``SyncAdapter`` protocol entrypoint: pull remote deltas into KitchenStore."""
+        """Pull remote deltas into KitchenStore."""
         result = await self.sync(store, push=False, overwrite_local=overwrite_local)
         pulled = result["pulled"]
         return {

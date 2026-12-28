@@ -14,9 +14,10 @@ from typing import Any
 
 import probatio
 
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 
@@ -59,6 +60,16 @@ async def _call(hass: HomeAssistant, entry_id: str, llm_context: llm.LLMContext,
     return await hass.services.async_call(
         DOMAIN, service, {"config_entry_id": entry_id, **(data or {})},
         blocking=True, return_response=True, context=llm_context.context)
+
+
+async def _may_read(hass: HomeAssistant, llm_context: llm.LLMContext, entry_id: str) -> bool:
+    """Whether the person behind the request may read this account. Automations have no user and may."""
+    from .recipe_panel import account_allowed
+
+    if llm_context.context is None or llm_context.context.user_id is None:
+        return True
+    user = await hass.auth.async_get_user(llm_context.context.user_id)
+    return user is not None and user.is_active and account_allowed(hass, user, entry_id, POLICY_READ)
 
 
 def _without(data: Any, *keys: str) -> Any:
@@ -321,11 +332,18 @@ class GetCookingStatus(_McTool):
                    "left and all steps with their settings. For 'what's next' and 'how long still'.")
 
     async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
+        user = None
+        if llm_context.context is not None and llm_context.context.user_id is not None:
+            user = await hass.auth.async_get_user(llm_context.context.user_id)
+            if user is None or not user.is_active:
+                raise Unauthorized(context=llm_context.context)
         machines = []
         registry = er.async_get(hass)
         for entity in er.async_entries_for_config_entry(registry, self.entry_id):
             if not entity.unique_id.endswith("_kitchen_status"):
                 continue
+            if user is not None and not user.permissions.check_entity(entity.entity_id, POLICY_READ):
+                raise Unauthorized(context=llm_context.context, entity_id=entity.entity_id, permission=POLICY_READ)
             state = hass.states.get(entity.entity_id)
             if state is None:
                 continue
@@ -388,6 +406,8 @@ class LoadSkill(_McTool):
     })
 
     async def run(self, hass: HomeAssistant, llm_context: llm.LLMContext, args: dict[str, Any]) -> Any:
+        if not await _may_read(hass, llm_context, self.entry_id):
+            raise Unauthorized(context=llm_context.context)
         try:
             skill = await read_skill(hass, args["name"])
         except ValueError as err:
@@ -423,7 +443,6 @@ _LEVELS = {
                  AddToPlanner, MovePlanned, RemovePlanned),
     "full": (SaveRecipe, DeleteRecipe),
 }
-TOOLS = tuple(tool for tools in _LEVELS.values() for tool in tools)
 
 
 def _tools_for(level: str) -> tuple[type[_McTool], ...]:
@@ -453,15 +472,17 @@ class MonsieurCuisineAPI(llm.API):
         options = entry.options if entry else {}
         level = options.get(CONF_AI_ACCESS, "full")
         prompt = _PROMPT
-        if target := _shopping_list(self.hass, self.entry_id):
+        # The household's list, preferences and skills are only for people who may read the account.
+        may_read = await _may_read(self.hass, llm_context, self.entry_id)
+        if may_read and (target := _shopping_list(self.hass, self.entry_id)):
             state = self.hass.states.get(target)
             prompt += f"\n- The shopping list is the to-do list \"{state.name if state else target}\"."
         if level != "full":
             prompt += "\n- You cannot create, change or delete recipes here; say so if asked."
-        if instructions := (options.get(CONF_AI_INSTRUCTIONS) or "").strip():
+        if may_read and (instructions := (options.get(CONF_AI_INSTRUCTIONS) or "").strip()):
             prompt += f"\n\nThe household's own cooking preferences (follow them when changing recipes):\n{instructions}"
         tools: list[llm.Tool] = [tool(self.entry_id) for tool in _tools_for(level)]
-        if skills := await list_skills(self.hass):
+        if may_read and (skills := await list_skills(self.hass)):
             lines = "\n".join(
                 f"- {item['slug']}: {item['description'] or item['name']}" for item in skills
             )

@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from homeassistant.auth.permissions import PolicyPermissions
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import llm
@@ -126,3 +127,31 @@ async def test_panel_skill_commands_and_permissions(hass: HomeAssistant, config_
 
     await run_command(hass, admin_conn, {"id": 6, "action": "skill_delete", "account": config_entry.entry_id, "skill": "resteverwertung"})
     assert admin_conn.results[-1][1] == {"deleted": True}
+
+
+async def test_a_user_without_access_gets_no_household_details(
+    hass: HomeAssistant, config_entry, mock_cloud, hass_read_only_user,
+) -> None:
+    """Skills, preferences and the list name reach an agent only for people who may read the account (H026)."""
+    await _setup(hass, config_entry)
+    await save_skill(hass, "secret-skill", "# Secret\nThe household plan.\n")
+    hass.states.async_set("todo.family", "0", {"friendly_name": "Family list"})
+    hass.config_entries.async_update_entry(config_entry, options={
+        "ai_instructions": "No nuts for Kim", "shopping_list": "todo.family"})
+    context = llm.LLMContext(platform="test", context=Context(user_id=hass_read_only_user.id), language="en",
+                             assistant="conversation", device_id=None)
+    private = ("secret-skill", "No nuts for Kim", "Family list")
+    api_id = f"{DOMAIN}-{config_entry.entry_id}"
+
+    allowed = await llm.async_get_api(hass, api_id, context)
+    assert all(text in allowed.api_prompt for text in private)
+    load = next(tool for tool in allowed.tools if tool.name == "load_skill")
+    call = llm.ToolInput("load_skill", {"name": "secret-skill"})
+    assert (await load.async_call(hass, call, context))["title"] == "Secret Skill"
+
+    hass_read_only_user.groups = []
+    hass_read_only_user.permissions = PolicyPermissions({}, None)
+    refused = await llm.async_get_api(hass, api_id, context)
+    assert not any(text in refused.api_prompt for text in private)
+    assert "load_skill" not in {tool.name for tool in refused.tools}
+    assert (await load.async_call(hass, call, context)).error

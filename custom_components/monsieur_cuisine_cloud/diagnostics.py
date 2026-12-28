@@ -13,20 +13,22 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    CONF_AI_INSTRUCTIONS,
     CONF_COMPANION_APP_ID,
     CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_LIDL_REFRESH_TOKEN,
     CONF_REFRESH_TOKEN,
     CONF_RELAY_USER,
+    CONF_SHARED_DEVICES,
     CONF_SMART_PAIRINGS,
+    CONF_SWITCHABLE_DEVICES,
     CONF_USER_ID,
-    DATA_ACCOUNT,
-    DATA_LIVE,
 )
 from .runtime import McConfigEntry
 
 TO_REDACT = {
+    CONF_AI_INSTRUCTIONS,
     CONF_FIREBASE_TOKEN,
     CONF_JWT,
     CONF_LIDL_REFRESH_TOKEN,
@@ -35,6 +37,9 @@ TO_REDACT = {
     CONF_USER_ID,
     CONF_RELAY_USER,
     CONF_SMART_PAIRINGS,
+    # Lists of house devices that versions before H023 stored.
+    CONF_SHARED_DEVICES,
+    CONF_SWITCHABLE_DEVICES,
     "token",
     "email",
 }
@@ -42,7 +47,7 @@ TO_REDACT = {
 # Device fields that describe the appliance without identifying it.
 _DEVICE_FIELDS = ("modelName", "iotConnectionStatus", "firmwareVersion", "softwareVersion", "deviceType")
 # Live status fields that could identify the account or a private recipe.
-_LIVE_REDACT = {"recipe_id", "recipe_name", "recipe_image"}
+_LIVE_REDACT = {"recipe_id", "recipe_name", "recipe_image", "serving_size_id"}
 
 
 def _status(value: Any) -> Any:

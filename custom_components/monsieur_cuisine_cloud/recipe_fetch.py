@@ -6,7 +6,6 @@ local one when the connection is made.
 """
 from __future__ import annotations
 
-from typing import Any
 
 import ipaddress
 import socket

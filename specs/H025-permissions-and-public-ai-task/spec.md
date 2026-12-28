@@ -1,6 +1,6 @@
 # H025 List actions check the caller, photos use the public AI Task call
 
-Status: in progress. Source: Frenck's review of the HACS submission on 2026-12-28 (https://github.com/hacs/default/pull/16144). Linked: H004 (lists), H008 (AI tools and photos), H009 (relay), H010 (diagnostics).
+Status: merged (pull request 24, 2026-12-28). Source: Frenck's review of the HACS submission on 2026-12-28 (https://github.com/hacs/default/pull/16144). Linked: H004 (lists), H008 (AI tools and photos), H009 (relay), H010 (diagnostics).
 
 ## Scope
 

@@ -61,9 +61,11 @@ def test_a_skill_path_outside_the_skills_folder_is_refused(tmp_path: Path) -> No
 async def test_diagnostics_redact_tokens_and_identifiers(hass: HomeAssistant, config_entry, mock_cloud) -> None:
     assert await async_setup_component(hass, "http", {})
     config_entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(config_entry, options={"relay_enabled": True, "relay_user": "relay-user-id"})
+    hass.config_entries.async_update_entry(config_entry, options={"relay_enabled": True, "relay_user": "relay-user-id",
+                                                                 "ai_instructions": "private-household-note",
+                                                                 "shared_device_ids": ["light.kids-room"]})
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     text = json.dumps(await async_get_config_entry_diagnostics(hass, config_entry), default=str)
-    for secret in ("secret-jwt-value", "companion-1", "user-1", "relay-user-id"):
+    for secret in ("secret-jwt-value", "companion-1", "user-1", "relay-user-id", "private-household-note", "kids-room"):
         assert secret not in text, secret

@@ -1055,13 +1055,13 @@ class CyprusAccount(IsolatedAsyncioTestCase):
 
 
 class PhotoAITask(IsolatedAsyncioTestCase):
-    """The photo functions use the public AI Task call of the supported Home Assistant version (H025)."""
+    """The photo functions use the public AI Task call of the supported Home Assistant version (H025, H026)."""
 
     async def test_the_public_call_gets_the_photo_and_checks_the_user(self):
         from homeassistant import auth, bootstrap, loader
         from homeassistant.auth.const import GROUP_ID_READ_ONLY
         from homeassistant.components import ai_task
-        from homeassistant.components.ai_task.const import DATA_COMPONENT
+        from homeassistant.components.ai_task.const import DATA_COMPONENT, DATA_PREFERENCES
         from homeassistant.core import Context
         from homeassistant.exceptions import Unauthorized
         from homeassistant.setup import async_setup_component
@@ -1086,21 +1086,37 @@ class PhotoAITask(IsolatedAsyncioTestCase):
         seen = []
 
         class Vision(ai_task.AITaskEntity):
-            entity_id = "ai_task.vision"
             _attr_supported_features = (ai_task.AITaskEntityFeature.GENERATE_DATA
                                         | ai_task.AITaskEntityFeature.SUPPORT_ATTACHMENTS)
 
+            def __init__(self, name):
+                self.entity_id = f"ai_task.{name}"
+
             async def _async_generate_data(self, task, chat_log):
                 seen.extend(photo.path.read_bytes() for photo in task.attachments)
-                return ai_task.GenDataTaskResult(conversation_id=chat_log.conversation_id, data="Feta")
+                return ai_task.GenDataTaskResult(conversation_id=chat_log.conversation_id, data=self.entity_id)
 
-        await hass.data[DATA_COMPONENT].async_add_entities([Vision()])
+        class TextOnly(Vision):
+            _attr_supported_features = ai_task.AITaskEntityFeature.GENERATE_DATA
+
+        await hass.data[DATA_COMPONENT].async_add_entities([TextOnly("a_text"), Vision("b_vision"), Vision("c_vision")])
+        preferences = hass.data[DATA_PREFERENCES]
         photo = BytesIO()
         Image.new("RGB", (64, 64)).save(photo, format="PNG")
         encoded = base64.b64encode(photo.getvalue()).decode()
 
-        self.assertEqual(await analyze_chat_photo(hass, Context(), encoded), "Feta")
-        self.assertTrue(seen.pop().startswith(b"\xff\xd8"))
+        # The preferred entity answers. Without one, or when it is gone, the first that sees pictures does.
+        for preferred, answers in (("ai_task.c_vision", "ai_task.c_vision"), (None, "ai_task.b_vision"),
+                                   ("ai_task.removed", "ai_task.b_vision")):
+            preferences.gen_data_entity_id = preferred
+            self.assertEqual(await analyze_chat_photo(hass, Context(), encoded), answers)
+            self.assertTrue(seen.pop().startswith(b"\xff\xd8"))
+        # A preferred entity that cannot see is named, not silently replaced.
+        preferences.gen_data_entity_id = "ai_task.a_text"
+        with self.assertRaises(HomeAssistantError) as raised:
+            await analyze_chat_photo(hass, Context(), encoded)
+        self.assertEqual(raised.exception.translation_key, "ai_task_no_vision")
+        preferences.gen_data_entity_id = None
         await hass.auth.async_create_user("Owner")  # The first user always is an administrator.
         reader = await hass.auth.async_create_user("Reader", group_ids=[GROUP_ID_READ_ONLY])
         with self.assertRaises(Unauthorized):

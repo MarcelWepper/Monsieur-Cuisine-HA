@@ -29,6 +29,8 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H023 | The integration stops switching and sharing house devices | [spec](H023-remove-device-switching-from-integration/spec.md) · [state](H023-remove-device-switching-from-integration/state.md) | In progress |
 | H024 | Stateless Smart service: pair and open recipes without Home Assistant (stage 2, one household) | [spec](H024-stateless-smart-service/spec.md) · [state](H024-stateless-smart-service/state.md) | In progress |
 | H025 | List actions check the caller, photos use the public AI Task call | [spec](H025-permissions-and-public-ai-task/spec.md) · [state](H025-permissions-and-public-ai-task/state.md) | In progress |
+| H025 | List actions check the caller, photos use the public AI Task call | [spec](H025-permissions-and-public-ai-task/spec.md) · [state](H025-permissions-and-public-ai-task/state.md) | Merged |
+| H026 | Follow-up to the HACS review: same kinds of gaps elsewhere | [spec](H026-review-follow-up/spec.md) · [state](H026-review-follow-up/state.md) | In progress |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 
