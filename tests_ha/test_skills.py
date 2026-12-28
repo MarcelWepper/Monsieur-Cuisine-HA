@@ -21,6 +21,9 @@ from custom_components.monsieur_cuisine_cloud.skills import (
 )
 
 
+pytestmark = pytest.mark.usefixtures("clean_skills")
+
+
 def _context() -> llm.LLMContext:
     return llm.LLMContext(platform="test", context=Context(), language="de",
                           assistant="conversation", device_id=None)

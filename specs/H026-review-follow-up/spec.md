@@ -1,6 +1,6 @@
 # H026 Follow-up to the HACS review: same kinds of gaps elsewhere
 
-Status: in progress. Linked: H025 (review of 2026-12-28), H008 (AI tools), H010 (diagnostics), H023 (device switching removed).
+Status: merged (pull request 25, 2026-12-28). Linked: H025 (review of 2026-12-28), H008 (AI tools), H010 (diagnostics), H023 (device switching removed).
 
 ## Scope
 

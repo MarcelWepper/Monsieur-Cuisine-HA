@@ -186,7 +186,7 @@ async def test_smart_setup_options_pair_and_wake(hass: HomeAssistant, config_ent
     assert ok2["type"] is FlowResultType.CREATE_ENTRY
 
 
-async def test_chat_skills_and_cover_image_edges(hass: HomeAssistant) -> None:
+async def test_chat_skills_and_cover_image_edges(hass: HomeAssistant, clean_skills: None) -> None:
     # chat.py edge cases
     assert history_prompt([]) is None
     big = [{"role": "user", "text": "x" * 2000} for _ in range(5)]
