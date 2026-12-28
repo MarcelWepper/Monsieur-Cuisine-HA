@@ -28,6 +28,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H020 | Shopping list works in the local kitchen | [spec](H020-local-shopping-list/spec.md) · [state](H020-local-shopping-list/state.md) | Merged |
 | H023 | The integration stops switching and sharing house devices | [spec](H023-remove-device-switching-from-integration/spec.md) · [state](H023-remove-device-switching-from-integration/state.md) | In progress |
 | H024 | Stateless Smart service: pair and open recipes without Home Assistant (stage 2, one household) | [spec](H024-stateless-smart-service/spec.md) · [state](H024-stateless-smart-service/state.md) | In progress |
+| H025 | List actions check the caller, photos use the public AI Task call | [spec](H025-permissions-and-public-ai-task/spec.md) · [state](H025-permissions-and-public-ai-task/state.md) | In progress |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 

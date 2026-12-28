@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+
+### Security
+- **Recipe list actions (H025):** reading, creating, renaming, deleting and filling recipe lists now checks
+  the user's permission on the account, like the panel and the other actions. This also applies to an
+  assistant's favourites tools. Thanks to @frenck for the review.
+- **Diagnostics (H025):** the user ID of the relay account is redacted.
+
+### Changed
+- **Photos (H025):** recipe and chat photos go through Home Assistant's public AI Task function, which also
+  checks permissions.
+
 ## [2.10.0] – 2026-12-22
 
 ### Added

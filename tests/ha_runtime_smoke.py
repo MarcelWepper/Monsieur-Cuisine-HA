@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import sys
+from io import BytesIO
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
@@ -1051,6 +1052,60 @@ class CyprusAccount(IsolatedAsyncioTestCase):
         self.assertEqual(writes, [("POST", "/api/v3/auth/user/recipes/"),
                                   ("PUT", "/api/v3/auth/user/recipes/123")])
         self.assertEqual(self.writes[0]["servingSizes"][0]["steps"], self.writes[1]["servingSizes"][0]["steps"])
+
+
+class PhotoAITask(IsolatedAsyncioTestCase):
+    """The photo functions use the public AI Task call of the supported Home Assistant version (H025)."""
+
+    async def test_the_public_call_gets_the_photo_and_checks_the_user(self):
+        from homeassistant import auth, bootstrap, loader
+        from homeassistant.auth.const import GROUP_ID_READ_ONLY
+        from homeassistant.components import ai_task
+        from homeassistant.components.ai_task.const import DATA_COMPONENT
+        from homeassistant.core import Context
+        from homeassistant.exceptions import Unauthorized
+        from homeassistant.setup import async_setup_component
+        from PIL import Image
+
+        from custom_components.monsieur_cuisine_cloud.pantry_index import analyze_chat_photo
+
+        config = Path(self.enterContext(TemporaryDirectory()))
+        (config / "custom_components").symlink_to(Path(__file__).resolve().parents[1] / "custom_components")
+        hass = HomeAssistant(str(config))
+        self.addAsyncCleanup(hass.async_stop, force=True)
+        hass.config.skip_pip = True
+        loader.async_setup(hass)
+        hass.config_entries = ConfigEntries(hass, {})
+        await bootstrap.async_load_base_functionality(hass)
+        hass.auth = await auth.auth_manager_from_config(hass, [], [])
+        # Media sources are looked up in loaded integrations; this account needs no cloud for a photo.
+        hass.config.components.add(DOMAIN)
+        for component in ("homeassistant", "ai_task"):
+            self.assertTrue(await async_setup_component(hass, component, {"http": {"server_host": "127.0.0.1"}}))
+
+        seen = []
+
+        class Vision(ai_task.AITaskEntity):
+            entity_id = "ai_task.vision"
+            _attr_supported_features = (ai_task.AITaskEntityFeature.GENERATE_DATA
+                                        | ai_task.AITaskEntityFeature.SUPPORT_ATTACHMENTS)
+
+            async def _async_generate_data(self, task, chat_log):
+                seen.extend(photo.path.read_bytes() for photo in task.attachments)
+                return ai_task.GenDataTaskResult(conversation_id=chat_log.conversation_id, data="Feta")
+
+        await hass.data[DATA_COMPONENT].async_add_entities([Vision()])
+        photo = BytesIO()
+        Image.new("RGB", (64, 64)).save(photo, format="PNG")
+        encoded = base64.b64encode(photo.getvalue()).decode()
+
+        self.assertEqual(await analyze_chat_photo(hass, Context(), encoded), "Feta")
+        self.assertTrue(seen.pop().startswith(b"\xff\xd8"))
+        await hass.auth.async_create_user("Owner")  # The first user always is an administrator.
+        reader = await hass.auth.async_create_user("Reader", group_ids=[GROUP_ID_READ_ONLY])
+        with self.assertRaises(Unauthorized):
+            await analyze_chat_photo(hass, Context(user_id=reader.id), encoded)
+        self.assertEqual(seen, [])
 
 
 if __name__ == "__main__":

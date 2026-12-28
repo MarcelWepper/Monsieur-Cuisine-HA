@@ -13,7 +13,8 @@ from typing import Any, cast
 
 import aiohttp
 from PIL import Image, ImageOps, UnidentifiedImageError
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.const import ATTR_SUPPORTED_FEATURES
+from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
@@ -194,40 +195,41 @@ def _parse_ai_recipe(raw: Any) -> dict[str, Any]:
     raise ValueError("AI response did not contain a valid recipe JSON object")
 
 
+def _vision_entity(hass: HomeAssistant) -> str | None:
+    """The AI Task entity to name for a photo; None leaves the choice to the preferred one.
+
+    Without a preferred entity, the first one that can read pictures is used.
+    """
+    from homeassistant.components.ai_task import AITaskEntityFeature
+    from homeassistant.components.ai_task.const import DATA_PREFERENCES
+
+    def features(state: State) -> AITaskEntityFeature:
+        return AITaskEntityFeature(state.attributes.get(ATTR_SUPPORTED_FEATURES) or 0)
+
+    prefs = hass.data.get(DATA_PREFERENCES)
+    preferred = hass.states.get(prefs.gen_data_entity_id) if prefs and prefs.gen_data_entity_id else None
+    usable = [state for state in ([preferred] if preferred else hass.states.async_all("ai_task"))
+              if AITaskEntityFeature.GENERATE_DATA in features(state)]
+    if not usable:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_unavailable")
+    seeing = [state for state in usable if AITaskEntityFeature.SUPPORT_ATTACHMENTS in features(state)]
+    if not seeing:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_no_vision")
+    return None if preferred else seeing[0].entity_id
+
+
 async def _run_vision_task(
     hass: HomeAssistant,
     context: Context,
     jpeg_bytes: bytes,
     instructions: str,
 ) -> Any:
-    """Invoke Home Assistant's preferred AI Task entity with the photo as a local attachment."""
-    from homeassistant.components import ai_task, conversation
-    from homeassistant.components.ai_task.const import AITaskEntityFeature, DATA_COMPONENT, DATA_PREFERENCES
-    from homeassistant.helpers.chat_session import async_get_chat_session
+    """Run an AI Task on the photo. Home Assistant checks the entity and the user's permission."""
+    from homeassistant.components import ai_task
 
-    prefs = hass.data.get(DATA_PREFERENCES)
-    component = hass.data.get(DATA_COMPONENT)
-    entity_id = getattr(prefs, "gen_data_entity_id", None) if prefs is not None else None
-    entity = component.get_entity(entity_id) if (component is not None and entity_id) else None
-    if entity is None and component is not None:
-        candidates = list(getattr(component, "entities", ()) or ())
-        entity = next(
-            (
-                cand for cand in candidates
-                if AITaskEntityFeature.GENERATE_DATA in cand.supported_features
-                and AITaskEntityFeature.SUPPORT_ATTACHMENTS in cand.supported_features
-            ),
-            next(
-                (cand for cand in candidates if AITaskEntityFeature.GENERATE_DATA in cand.supported_features),
-                None,
-            ),
-        )
-    if entity is None:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_unavailable")
-    if AITaskEntityFeature.GENERATE_DATA not in entity.supported_features:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_unavailable")
-    if AITaskEntityFeature.SUPPORT_ATTACHMENTS not in entity.supported_features:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ai_task_no_vision")
+    from .media_source import offer_photo
+
+    entity_id = _vision_entity(hass)
 
     def _write_temp() -> Path:
         with tempfile.NamedTemporaryFile(mode="wb", suffix=".jpg", delete=False) as fh:
@@ -236,22 +238,16 @@ async def _run_vision_task(
 
     temp_path = await hass.async_add_executor_job(_write_temp)
     try:
-        attachment = conversation.Attachment(
-            media_content_id=f"local://{temp_path.name}",
-            mime_type="image/jpeg",
-            path=temp_path,
-        )
-        with async_get_chat_session(hass) as session:
-            result = await entity.internal_async_generate_data(
-                session,
-                ai_task.GenDataTask(
-                    name="monsieur_cuisine_recipe_scan",
-                    instructions=instructions,
-                    attachments=[attachment],
-                ),
-                context,
+        with offer_photo(hass, temp_path) as media_content_id:
+            result = await ai_task.async_generate_data(
+                hass,
+                task_name="monsieur_cuisine_recipe_scan",
+                entity_id=entity_id,
+                instructions=instructions,
+                attachments=[{"media_content_id": media_content_id, "media_content_type": "image/jpeg"}],
+                context=context,
             )
-            return result.data
+        return result.data
     finally:
         await hass.async_add_executor_job(lambda: temp_path.unlink(missing_ok=True))
 
