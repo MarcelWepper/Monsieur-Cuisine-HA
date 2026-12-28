@@ -10,11 +10,17 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Recipe list actions (H025):** reading, creating, renaming, deleting and filling recipe lists now checks
   the user's permission on the account, like the panel and the other actions. This also applies to an
   assistant's favourites tools. Thanks to @frenck for the review.
-- **Diagnostics (H025):** the user ID of the relay account is redacted.
+- **Diagnostics (H025, H026):** the user ID of the relay account, your cooking preferences for assistants and
+  device lists of older versions are redacted.
+- **Assistants (H026):** cooking status, skills, your cooking preferences and the shopping list's name reach an
+  assistant only for users who may read the account.
+- **Copying the shopping list (H026):** `copy_shopping_list` needs read access to the list it copies.
 
 ### Changed
 - **Photos (H025):** recipe and chat photos go through Home Assistant's public AI Task function, which also
   checks permissions.
+- **Documentation (H026):** the README no longer describes sharing and switching Home Assistant devices, which
+  the integration does not do any more (H023).
 
 ## [2.10.0] – 2026-12-22
 

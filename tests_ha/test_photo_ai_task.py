@@ -15,7 +15,7 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.monsieur_cuisine_cloud.const import DOMAIN
 from custom_components.monsieur_cuisine_cloud.media_source import offer_photo
-from custom_components.monsieur_cuisine_cloud.pantry_index import analyze_chat_photo, extract_recipe_from_photo
+from custom_components.monsieur_cuisine_cloud.pantry_index import _vision_entity, extract_recipe_from_photo
 from custom_components.monsieur_cuisine_cloud.recipe_panel import run_command
 
 # AI Task needs the conversation integration's packages, as pinned in CI.
@@ -89,34 +89,35 @@ async def test_the_panel_scan_reaches_the_preferred_entity_and_leaves_no_photo(
         await media_source.async_resolve_media(hass, content_id, None)
 
 
-@pytest.mark.parametrize("preferred", [None, "ai_task.removed"])
-async def test_without_a_preferred_entity_the_first_one_that_sees_pictures_is_used(
-    hass: HomeAssistant, config_entry, mock_cloud, preferred,
-) -> None:
-    text_only, vision = FakeTask("a_text", TEXT), FakeTask("b_vision", VISION, "Ingredients: Feta")
-    await _setup(hass, config_entry, text_only, vision, preferred=preferred)
-    assert await analyze_chat_photo(hass, Context(), _photo()) == "Ingredients: Feta"
-    assert len(vision.seen) == 1
-    assert not text_only.seen
+# How Home Assistant 2026.11 reports a missing or blind preferred entity, and the retry that follows,
+# is tested in tests/ha_runtime_smoke.py: this harness brings 2026.10.
+async def test_the_fallback_is_the_first_entity_that_sees_pictures(hass: HomeAssistant, config_entry, mock_cloud) -> None:
+    await _setup(hass, config_entry, FakeTask("a_text", TEXT), FakeTask("b_vision", VISION), FakeTask("c_vision", VISION))
+    assert _vision_entity(hass) == "ai_task.b_vision"
 
 
-@pytest.mark.parametrize(("features", "preferred", "key"), [
-    (None, None, "ai_task_unavailable"),
-    (TEXT, None, "ai_task_no_vision"),
-    (TEXT, "ai_task.only", "ai_task_no_vision"),
-    (ai_task.AITaskEntityFeature.GENERATE_IMAGE, None, "ai_task_unavailable"),
+@pytest.mark.parametrize(("features", "key"), [
+    (None, "ai_task_unavailable"),
+    (TEXT, "ai_task_no_vision"),
+    (ai_task.AITaskEntityFeature.GENERATE_IMAGE, "ai_task_unavailable"),
 ])
-async def test_a_missing_or_blind_ai_task_is_named(hass: HomeAssistant, config_entry, mock_cloud, features, preferred, key) -> None:
-    await _setup(hass, config_entry, *([FakeTask("only", features)] if features else []), preferred=preferred)
+async def test_without_a_usable_entity_the_fallback_says_why(hass: HomeAssistant, config_entry, mock_cloud, features, key) -> None:
+    await _setup(hass, config_entry, *([FakeTask("only", features)] if features else []))
+    with pytest.raises(HomeAssistantError) as err:
+        _vision_entity(hass)
+    assert err.value.translation_key == key
+
+
+async def test_without_the_ai_task_integration_the_scan_says_so(hass: HomeAssistant) -> None:
     with pytest.raises(HomeAssistantError) as err:
         await extract_recipe_from_photo(hass, Context(), _photo())
-    assert err.value.translation_key == key
+    assert err.value.translation_key == "ai_task_unavailable"
 
 
 @pytest.mark.parametrize("answer", [{"title": "Leer", "ingredients": [], "steps": []}, "no json", RuntimeError("model down")])
 async def test_an_unusable_answer_fails_and_removes_the_photo(hass: HomeAssistant, config_entry, mock_cloud, answer) -> None:
     vision = FakeTask("vision", VISION, answer)
-    await _setup(hass, config_entry, vision)
+    await _setup(hass, config_entry, vision, preferred="ai_task.vision")
     with pytest.raises(HomeAssistantError) as err:
         await extract_recipe_from_photo(hass, Context(), _photo(), language="en-US")
     assert err.value.translation_key == "photo_scan_failed"

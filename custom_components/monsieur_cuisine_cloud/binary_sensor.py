@@ -9,7 +9,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODELS
+from .const import DATA_LIVE, LIVE_MODELS
 from .coordinator import McCoordinator, McLiveCoordinator
 from .entity import McDeviceEntity, McLiveEntity
 
