@@ -26,7 +26,9 @@
 - custom_components/monsieur_cuisine_cloud/skills.py
 - custom_components/monsieur_cuisine_cloud/smart_setup.py
 - tests/ha_runtime_smoke.py
+- tests_ha/conftest.py
 - tests_ha/test_cov_ha_gaps.py
+- tests_ha/test_cov_llm_chat_http_misc.py
 - tests_ha/test_list_permissions.py
 - tests_ha/test_photo_ai_task.py
 - tests_ha/test_security_regressions.py

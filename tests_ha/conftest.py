@@ -1,17 +1,30 @@
 """Fixtures for the Home Assistant test harness."""
 from __future__ import annotations
 
+import shutil
 from collections.abc import Generator
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.monsieur_cuisine_cloud.const import DOMAIN
+from custom_components.monsieur_cuisine_cloud.skills import SKILLS_DIR
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 DEVICES = [{"id": "smart-1", "modelName": "MC3.0", "iotConnectionStatus": "CONNECT"}]
+
+
+@pytest.fixture
+def clean_skills(hass: HomeAssistant) -> Generator[None]:
+    """The harness keeps its config folder between runs, so skill files must not survive a test."""
+    folder = Path(hass.config.path(SKILLS_DIR))
+    shutil.rmtree(folder, ignore_errors=True)
+    yield
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
