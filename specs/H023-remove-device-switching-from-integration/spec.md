@@ -1,6 +1,6 @@
 # H023 The integration stops switching and sharing house devices
 
-Status: in progress (branch `claude/remove-pr20-devices`, pull request 22). Linked: Spec 064 in IHateCooking (Home Assistant direct in the app, pull request 46), H021 (reverted), H009 (relay and sync).
+Status: merged (pull request 22, 2026-12-22). Linked: Spec 064 in IHateCooking (Home Assistant direct in the app, pull request 46), H021 (reverted), H009 (relay and sync).
 
 ## Scope
 

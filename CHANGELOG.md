@@ -4,7 +4,7 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
-## [Unreleased]
+## [2.11.0] – 2026-12-28
 
 ### Security
 - **Recipe list actions (H025):** reading, creating, renaming, deleting and filling recipe lists now checks
@@ -15,6 +15,12 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Assistants (H026):** cooking status, skills, your cooking preferences and the shopping list's name reach an
   assistant only for users who may read the account.
 - **Copying the shopping list (H026):** `copy_shopping_list` needs read access to the list it copies.
+
+### Removed
+- **Switching and sharing Home Assistant devices (H023):** the integration covers cooking only. IHateCooking
+  talks to Home Assistant itself and needs a version with that direct connection. The two device options
+  are gone, and older entries keep loading. To remove devices you shared from the cloud, clear the
+  selection under "Share devices with IHateCooking" **before** you update.
 
 ### Changed
 - **Photos (H025):** recipe and chat photos go through Home Assistant's public AI Task function, which also

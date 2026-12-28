@@ -26,9 +26,9 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H018 | Code notes, source strings and CI match the current state | [spec](H018-code-notes-and-ci-accuracy/spec.md) · [state](H018-code-notes-and-ci-accuracy/state.md) | Merged |
 | H019 | The recipe panel is tested in a real Home Assistant | [spec](H019-panel-e2e-in-real-home-assistant/spec.md) · [state](H019-panel-e2e-in-real-home-assistant/state.md) | Merged |
 | H020 | Shopping list works in the local kitchen | [spec](H020-local-shopping-list/spec.md) · [state](H020-local-shopping-list/state.md) | Merged |
-| H023 | The integration stops switching and sharing house devices | [spec](H023-remove-device-switching-from-integration/spec.md) · [state](H023-remove-device-switching-from-integration/state.md) | In progress |
+| H023 | The integration stops switching and sharing house devices | [spec](H023-remove-device-switching-from-integration/spec.md) · [state](H023-remove-device-switching-from-integration/state.md) | Merged |
 | H025 | List actions check the caller, photos use the public AI Task call | [spec](H025-permissions-and-public-ai-task/spec.md) · [state](H025-permissions-and-public-ai-task/state.md) | Merged |
-| H026 | Follow-up to the HACS review: same kinds of gaps elsewhere | [spec](H026-review-follow-up/spec.md) · [state](H026-review-follow-up/state.md) | In progress |
+| H026 | Follow-up to the HACS review: same kinds of gaps elsewhere | [spec](H026-review-follow-up/spec.md) · [state](H026-review-follow-up/state.md) | Merged |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 
