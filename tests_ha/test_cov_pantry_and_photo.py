@@ -3,10 +3,6 @@ from __future__ import annotations
 
 import base64
 import io
-import json
-from enum import IntFlag
-import sys
-import types
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -41,7 +37,6 @@ from custom_components.monsieur_cuisine_cloud.mcbridge.pantry import (
 from custom_components.monsieur_cuisine_cloud.pantry_index import (
     _parse_ai_recipe,
     _prepare_scan_jpeg,
-    extract_recipe_from_photo,
 )
 from custom_components.monsieur_cuisine_cloud.recipe_panel import run_command
 
@@ -234,7 +229,7 @@ async def test_pantry_panel_service_llm_and_missing_shopping_add(hass: HomeAssis
         })
 
 
-async def test_photo_recipe_scan_and_error_paths(hass: HomeAssistant) -> None:
+async def test_photo_helpers_and_scan_permission(hass: HomeAssistant) -> None:
     entry = _make_entry(hass)
     await _setup(hass, entry)
     admin = SimpleNamespace(id="u-adm", name="Admin", is_admin=True, permissions=PolicyPermissions({}, None))
@@ -260,113 +255,5 @@ async def test_photo_recipe_scan_and_error_paths(hass: HomeAssistant) -> None:
             "id": 1, "action": "recipe_from_photo", "account": entry.entry_id, "image": _sample_png_b64(),
         })
 
-    # Stub ai_task + conversation modules so tests work even when hassil is not installed
-    class _Feat(IntFlag):
-        GENERATE_DATA = 1
-        SUPPORT_ATTACHMENTS = 2
 
-    data_comp = "ai_task_comp"
-    data_prefs = "ai_task_prefs"
-    fake_const = types.ModuleType("homeassistant.components.ai_task.const")
-    fake_const.AITaskEntityFeature = _Feat  # type: ignore[attr-defined]
-    fake_const.DATA_COMPONENT = data_comp  # type: ignore[attr-defined]
-    fake_const.DATA_PREFERENCES = data_prefs  # type: ignore[attr-defined]
-    fake_ai_task = types.ModuleType("homeassistant.components.ai_task")
-    fake_ai_task.GenDataTask = lambda **kw: SimpleNamespace(**kw)  # type: ignore[attr-defined]
-    fake_ai_task.const = fake_const  # type: ignore[attr-defined]
-    fake_conv = types.ModuleType("homeassistant.components.conversation")
-    fake_conv.Attachment = lambda **kw: SimpleNamespace(**kw)  # type: ignore[attr-defined]
-
-    with patch.dict(sys.modules, {
-        "homeassistant.components.ai_task": fake_ai_task,
-        "homeassistant.components.ai_task.const": fake_const,
-        "homeassistant.components.conversation": fake_conv,
-    }):
-        # No AI Task configured
-        with pytest.raises(HomeAssistantError):
-            await extract_recipe_from_photo(hass, Context(), _sample_png_b64(), language="de-DE")
-
-        # AI Task without vision support
-        no_vision = SimpleNamespace(supported_features=_Feat.GENERATE_DATA)
-        hass.data[data_prefs] = SimpleNamespace(gen_data_entity_id="ai_task.test")
-        hass.data[data_comp] = SimpleNamespace(get_entity=lambda _eid: no_vision)
-        with pytest.raises(HomeAssistantError):
-            await extract_recipe_from_photo(hass, Context(), _sample_png_b64(), language="de-DE")
-
-        # Happy path via recipe_panel action
-        ai_json = json.dumps({
-            "title": "Omas Tomatensuppe",
-            "description": "Schnell und cremig",
-            "servings": 4,
-            "preparation_min": 10,
-            "ready_in_min": 25,
-            "ingredients": ["500 g Tomaten", "1 Zwiebel", "200 ml Sahne"],
-            "steps": ["Zwiebel 5 Sek./Stufe 5 zerkleinern.", "Tomaten 15 Min./100 °C/Stufe 1 kochen."],
-        })
-        vision_entity = SimpleNamespace(
-            supported_features=_Feat.GENERATE_DATA | _Feat.SUPPORT_ATTACHMENTS,
-            internal_async_generate_data=AsyncMock(return_value=SimpleNamespace(data=ai_json)),
-        )
-        hass.data[data_comp] = SimpleNamespace(get_entity=lambda _eid: vision_entity)
-
-        c = _conn(admin)
-        await run_command(hass, c, {
-            "id": 2, "action": "recipe_from_photo", "account": entry.entry_id,
-            "image": _sample_png_b64(), "language": "de-DE",
-        })
-        scanned = c.results[-1]
-        assert scanned["recipe"]["title"] == "Omas Tomatensuppe"
-        assert len(scanned["recipe"]["groups"][0]["ingredients"]) == 3
-        assert len(scanned["recipe"]["steps"]) >= 2
-
-        # Empty AI output raises photo_scan_failed
-        vision_empty = SimpleNamespace(
-            supported_features=_Feat.GENERATE_DATA | _Feat.SUPPORT_ATTACHMENTS,
-            internal_async_generate_data=AsyncMock(return_value=SimpleNamespace(data={"title": "Leer", "ingredients": [], "steps": []})),
-        )
-        hass.data[data_comp] = SimpleNamespace(get_entity=lambda _eid: vision_empty)
-        with pytest.raises(HomeAssistantError):
-            await extract_recipe_from_photo(hass, Context(), _sample_png_b64(), language="en-US")
-
-
-async def test_photo_scan_picks_a_vision_ai_task_when_no_preferred_entity_is_set(hass: HomeAssistant) -> None:
-    """Without a preferred AI Task, the first entity that can read pictures is used, not just the first one."""
-
-    class _Feat(IntFlag):
-        GENERATE_DATA = 1
-        SUPPORT_ATTACHMENTS = 2
-
-    fake_const = types.ModuleType("homeassistant.components.ai_task.const")
-    fake_const.AITaskEntityFeature = _Feat  # type: ignore[attr-defined]
-    fake_const.DATA_COMPONENT = "ai_task_comp"  # type: ignore[attr-defined]
-    fake_const.DATA_PREFERENCES = "ai_task_prefs"  # type: ignore[attr-defined]
-    fake_ai_task = types.ModuleType("homeassistant.components.ai_task")
-    fake_ai_task.GenDataTask = lambda **kw: SimpleNamespace(**kw)  # type: ignore[attr-defined]
-    fake_ai_task.const = fake_const  # type: ignore[attr-defined]
-    fake_conv = types.ModuleType("homeassistant.components.conversation")
-    fake_conv.Attachment = lambda **kw: SimpleNamespace(**kw)  # type: ignore[attr-defined]
-
-    answer = json.dumps({"title": "Fallback-Suppe", "ingredients": ["1 Zwiebel"], "steps": ["Zwiebel 5 Sek./Stufe 5 zerkleinern."]})
-    text_only = SimpleNamespace(
-        supported_features=_Feat.GENERATE_DATA,
-        internal_async_generate_data=AsyncMock(side_effect=AssertionError("the text-only entity must not be used")),
-    )
-    vision = SimpleNamespace(
-        supported_features=_Feat.GENERATE_DATA | _Feat.SUPPORT_ATTACHMENTS,
-        internal_async_generate_data=AsyncMock(return_value=SimpleNamespace(data=answer)),
-    )
-    with patch.dict(sys.modules, {
-        "homeassistant.components.ai_task": fake_ai_task,
-        "homeassistant.components.ai_task.const": fake_const,
-        "homeassistant.components.conversation": fake_conv,
-    }):
-        hass.data["ai_task_prefs"] = SimpleNamespace(gen_data_entity_id=None)
-        hass.data["ai_task_comp"] = SimpleNamespace(get_entity=lambda _eid: None, entities=[text_only, vision])
-        recipe = await extract_recipe_from_photo(hass, Context(), _sample_png_b64(), language="de-DE")
-        assert recipe["recipe"]["title"] == "Fallback-Suppe"
-        vision.internal_async_generate_data.assert_awaited_once()
-        text_only.internal_async_generate_data.assert_not_awaited()
-
-        hass.data["ai_task_comp"] = SimpleNamespace(get_entity=lambda _eid: None, entities=[text_only])
-        with pytest.raises(HomeAssistantError):
-            await extract_recipe_from_photo(hass, Context(), _sample_png_b64(), language="de-DE")
+# The scan itself runs against real AI Task entities in test_photo_ai_task.py.

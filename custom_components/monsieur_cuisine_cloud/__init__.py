@@ -13,7 +13,7 @@ import time
 import aiohttp
 import probatio as vol
 
-from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, Platform
 from homeassistant.helpers.event import EventStateChangedData, async_track_state_change_event
@@ -411,6 +411,22 @@ def _loaded_account(hass: HomeAssistant, requested_id: str | None) -> tuple[Conf
     return entries[0], runtime[entries[0].entry_id]
 
 
+async def _check_caller(hass: HomeAssistant, call: ServiceCall, entry: ConfigEntry, policy: str) -> None:
+    """Refuse a user who may not read or control this account. Calls without a user (automations) pass."""
+    if call.context.user_id is None:
+        return
+    from .recipe_panel import account_allowed
+    user = await hass.auth.async_get_user(call.context.user_id)
+    if user is None or not user.is_active or not account_allowed(hass, user, entry.entry_id, policy):
+        raise Unauthorized(context=call.context)
+
+
+async def _account_for(hass: HomeAssistant, call: ServiceCall, policy: str) -> McRuntimeData:
+    entry, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+    await _check_caller(hass, call, entry, policy)
+    return account
+
+
 async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
     devices = account["coordinator"].data["devices"]
@@ -549,14 +565,8 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
         entry, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
-        if call.context.user_id:
-            from .recipe_panel import account_allowed
-            from homeassistant.auth.permissions.const import POLICY_READ
-            user = await hass.auth.async_get_user(call.context.user_id)
-            local_preview = call.data[ATTR_DRY_RUN] and not call.data.get(ATTR_URL)
-            policy = POLICY_READ if local_preview else POLICY_CONTROL
-            if not account_allowed(hass, user, entry.entry_id, policy):
-                raise Unauthorized(context=call.context)
+        local_preview = call.data[ATTR_DRY_RUN] and not call.data.get(ATTR_URL)
+        await _check_caller(hass, call, entry, POLICY_READ if local_preview else POLICY_CONTROL)
         client: McClient = account["client"]
 
         if url := call.data.get(ATTR_URL):
@@ -672,7 +682,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return list(dict.fromkeys(tids))
 
     async def list_recipe_lists(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_READ)
         try:
             lists = await account["client"].list_custom_lists()
         except McApiError as err:
@@ -681,7 +691,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return {"lists": lists}
 
     async def create_recipe_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_CONTROL)
         try:
             created: dict[str, Any] = await account["client"].create_custom_list(call.data["name"])
             return created
@@ -693,7 +703,7 @@ def _register_services(hass: HomeAssistant) -> None:
                                      translation_placeholders={"reason": _service_reason(err)}) from err
 
     async def rename_recipe_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_CONTROL)
         try:
             lists = await account["client"].rename_custom_list(call.data["list_id"], call.data["name"])
         except ValueError as err:
@@ -705,7 +715,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return {"lists": lists}
 
     async def delete_recipe_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_CONTROL)
         try:
             lists = await account["client"].delete_custom_list(call.data["list_id"])
         except ValueError as err:
@@ -717,7 +727,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return {"lists": lists}
 
     async def list_recipes_in_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_READ)
         list_id = call.data["list_id"]
         try:
             data = await account["client"].list_recipes_in_list(
@@ -739,7 +749,7 @@ def _register_services(hass: HomeAssistant) -> None:
         }
 
     async def add_recipes_to_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_CONTROL)
         client = account["client"]
         list_id = call.data["list_id"]
         try:
@@ -754,7 +764,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return {"list_id": list_id, "translation_ids": tids}
 
     async def remove_recipes_from_list(call: ServiceCall) -> dict[str, Any]:
-        _, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        account = await _account_for(hass, call, POLICY_CONTROL)
         client = account["client"]
         list_id = call.data["list_id"]
         try:
