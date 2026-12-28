@@ -70,7 +70,7 @@ We designed this integration so AI assistants can use kitchen features through t
 
 ## Recipes in Home Assistant
 
-Open **Monsieur Cuisine** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
+Open **Monsieur Cooking** in the Home Assistant sidebar. Choose your account and Smart if prompted, search your own recipes by title, and select the recipe with its cover. Tap **Open on Smart**, then **Open** on the appliance. The panel shows the confirmation status. If a phone is the active controller, the connection checkbox lets you explicitly switch to HA.
 
 Tap a recipe in the results to see its **Ingredients** with all amounts, folded under the buttons, before you start. The **+** and **−** next to *Servings* scale every amount to the number of servings you want to cook for (this only changes the list on screen, not the recipe). The button **Put on the shopping list** under it adds the dish to your shopping list for exactly those servings.
 
@@ -168,12 +168,18 @@ For scripts, automations and AI agents (for example through an MCP server for Ho
 | `get_recipe` | Reads a recipe with ingredients and steps (`catalog: true` for catalogue recipes) |
 | `save_recipe` | Creates an own recipe, or replaces one with `recipe_id`, in the form `get_recipe` returns; amounts in programme steps get their own step (`split_amounts`, on by default) |
 | `delete_recipe`, `repair_recipe` | Trash an own recipe; give it the plain cover and amounts in their own steps |
+| `find_recipes_by_ingredients` | Own and favourite recipes that use the `ingredients` you have, ranked by what is missing |
+| `list_recipe_lists`, `list_recipes_in_list` | Read the recipe lists and their recipes (list `0` is the favourites) |
+| `create_recipe_list`, `rename_recipe_list`, `delete_recipe_list` | Manage own recipe lists |
+| `add_recipes_to_list`, `remove_recipes_from_list` | Change which recipes a list holds |
 | `get_shopping_list`, `add_to_shopping_list`, `clear_shopping_list` | Manufacturer list and, with `targets: [local]`, a Home Assistant to-do list (the one chosen in the options when `target` is left out) |
 | `get_weekly_planner` | The planned recipes (with `entry_id` for moving or removing) |
 | `add_to_weekly_planner` | Add a recipe to a day (`recipe_id`, `date`) |
 | `move_in_weekly_planner` | Move a planned entry to another day (`entry_id`, `date`) |
 | `remove_from_weekly_planner` | Remove a planned entry (`entry_id`) |
 | `set_recipe_cover` | Replace an own recipe's cover photo from `image_path` (under `allowlist_external_dirs` or `/media`) or `image_url` (public addresses only; addresses in the home network are refused); admin only |
+
+The actions check the caller's Home Assistant permissions: reading needs read access to the integration's entities, changing needs control. Automations run without a user and are allowed.
 
 ### Talk to your recipes: AI assistants (optional)
 
@@ -183,7 +189,7 @@ Any conversation agent in Home Assistant can use your recipes: Google Gemini, Op
 2. Open your agent's settings (for example **Google Gemini → Conversation agent → Configure**) and tick **Monsieur Cuisine** under **AI tools**, next to **Device control** if you want both.
 3. Use that agent in the panel's **Bot** tab (choose it under **Agent for the Bot tab** on the same options page), in Assist in the Home Assistant app, on a voice satellite, or in a pipeline of its own.
 
-Then ask things like "Was brauche ich für die Lauchsuppe?", "Was kommt als Nächstes?", "Setz die Käse-Lauch-Suppe auf die Einkaufsliste" or "Mach statt 13 Minuten 17". The agent can search, read, create and change own recipes, delete them after you agree, fill and read the shopping list, read and change the weekly planner, favourites and the Smart's current step, and open a recipe on the Smart. Changes go through the same actions and permission checks as the panel. A user who may not control the integration's entities cannot change anything through an agent either.
+Then ask things like "Was brauche ich für die Lauchsuppe?", "Was kommt als Nächstes?", "Setz die Käse-Lauch-Suppe auf die Einkaufsliste" or "Mach statt 13 Minuten 17". The agent can search, read, create and change own recipes, delete them after you agree, fill and read the shopping list, read and change the weekly planner, favourites and the Smart's current step, and open a recipe on the Smart. Changes go through the same actions and permission checks as the panel. A user who may not control the integration's entities cannot change anything through an agent either, and one who may not read them gets no recipes, lists or cooking status.
 
 Your cooking preferences ("brown minced meat for 7 minutes") belong in **Your cooking preferences** on the same page, so every agent follows them.
 
@@ -218,14 +224,14 @@ The connection shares the following data:
 - **Live cooking status** is sent while the relay polls, including the current
   recipe and step when available.
 
-Sync also exchanges notes and cooking history. If you choose to share Home
-Assistant devices, the app receives their names and current states.
+Sync also exchanges notes and cooking history. The integration does not share or
+switch other Home Assistant devices.
 
 The app relay is off by default. To enable it, first connect Firebase, then go to
 **Configure → IHateCooking relay**. Select a conversation agent and a dedicated
 active Home Assistant account without administrator rights, enable the relay and
-save. The relay uses that account's permissions to run the selected agent, open
-recipes on the paired Smart and switch devices approved under **Primary source & sync**. Opening
+save. The relay uses that account's permissions to run the selected agent, convert
+recipes for the Smart and open them on the paired Smart. Opening
 a recipe requires control of the Smart and read access to private recipes. If
 automatic wake is configured, the account also needs control of the wake plug.
 The relay pauses when the selected agent or account is unavailable or loses
@@ -236,8 +242,7 @@ To disconnect the app:
 1. In Home Assistant, go to **Settings → Devices & services → Monsieur Cuisine**.
    Open **Configure → Primary source & sync** on the connected entry.
 2. Select **Disconnect** and submit. This clears the saved Firebase
-   endpoint and token, turns off the relay and requests removal of the shared
-   Home Assistant devices from Firebase.
+   endpoint and token and turns off the relay.
 3. Reopen **Primary source & sync** to confirm the connector setup form is shown. Under
    **IHateCooking relay**, verify that **Enable relay** is off. Home Assistant
    stops syncing and forwarding app requests for that entry. Previously synced
@@ -398,7 +403,8 @@ companion afterwards; remove it there or in the Monsieur Cuisine app if needed.
 ## Diagnostics
 
 Settings → Devices & Services → *Monsieur Cuisine Cloud* → ⋮ → **Download
-diagnostics**. Tokens, account and device IDs and recipe names are removed.
+diagnostics**. Tokens, account, user and device IDs, recipe names and your cooking
+preferences are removed.
 
 ## Testing & other models
 

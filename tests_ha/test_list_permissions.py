@@ -7,11 +7,12 @@ import pytest
 from homeassistant.auth.permissions import PolicyPermissions
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
 
 from custom_components.monsieur_cuisine_cloud.const import DOMAIN
-from custom_components.monsieur_cuisine_cloud.llm_api import AddToFavourites, GetFavourites
+from custom_components.monsieur_cuisine_cloud.llm_api import AddToFavourites, GetCookingStatus, GetFavourites
 
 BASE = "custom_components.monsieur_cuisine_cloud.mcbridge.client.McClient"
 READ = {
@@ -103,3 +104,44 @@ async def test_the_favourites_tools_follow_the_same_permission(hass: HomeAssista
         hass_read_only_user.permissions = PolicyPermissions({}, None)
         with pytest.raises(HomeAssistantError):
             await GetFavourites(config_entry.entry_id).run(hass, context, {})
+
+
+async def test_the_cooking_status_tool_needs_read_access(hass: HomeAssistant, config_entry, mock_cloud, hass_read_only_user) -> None:
+    await _setup(hass, config_entry)
+    tool = GetCookingStatus(config_entry.entry_id)
+
+    def context(user_id: str | None) -> llm.LLMContext:
+        return llm.LLMContext(platform="test", context=Context(user_id=user_id), language="en",
+                              assistant="conversation", device_id=None)
+
+    for allowed in (hass_read_only_user.id, None):
+        assert len((await tool.run(hass, context(allowed), {}))["machines"]) == 1
+    with pytest.raises(Unauthorized):
+        await tool.run(hass, context("gone"), {})
+    hass_read_only_user.groups = []
+    hass_read_only_user.permissions = PolicyPermissions({}, None)
+    with pytest.raises(Unauthorized):
+        await tool.run(hass, context(hass_read_only_user.id), {})
+
+
+@pytest.mark.parametrize("missing", ["source", "target", None])
+async def test_copying_the_shopping_list_needs_both_lists(
+    hass: HomeAssistant, config_entry, mock_cloud, hass_read_only_user, missing,
+) -> None:
+    await _setup(hass, config_entry)
+    hass.states.async_set("todo.family", "0", {"supported_features": 0})
+    source = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{config_entry.entry_id}_shopping_list")
+    account = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{config_entry.entry_id}_own_recipes")
+    allowed = {account: {"read": True}}
+    if missing != "source":
+        allowed[source] = {"read": True}
+    if missing != "target":
+        allowed["todo.family"] = {"control": True}
+    hass_read_only_user.groups = []
+    hass_read_only_user.permissions = PolicyPermissions({"entities": {"entity_ids": allowed}}, None)
+    # With both permissions the call gets as far as the check of the target's features.
+    with pytest.raises(Unauthorized if missing else HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "copy_shopping_list", {"target": "todo.family"}, blocking=True,
+                                       return_response=True, context=Context(user_id=hass_read_only_user.id))
+    if not missing:
+        assert err.value.translation_key == "copy_target_unsupported"

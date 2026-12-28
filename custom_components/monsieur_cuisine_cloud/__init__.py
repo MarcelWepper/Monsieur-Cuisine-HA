@@ -47,8 +47,6 @@ from .const import (
     CONF_JWT,
     CONF_SMART_PAIRINGS,
     CONF_USER_ID,
-    DATA_ACCOUNT,
-    DATA_LIVE,
     DOMAIN,
     EVENT_RECIPE_SENT,
     LIVE_MODEL,
@@ -135,18 +133,17 @@ AISLE_LABELS = {
 
 async def _copy_shopping(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     """Copy the open shopping lines into another to-do list without duplicating them."""
-    from homeassistant.auth.permissions.const import POLICY_READ
     from homeassistant.components.todo import TodoListEntityFeature
 
     entry, account = _loaded_account(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
     target = call.data["target"]
-    if call.context.user_id:
-        from .recipe_panel import account_allowed
+    if call.context.user_id is not None:
+        await _check_caller(hass, call, entry, POLICY_READ)
         user = await hass.auth.async_get_user(call.context.user_id)
-        if user is None:
-            raise Unauthorized(context=call.context)
-        if not account_allowed(hass, user, entry.entry_id, POLICY_READ) or (
-                not user.is_admin and not user.permissions.check_entity(target, POLICY_CONTROL)):
+        source = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping_list")
+        if user is None or not user.is_admin and not (
+                source and user.permissions.check_entity(source, POLICY_READ)
+                and user.permissions.check_entity(target, POLICY_CONTROL)):
             raise Unauthorized(context=call.context)
     # The integration's own list cannot create items or store descriptions, so the feature check refuses it.
     state = hass.states.get(target)
@@ -467,7 +464,6 @@ async def _open_recipe(hass: HomeAssistant, call: ServiceCall) -> ServiceRespons
     except (McApiError, aiohttp.ClientError, TimeoutError, ValueError, KeyError, AttributeError):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="catalogue_unavailable") from None
     if call.context.user_id and recipe.get("status") == STATUS_PRIVATE:
-        from homeassistant.auth.permissions.const import POLICY_READ
         from .recipe_panel import account_allowed
         if not account_allowed(hass, user, entry.entry_id, POLICY_READ):
             raise Unauthorized(context=call.context)

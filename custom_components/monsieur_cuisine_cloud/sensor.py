@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODELS
+from .const import CONF_REGION, DATA_LIVE, LIVE_MODELS
 from .coordinator import McCoordinator, McLiveCoordinator
 from .entity import McLiveEntity
 from .mcbridge.local_list import ingredients_of

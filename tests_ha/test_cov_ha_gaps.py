@@ -449,8 +449,8 @@ async def test_copy_shopping_list_and_panel_extra_branches(hass: HomeAssistant) 
 
     entry = _make_entry(hass)
     await _setup(hass, entry)
-    admin = SimpleNamespace(id="u-adm", name="Admin", is_admin=True, permissions=PolicyPermissions({}, None))
-    non_admin = SimpleNamespace(id="u-usr", name="User", is_admin=False, permissions=PolicyPermissions({}, None))
+    admin = SimpleNamespace(id="u-adm", name="Admin", is_admin=True, is_active=True, permissions=PolicyPermissions({}, None))
+    non_admin = SimpleNamespace(id="u-usr", name="User", is_admin=False, is_active=True, permissions=PolicyPermissions({}, None))
 
     # copy_shopping_list: unauthorized, invalid target, unsupported features, unavailable shopping, add+update
     with patch.object(hass.auth, "async_get_user", AsyncMock(return_value=None)):

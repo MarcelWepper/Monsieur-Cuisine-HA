@@ -95,7 +95,7 @@ Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**,
 
 ## Rezepte in Home Assistant auswählen
 
-Öffne **Monsieur Cuisine** in der HA-Seitenleiste. Bei mehreren Konten oder Geräten wählst du das gewünschte Ziel. Suche nach einem eigenen Rezept, wähle es anhand von Titel und Bild und tippe auf **Auf dem Smart öffnen**. Bestätige am Gerät mit **Open**. Die Rückmeldung erscheint bei der Rezeptauswahl. Ist dein Telefon gerade verbunden, kannst du die Übernahme der Verbindung durch HA ausdrücklich zulassen.
+Öffne **Monsieur Cooking** in der HA-Seitenleiste. Bei mehreren Konten oder Geräten wählst du das gewünschte Ziel. Suche nach einem eigenen Rezept, wähle es anhand von Titel und Bild und tippe auf **Auf dem Smart öffnen**. Bestätige am Gerät mit **Open**. Die Rückmeldung erscheint bei der Rezeptauswahl. Ist dein Telefon gerade verbunden, kannst du die Übernahme der Verbindung durch HA ausdrücklich zulassen.
 
 Für einen neuen Entwurf füge einen Rezeptlink ein und prüfe die Vorschau. **Als Entwurf speichern** speichert die geprüfte Fassung als Entwurf. **Privat speichern** legt sie gleich so ab, dass der Smart sie öffnen kann, mit eigenem Foto oder einem schlichten erzeugten Titelbild.
 

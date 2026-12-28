@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 import re
 import time
-from typing import Any, Protocol
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -625,15 +625,6 @@ class LocalMcClient:
                     by_id[eid]["updatedAtMs"] = now_ms
             data["planner"] = list(by_id.values())
             await self.store._save()
-
-
-class SyncAdapter(Protocol):
-    """Pluggable external cooking app sync adapter (Lidl today, other apps later)."""
-
-    name: str
-
-    async def pull(self, store: KitchenStore, *, overwrite_local: bool = True) -> dict[str, int]:
-        """Pull recipes from the external provider into Home Assistant's KitchenStore."""
 
 
 class LidlSyncAdapter:
