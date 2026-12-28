@@ -112,14 +112,6 @@ def validate_sync_url(url: str) -> bool:
     if parsed.scheme == "https":
         return host.endswith(_SYNC_HOST_SUFFIX) and len(host) > len(_SYNC_HOST_SUFFIX) and port in (None, 443)
     return parsed.scheme == "http" and host in ("localhost", "127.0.0.1")
-    parsed = urlparse(raw)
-    if not parsed.netloc:
-        return False
-    if parsed.scheme == "https":
-        return True
-    if parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1"):
-        return True
-    return False
 
 
 def _now_ms() -> int:
