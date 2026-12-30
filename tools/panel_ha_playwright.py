@@ -483,9 +483,10 @@ def exercise(config):
             panel = Panel(page, cloud, ha_url)
             panel.sign_in()
             print("PASS account signed in through the config flow", flush=True)
+            # Home Assistant's own dashboard may still ask for a brand icon that it does not have (404).
             page.on("pageerror", lambda error: errors.append(f"page error: {error}"))
             page.on("console", lambda message: errors.append(f"console: {message.text}")
-                    if message.type == "error" else None)
+                    if message.type == "error" and "/api/brands/" not in message.location["url"] else None)
             for label, step in (
                 ("own recipes load in the sidebar panel on a phone screen", panel.open),
                 ("a recipe is created with picture, published and edited", panel.create_and_edit),
