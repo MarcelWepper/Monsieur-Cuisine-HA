@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+
+### Fixed
+- **Large syncs with IHateCooking (H027):** when more than 200 recipes (or 100 lists) had changed at once, only
+  the first part arrived and the rest was never fetched. The integration now reads all parts. After the update
+  the first sync reads everything once, so entries that were missed before arrive as well.
+
 ## [2.11.0] – 2026-12-28
 
 ### Security

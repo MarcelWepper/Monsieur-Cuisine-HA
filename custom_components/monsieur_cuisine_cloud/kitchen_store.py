@@ -88,6 +88,7 @@ def _empty_state() -> dict[str, Any]:
         },
         "firebase_sync": {
             "last_sync_ms": 0,
+            "all_pages_read": True,  # missing in stores written before H027
             "id_map": {
                 "recipes": {},
                 "lists": {"default": 0},
