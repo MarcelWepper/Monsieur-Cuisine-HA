@@ -51,7 +51,7 @@ tools/browser_tests.sh
 
 1. Run the full test suite above (mandatory before every push / `Z` or `X` bump).
 2. Bump `version` in `manifest.json` and add a `CHANGELOG.md` entry at the top.
-3. Merge the change into `main` through a pull request (see *Spec branches and pull requests*).
+3. Merge `dev` into `main` through a pull request (see *Branches and pull requests*).
    Wait for the Tests, hassfest and HACS checks to pass on `main`.
 4. Tag `vZ.X.Y` and push the tag. The Release workflow checks that the tag matches the
    manifest and uses the CHANGELOG section as release notes.
@@ -194,12 +194,14 @@ tools/browser_tests.sh
 
 Every change belongs to one spec in `specs/` (IDs `H001`, `H002`, …). Follow `docs/SPEC-KIT.md` and `.specify/memory/constitution.md`. Run `./scripts/spec-context --check` before a pull request. Requirements of the IHateCooking app belong to the IHateCooking repository.
 
-## Spec branches and pull requests
+## Branches and pull requests
 
-Start each feature branch from main. Use one spec per branch and open a draft
-pull request per reviewable change. Link the spec, tasks, acceptance criteria,
-test evidence, open points and any related IHateCooking pull request.
-Main is the protected integration branch. Squash-merge and delete the feature
-branch after required checks pass, review conversations are resolved and Marcel
-approves. Public PR workflows use hosted runners. Production E2E runs only from
+There are two branches: `dev` for all work and `main` for releases (Marcel, 2026-12-30).
+Commit to `dev`, one spec per commit where possible, and name the spec in the commit.
+The full test suite passes before every push. Do not open other branches.
+For a release, open a pull request from `dev` to `main` with the specs, test evidence,
+open points and any related IHateCooking pull request. Marcel merges it after the required
+checks pass. Keep `dev`, and merge `main` back into it right after a squash merge, so that
+the two branches do not drift apart.
+Public PR workflows use hosted runners. Production E2E runs only from
 IHateCooking's protected environment on its private runner.

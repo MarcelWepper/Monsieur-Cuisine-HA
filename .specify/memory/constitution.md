@@ -13,7 +13,7 @@ Each requirement (`FR-NN`) is mapped in `tasks.md` to a named test or to a recor
 Never restart Home Assistant, never switch a device and never open a recipe on the Smart without Marcel's yes in chat. Never restart while `sensor.monsieur_cuisine_cooking_state` or `kitchen_status` shows active cooking. Never automate the Lidl password or captcha. No secrets, tokens, QR pairing data, IPs or account data in the repository, in specs, in evidence or in diagnostics. Locks and alarms are never shared or switched. Heating is never switched on.
 
 ## IV. Scope and ownership
-Work happens on `main` or on a feature branch named after its spec. One spec per branch, one draft pull request per reviewable change. Another person's uncommitted work stays untouched. Pull first and report conflicts. Commits, pushes, tags, releases, installs and live Home Assistant actions need Marcel's yes each time. Public docs, commits and code are English.
+Work happens on `dev`; `main` holds the releases and changes only through a pull request from `dev`. A commit names its spec. Another person's uncommitted work stays untouched. Pull first and report conflicts. Commits, pushes, tags, releases, installs and live Home Assistant actions need Marcel's yes each time. Public docs, commits and code are English.
 
 ## V. Bounded scope with the app
 Requirements of the IHateCooking app and its backend are tracked in the IHateCooking repository. This integration tracks only what Home Assistant does: the relay as transport, device sharing, recipe and shopping sync. A spec states what it leaves out.
