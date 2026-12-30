@@ -38,7 +38,7 @@ This runner connects a Local Kitchen to a simulated household and checks at phon
 SCREENSHOT_DIR=/tmp/screens .havenv/bin/python tools/screens_ha_playwright.py
 ```
 
-This runner opens all 41 screens twice, in German at phone size and in English on a computer, and keeps a picture of each. It takes about a minute and a half. Look at the pictures after a change to the panels.
+This runner opens all 42 screens twice, in German at phone size and in English on a computer, and keeps a picture of each. It takes about a minute and a half. Look at the pictures after a change to the panels.
 
 On the test instance it shows the 26 screens of a Local Kitchen and deletes its recipe again:
 
@@ -48,3 +48,11 @@ HA_TEST_URL=http://127.0.0.1:8124 HA_TEST_USERNAME=… HA_TEST_PASSWORD=… \
 ```
 
 It accepts only loopback addresses and stops if the account is not a Local Kitchen.
+
+## Setup and settings (H032)
+
+```sh
+SCREENSHOT_DIR=/tmp/settings .havenv/bin/python tools/settings_ha_playwright.py
+```
+
+This runner uses only clicks and typing to add and delete accounts, connect the app, pair the Smart, sign in again and fill in every settings form. It also makes the usual mistakes and expects the matching message. After saving it opens each form again and compares the values; where a setting has an effect, it checks that too: the chosen shopping list, the bot's agent, the relay's answer, the sync that starts and stops. It goes round twice, in German at phone size and in English on a computer, which takes about two and a half minutes. The plugs come from Home Assistant's own `kitchen_sink` integration, the Lidl cloud and the household are simulated. Not covered: Lidl's own sign-in page, the browser helper and reading a QR code from a photo.

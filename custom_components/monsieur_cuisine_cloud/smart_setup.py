@@ -15,6 +15,7 @@ from .const import (AI_ACCESS_LEVELS, CONF_AI_ACCESS, CONF_AI_INSTRUCTIONS, CONF
                     CONF_FIREBASE_TOKEN, CONF_FIREBASE_URL, CONF_RELAY_AGENT, CONF_RELAY_ENABLED, CONF_RELAY_USER, CONF_LIST_STYLE, CONF_MODE, CONF_SHOPPING_LIST, CONF_SKIP_STAPLES,
                     CONF_SHARED_DEVICES, CONF_SMART_PAIRINGS, CONF_SWITCHABLE_DEVICES, CONF_SYNC_MODE, CONF_WAKE_SWITCH, DOMAIN, LIST_STYLES, MODE_LOCAL, PAIR_PANEL,
                     PAIR_QR_FIELD, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY, SYNC_MODE_LOCAL_PRIMARY)
+from .mcbridge.auth import McAuthError
 from .mcbridge.client import McApiError
 from .runtime import loaded_runtimes
 from .mcbridge.smart import read_pairing_qr
@@ -107,6 +108,10 @@ class SmartOptionsFlow(OptionsFlow):
         """Submit of the connected view: the same handler decides what to do."""
         return await self.async_step_sync(user_input)
 
+    async def async_step_sync_never(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Submit of the connected view while nothing has been synced yet."""
+        return await self.async_step_sync(user_input)
+
     async def async_step_sync_paused(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Submit of the paused view (connected, but syncing is switched off)."""
         return await self.async_step_sync(user_input)
@@ -115,7 +120,9 @@ class SmartOptionsFlow(OptionsFlow):
         """Connection status first. Connected: no address, token or source choice to show."""
         from homeassistant.util import dt as dt_util
 
+        from .connect import sync_new_household
         from .firebase_sync import (
+            FirebaseAuthError,
             FirebaseSyncError,
             sync_with_firebase,
             validate_connector_token,
@@ -155,11 +162,12 @@ class SmartOptionsFlow(OptionsFlow):
                     fb_url = existing_url
                 raw_token = str(user_input.get(CONF_FIREBASE_TOKEN) or "").strip()
                 fb_token = raw_token or (existing_token if fb_url else "")
+                # The frontend shows no error at a field inside a section, so they go above the form (H032).
                 if fb_url and not validate_sync_url(fb_url):
-                    errors[CONF_FIREBASE_URL] = "firebase_url_invalid"
-                if fb_token and not validate_connector_token(fb_token):
-                    errors[CONF_FIREBASE_TOKEN] = "firebase_token_invalid"
-                if bool(fb_url) != bool(fb_token) and not errors:
+                    errors["base"] = "firebase_url_invalid"
+                elif fb_token and not validate_connector_token(fb_token):
+                    errors["base"] = "firebase_token_invalid"
+                elif bool(fb_url) != bool(fb_token):
                     errors["base"] = "firebase_pair_incomplete"
 
             if not errors:
@@ -171,19 +179,28 @@ class SmartOptionsFlow(OptionsFlow):
                             runtime["client"],
                             overwrite_local=(chosen_mode == SYNC_MODE_LIDL_PRIMARY),
                         )
-                    except (McApiError, aiohttp.ClientError, TimeoutError):
-                        pass
-                if user_input.get("sync_firebase_now") and fb_url and fb_token and store is not None and runtime is not None:
+                    except (McApiError, McAuthError, aiohttp.ClientError, TimeoutError):
+                        errors["base"] = "lidl_sync_failed"
+                if (not errors and user_input.get("sync_firebase_now") and fb_url and fb_token
+                        and store is not None and runtime is not None):
                     try:
-                        await sync_with_firebase(
+                        await (sync_with_firebase if connected else sync_new_household)(
                             store,
                             async_get_clientsession(self.hass),
                             fb_url,
                             fb_token,
                             language=getattr(runtime.get("client"), "language", "de-DE"),
                         )
+                    except FirebaseAuthError:
+                        errors["base"] = "firebase_rejected"
                     except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError):
-                        pass
+                        errors["base"] = "firebase_unreachable"
+                elif not errors and not connected and fb_url and fb_token and store is not None:
+                    # The next automatic sync sends everything to the new household.
+                    async with store._lock:
+                        (await store._ensure())["firebase_sync"]["last_sync_ms"] = 0
+                        await store._save()
+            if not errors:
                 new_options = {**entry.options, CONF_SYNC_MODE: chosen_mode}
                 # Device sharing and switching are gone (H023, spec 064): stored lists are dropped on the next save.
                 new_options.pop(CONF_SWITCHABLE_DEVICES, None)
@@ -213,10 +230,10 @@ class SmartOptionsFlow(OptionsFlow):
                 last_ms = int((await store._ensure())["firebase_sync"].get("last_sync_ms") or 0)
             last_sync = (
                 dt_util.as_local(dt_util.utc_from_timestamp(last_ms / 1000)).strftime("%d.%m.%Y %H:%M")
-                if last_ms else "noch nie"
+                if last_ms else ""
             )
             return self.async_show_form(
-                step_id="sync_connected",
+                step_id="sync_connected" if last_ms else "sync_never",
                 data_schema=vol.Schema({
                     vol.Optional("sync_firebase_now", default=False): bool,
                     vol.Optional("disconnect_firebase", default=False): bool,
@@ -225,11 +242,13 @@ class SmartOptionsFlow(OptionsFlow):
                 errors=errors,
             )
 
-        shown_url = str((user_input or {}).get(CONF_FIREBASE_URL, existing_url) or "")
+        # After an error the form keeps what was typed. A stored key is never shown.
+        typed = user_input or {}
+        shown_url = str(typed.get(CONF_FIREBASE_URL, existing_url) or "")
         advanced: dict[Any, Any] = {}
         # The source only matters for Lidl accounts without an app: it decides whether Lidl overwrites local changes.
         if not is_local:
-            advanced[vol.Required(CONF_SYNC_MODE, default=current_mode)] = selector.SelectSelector(
+            advanced[vol.Required(CONF_SYNC_MODE, default=typed.get(CONF_SYNC_MODE, current_mode))] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[SYNC_MODE_LOCAL_PRIMARY, SYNC_MODE_LIDL_PRIMARY, SYNC_MODE_LOCAL_ONLY],
                     translation_key=CONF_SYNC_MODE,
@@ -239,13 +258,16 @@ class SmartOptionsFlow(OptionsFlow):
         advanced[vol.Optional(CONF_FIREBASE_URL, description={"suggested_value": shown_url})] = selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
         )
-        advanced[vol.Optional(CONF_FIREBASE_TOKEN)] = selector.TextSelector(
+        advanced[vol.Optional(CONF_FIREBASE_TOKEN,
+                              description={"suggested_value": typed.get(CONF_FIREBASE_TOKEN) or ""})] = selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
         )
-        advanced[vol.Optional("sync_firebase_now", default=False)] = bool
-        fields: dict[Any, Any] = {vol.Optional("advanced"): section(vol.Schema(advanced), {"collapsed": True})}
+        advanced[vol.Optional("sync_firebase_now", default=False,
+                              description={"suggested_value": bool(typed.get("sync_firebase_now"))})] = bool
+        fields: dict[Any, Any] = {vol.Optional("advanced"): section(vol.Schema(advanced), {"collapsed": not errors})}
         if not is_local:
-            fields[vol.Optional("sync_now", default=False)] = bool
+            fields[vol.Optional("sync_now", default=False,
+                              description={"suggested_value": bool(typed.get("sync_now"))})] = bool
         return self.async_show_form(step_id="sync", data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -321,7 +343,7 @@ class SmartOptionsFlow(OptionsFlow):
                 companion_id = entry.data[CONF_COMPANION_APP_ID]
                 try:
                     credential = await runtime["client"].pair_smart(code)
-                except McApiError:
+                except (McApiError, McAuthError):
                     errors["base"] = "pair_rejected"
                 except (ValueError, aiohttp.ClientError, TimeoutError):
                     errors["base"] = "pair_unconfirmed"

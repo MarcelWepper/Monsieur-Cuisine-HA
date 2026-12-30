@@ -702,20 +702,21 @@
         "title": "Connection & sync",
         "description": "Not connected. Next step: connect Home Assistant in the IHateCooking app.",
         "data": {
-          "sync_mode": "When Lidl and Home Assistant disagree",
-          "firebase_sync_url": "Address (manual setup only)",
-          "firebase_connector_token": "Key from the IHateCooking app",
-          "sync_firebase_now": "Sync with IHateCooking now",
           "sync_now": "Sync from Lidl now"
-        },
-        "data_description": {
-          "firebase_sync_url": "Only needed if you set the connection up by hand. Leave empty to disconnect.",
-          "firebase_connector_token": "Leave empty to keep the saved key."
         },
         "sections": {
           "advanced": {
             "name": "Advanced",
-            "description": "Only needed if you set the connection up by hand or adjust the Lidl sync."
+            "description": "Only needed if you set the connection up by hand or adjust the Lidl sync.",
+            "data": {
+              "sync_mode": "When Lidl and Home Assistant disagree",
+              "firebase_sync_url": "Address (manual setup only)",
+              "firebase_connector_token": "Key from the IHateCooking app",
+              "sync_firebase_now": "Sync with IHateCooking now"
+            },
+            "data_description": {
+              "firebase_sync_url": "Only needed if you set the connection up by hand."
+            }
           }
         }
       },
@@ -779,6 +780,17 @@
         "data_description": {
           "disconnect_firebase": "The connection is removed. You can reconnect at any time."
         }
+      },
+      "sync_never": {
+        "title": "Connected to IHateCooking",
+        "description": "Nothing has been synced yet. Next step: tick “Sync now” and submit.",
+        "data": {
+          "sync_firebase_now": "Sync now",
+          "disconnect_firebase": "Disconnect"
+        },
+        "data_description": {
+          "disconnect_firebase": "Syncing stops. You can reconnect at any time."
+        }
       }
     },
     "error": {
@@ -791,7 +803,10 @@
       "wake_no_power": "This plug has no power sensor, so Home Assistant could not tell whether a programme is running.",
       "firebase_url_invalid": "The address must start with https://. Check it or leave it empty.",
       "firebase_token_invalid": "The key does not match. Paste the complete key from the IHateCooking app.",
-      "firebase_pair_incomplete": "Fill in both the address and the key – or leave both empty to disconnect."
+      "firebase_pair_incomplete": "Fill in both address and key, or leave both empty.",
+      "firebase_rejected": "IHateCooking does not accept this key. Create a new one in the app.",
+      "firebase_unreachable": "IHateCooking cannot be reached right now. Check the address or try again later.",
+      "lidl_sync_failed": "The sync with Lidl did not work. Try again later."
     },
     "abort": {
       "account_unavailable": "The account reloaded or is offline. Reopen configuration."

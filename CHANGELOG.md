@@ -24,6 +24,14 @@ affiliated with Lidl, SilverCrest or Tecpal.
   - The planner and the calendar showed own recipes without a name, and a deleted recipe stayed in the planner for a while.
   - Editing a recipe lost its difficulty and its categories.
   - The panel offered a Smart and a website that a Local Kitchen does not have.
+- **Connecting IHateCooking by hand (H032):**
+  - The fields under **Advanced** had no names, only internal keys.
+  - A wrong address or key folded the form up again without a word. The message now shows, and the input stays.
+  - A key that IHateCooking refuses was saved as "connected". **Sync now** says when it did not work, for Lidl as well.
+  - After connecting to another household, only changes since the last sync were sent. It now gets everything.
+  - Before the first sync the English form said "noch nie".
+  - An expired Lidl session broke the form when syncing or pairing.
+- **Local Kitchen (H032):** **Leave out staples** had no effect on the kitchen's own shopping list.
 - **One odd entry held up the others (H031):**
   - Sending a new app recipe to the Smart failed when several new recipes were waiting. The requested one now goes first.
   - Three empty drafts in the Lidl account kept new recipes from being taken over.

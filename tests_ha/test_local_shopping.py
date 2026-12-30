@@ -46,6 +46,17 @@ async def test_a_local_recipe_goes_on_the_list_once(hass: HomeAssistant) -> None
     assert not any(item["checked"] for item in again)
 
 
+async def test_staples_stay_off_the_kitchens_own_list_when_chosen(hass: HomeAssistant) -> None:
+    store = await _kitchen(hass)
+    recipe_id = await _recipe(hass, [{"name": "Salt"}, {"name": "Flour", "amount": "200", "unit": "g"}])
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(form["flow_id"], {"next_step_id": "shopping"})
+    await hass.config_entries.options.async_configure(form["flow_id"], {"list_style": "auto", "skip_staples": True})
+    await _call(hass, "add_to_shopping_list", recipe_ids=[recipe_id])
+    assert [item["name"] for item in await store.list_shopping()] == ["Flour"]
+
+
 async def test_a_recipe_without_ingredients_is_refused(hass: HomeAssistant) -> None:
     store = await _kitchen(hass)
     recipe = await hass.config_entries.async_entries(DOMAIN)[0].runtime_data["client"].create_recipe(

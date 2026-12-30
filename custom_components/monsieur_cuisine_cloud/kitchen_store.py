@@ -10,6 +10,7 @@ Cuisine / Lidl account act as a secondary sync adapter.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from datetime import date, datetime, timezone
 import hashlib
 from pathlib import Path
@@ -22,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import COVER_PATH, DOMAIN
-from .mcbridge.account import search_key
+from .mcbridge.account import aisle, search_key
 from .mcbridge.client import McApiError, McClient
 from .mcbridge.local_list import ingredients_of
 from .mcbridge.payload import STATUS_PRIVATE, plain
@@ -322,9 +323,12 @@ class LocalMcClient:
     def __init__(self, store: KitchenStore, language: str = "de-DE") -> None:
         self.store = store
         self.language = language
+        self.skip_staples: Callable[[], bool] = lambda: False
 
     def localized(self, language: str) -> LocalMcClient:
-        return LocalMcClient(self.store, language=language)
+        client = LocalMcClient(self.store, language=language)
+        client.skip_staples = self.skip_staples
+        return client
 
     async def get_devices(self) -> list[dict[str, Any]]:
         return []
@@ -369,7 +373,10 @@ class LocalMcClient:
         if not rows:
             raise McApiError(400, 400, f"Local recipe {recipe_id} has no ingredients")
         shared = str(recipe.get("firebaseId") or recipe_id)
+        skip = self.skip_staples()
         for number, (amount, unit, name) in enumerate(rows):
+            if skip and aisle(None, name) == "staples":
+                continue
             await self.store.upsert_shopping_item(
                 f"ha-r{shared}-{number}", name=name, amount=amount, unit=unit,
                 recipe_id=recipe.get("firebaseId"), source="recipe")

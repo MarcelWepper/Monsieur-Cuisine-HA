@@ -54,7 +54,7 @@ async def serve(config_dir, cloud_url):
     from homeassistant.core import callback
     from homeassistant.helpers import intent, llm
     from homeassistant.runner import RuntimeConfig
-    from custom_components.monsieur_cuisine_cloud import coordinator
+    from custom_components.monsieur_cuisine_cloud import connect, coordinator
     from custom_components.monsieur_cuisine_cloud.mcbridge import auth, client
 
     shutdown = asyncio.Event()
@@ -101,6 +101,8 @@ async def serve(config_dir, cloud_url):
 
     with (patch.object(client, "API_BASE", cloud_url), patch.object(auth, "API_BASE", cloud_url),
           patch.object(client, "MIN_INTERVAL_S", 0),
+          # The page /mc-connect always goes to the app's own cloud; a test household stands in for it.
+          patch.object(connect, "DEFAULT_SYNC_URL", os.environ.get("QA_SYNC_URL", "http://127.0.0.1:9/haSyncDelta")),
           patch.object(coordinator.McLiveCoordinator, "async_start")):
         hass = await async_setup_hass(RuntimeConfig(config_dir=str(config_dir), skip_pip=True))
         require(hass is not None, "HA bootstrap")

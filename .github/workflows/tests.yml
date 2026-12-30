@@ -108,3 +108,4 @@ jobs:
       - run: .havenv/bin/python tools/panel_ha_playwright.py
       - run: .havenv/bin/python tools/sync_ha_playwright.py
       - run: .havenv/bin/python tools/screens_ha_playwright.py
+      - run: .havenv/bin/python tools/settings_ha_playwright.py

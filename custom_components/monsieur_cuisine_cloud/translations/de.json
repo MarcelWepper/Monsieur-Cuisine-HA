@@ -702,20 +702,21 @@
         "title": "Verbindung & Abgleich",
         "description": "Nicht verbunden. Nächster Schritt: Verbinde Home Assistant in der IHateCooking-App.",
         "data": {
-          "sync_mode": "Bei Konflikten mit Lidl gilt",
-          "firebase_sync_url": "Adresse (nur für manuelle Einrichtung)",
-          "firebase_connector_token": "Schlüssel aus der IHateCooking-App",
-          "sync_firebase_now": "Jetzt mit IHateCooking abgleichen",
           "sync_now": "Jetzt von Lidl abgleichen"
-        },
-        "data_description": {
-          "firebase_sync_url": "Nur nötig, wenn du die Verbindung von Hand einrichtest. Leer lassen, um zu trennen.",
-          "firebase_connector_token": "Leer lassen, um den gespeicherten Schlüssel zu behalten."
         },
         "sections": {
           "advanced": {
             "name": "Erweitert",
-            "description": "Nur nötig, wenn du die Verbindung von Hand einrichtest oder den Lidl-Abgleich anpasst."
+            "description": "Nur nötig, wenn du die Verbindung von Hand einrichtest oder den Lidl-Abgleich anpasst.",
+            "data": {
+              "sync_mode": "Bei Konflikten mit Lidl gilt",
+              "firebase_sync_url": "Adresse (nur für manuelle Einrichtung)",
+              "firebase_connector_token": "Schlüssel aus der IHateCooking-App",
+              "sync_firebase_now": "Jetzt mit IHateCooking abgleichen"
+            },
+            "data_description": {
+              "firebase_sync_url": "Nur nötig, wenn du die Verbindung von Hand einrichtest."
+            }
           }
         }
       },
@@ -779,6 +780,17 @@
         "data_description": {
           "disconnect_firebase": "Die Verbindung wird entfernt. Du kannst jederzeit neu verbinden."
         }
+      },
+      "sync_never": {
+        "title": "Verbunden mit IHateCooking",
+        "description": "Es wurde noch nichts abgeglichen. Nächster Schritt: Kreuze „Jetzt abgleichen“ an und klicke auf OK.",
+        "data": {
+          "sync_firebase_now": "Jetzt abgleichen",
+          "disconnect_firebase": "Verbindung trennen"
+        },
+        "data_description": {
+          "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden."
+        }
       }
     },
     "error": {
@@ -791,7 +803,10 @@
       "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft.",
       "firebase_url_invalid": "Die Adresse muss mit https:// beginnen. Bitte prüfen oder leer lassen.",
       "firebase_token_invalid": "Der Schlüssel passt nicht. Bitte den kompletten Schlüssel aus der IHateCooking-App einfügen.",
-      "firebase_pair_incomplete": "Bitte Adresse und Schlüssel beide ausfüllen – oder beide leer lassen, um zu trennen."
+      "firebase_pair_incomplete": "Bitte Adresse und Schlüssel beide ausfüllen oder beide leer lassen.",
+      "firebase_rejected": "IHateCooking nimmt diesen Schlüssel nicht an. Erzeuge in der App einen neuen.",
+      "firebase_unreachable": "IHateCooking ist gerade nicht erreichbar. Prüfe die Adresse oder versuche es später noch einmal.",
+      "lidl_sync_failed": "Der Abgleich mit Lidl hat nicht geklappt. Versuche es später noch einmal."
     },
     "abort": {
       "account_unavailable": "Das Konto wurde neu geladen oder ist offline. Öffne die Einrichtung erneut."

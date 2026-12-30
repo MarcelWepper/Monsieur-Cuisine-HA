@@ -35,6 +35,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H029 | Every screen is tested in a real Home Assistant | [spec](H029-every-screen-tested/spec.md) · [state](H029-every-screen-tested/state.md) | In review |
 | H030 | The account choice shows only Deutsch and English | [spec](H030-account-language-names/spec.md) · [state](H030-account-language-names/state.md) | In review |
 | H031 | One odd recipe, text or account no longer holds up the others | [spec](H031-open-sync-and-relay-faults/spec.md) · [state](H031-open-sync-and-relay-faults/state.md) | In review |
+| H032 | Setup and settings are tested by clicking and saving | [spec](H032-settings-saved-by-click/spec.md) · [state](H032-settings-saved-by-click/state.md) | In review |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 

@@ -32,10 +32,14 @@ def now_ms():
 class Household:
     """One household in the cloud. ``docs`` is what the app sees."""
 
-    def __init__(self):
+    def __init__(self, token=TOKEN):
+        self.token = token
+        self.polls = 0
+        self.jobs, self.answers = [], {}
         self.docs = {kind: {} for kind in KINDS}
         self.errors = []
-        self.syncs = 0
+        self.syncs = self.refused = 0
+        self.refusals_expected = False
         self.asked = threading.Event()
         self.answer = threading.Event()
         self.answer.set()
@@ -44,18 +48,31 @@ class Household:
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                if self.path != "/haSyncDelta" or self.headers.get("Authorization") != f"Bearer {TOKEN}":
+                if self.headers.get("Authorization") != f"Bearer {household.token}":
+                    household.refused += 1
+                    if not household.refusals_expected:
+                        household.errors.append(f"unknown key for {self.path}")
+                    self.reply(401, {"error": "unauthorized"})
+                elif self.path == "/haChatRelay":
+                    self.reply(200, household.relay(body))
+                elif self.path == "/haSyncDelta":
+                    household.asked.set()
+                    household.answer.wait(30)
+                    self.reply(200, household.sync(body))
+                else:
                     household.errors.append(f"unexpected request {self.path}")
-                    self.send_error(401)
-                    return
-                household.asked.set()
-                household.answer.wait(30)
-                data = json.dumps(household.sync(body)).encode()
-                self.send_response(200)
+                    self.reply(404, {"error": "not_found"})
+
+            def reply(self, status, body):
+                data = json.dumps(body).encode()
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
-                self.wfile.write(data)
+                try:
+                    self.wfile.write(data)
+                except BrokenPipeError:
+                    pass  # Home Assistant gave the request up, for example when the relay was switched off
 
             def log_message(self, *args):
                 pass
@@ -82,6 +99,15 @@ class Household:
         self.syncs += 1
         return {"serverTimeMs": now, "syncMode": "local_primary", "accepted": {},
                 "pull": {**pull, "hasMore": False, "cursor": None}}
+
+    def relay(self, body):
+        """The app's orders to Home Assistant. An order waits here until a poll takes it."""
+        if body.get("action") == "complete":
+            self.answers[body["jobId"]] = body
+            return {}
+        self.polls += 1
+        time.sleep(0.2)
+        return {"job": self.jobs.pop(0)} if self.jobs else {}
 
     def app_writes(self, kind, doc_id, at=None, **fields):
         self.docs[kind].setdefault(doc_id, {}).update(fields, updatedAtMs=at or now_ms())

@@ -36,7 +36,7 @@ LOCAL_SCREENS = (
     "bot", "bot-skills", "connect", "pairing-unavailable",
 )
 LIDL_SCREENS = (
-    "options-sync-connected", "options-sync-paused", "options-menu-lidl", "options-pair", "options-wake",
+    "options-sync-never", "options-sync-connected", "options-sync-paused", "options-menu-lidl", "options-pair", "options-wake",
     "options-sync-lidl", "pairing", "reconfigure", "reauth", "repairs", "login-page-phone", "login-page-expired",
     "recipes-lidl", "shopping-lidl", "cooking",
 )
@@ -318,8 +318,10 @@ class Screens(Panel):
         path = f"{BASE_FLOW}/options/flow/{flow['flow_id']}"
         self.api("POST", path, {"next_step_id": "sync"})
         saved = self.api("POST", path, {"advanced": {
-            "firebase_sync_url": household.url, "firebase_connector_token": TOKEN, "sync_firebase_now": True}})
+            "firebase_sync_url": household.url, "firebase_connector_token": TOKEN}})
         require(saved["type"] == "create_entry", "household connected")
+        self.option("sync", "options-sync-never", "sync_never")
+        self.api("POST", f"services/{DOMAIN}/sync_firebase?return_response", {})
         self.option("sync", "options-sync-connected", "sync_connected")
 
     def paused_sync(self, household):
@@ -419,13 +421,13 @@ class Screens(Panel):
         self.api("DELETE", path)
 
 
-def new_page(browser, ha_url, look, language, size, user=(USERNAME, PASSWORD), cloud=None):
+def new_page(browser, ha_url, look, language, size, user=(USERNAME, PASSWORD), cloud=None, kind=Screens):
     context = browser.new_context(locale=language, timezone_id="Europe/Berlin", service_workers="block",
                                   ignore_https_errors=True, viewport=size)
     context.set_default_timeout(15000)
     allowed = (ha_url + "/",) + ((cloud.base + "/media/",) if cloud else ())
     context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(allowed) else route.abort())
-    screens = Screens(context.new_page(), cloud, ha_url, look, language, user)
+    screens = kind(context.new_page(), cloud, ha_url, look, language, user)
     screens.log_in()
     return screens
 
