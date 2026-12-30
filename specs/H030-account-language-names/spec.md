@@ -1,6 +1,6 @@
 # H030 The account choice shows only Deutsch and English
 
-Status: in review.
+Status: planned for 2.11.1.
 
 ## Scope
 

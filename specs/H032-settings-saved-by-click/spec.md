@@ -1,6 +1,6 @@
 # H032 Setup and settings are tested by clicking and saving
 
-Status: in review.
+Status: planned for 2.11.1.
 
 ## Scope
 

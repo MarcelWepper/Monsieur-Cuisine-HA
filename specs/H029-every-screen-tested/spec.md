@@ -1,6 +1,6 @@
 # H029 Every screen is tested in a real Home Assistant
 
-Status: in review. Linked: H019 (the recipe panel in a real Home Assistant), H018 (supported Home Assistant), H023 (device switching removed). IHateCooking tests its iOS app itself.
+Status: planned for 2.11.1. Linked: H019 (the recipe panel in a real Home Assistant), H018 (supported Home Assistant), H023 (device switching removed). IHateCooking tests its iOS app itself.
 
 ## Scope
 

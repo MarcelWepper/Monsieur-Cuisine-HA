@@ -1,6 +1,6 @@
 # H028 The sync with IHateCooking loses no change
 
-Status: in review. Linked: H009 (relay and sync), H027 (all pages), H020 (local shopping list). The rules of the other side are in IHateCooking's `backend/functions/src/haSync.ts`.
+Status: planned for 2.11.1. Linked: H009 (relay and sync), H027 (all pages), H020 (local shopping list). The rules of the other side are in IHateCooking's `backend/functions/src/haSync.ts`.
 
 ## Scope
 

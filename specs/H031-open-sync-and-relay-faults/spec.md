@@ -1,6 +1,6 @@
 # H031 One odd recipe, text or account no longer holds up the others
 
-Status: in review.
+Status: planned for 2.11.1.
 
 ## Scope
 
