@@ -44,6 +44,8 @@ MAX_PUSH_PLANNER = 200
 MAX_PUSH_SHOPPING = 200
 MAX_PUSH_NOTES = 200
 MAX_PUSH_HISTORY = 200
+# Stops a pull that never ends. Far above any household: a page holds up to 200 entries per collection.
+MAX_PULL_PAGES = 200
 
 _DEFAULT_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -884,6 +886,23 @@ class FirebaseSyncAdapter:
             pushed_ids,
         )
 
+    async def _remaining_pages(self, since_ms: int, pull: dict[str, Any]) -> list[dict[str, Any]]:
+        """Fetch the pages after the first one. Raises when the server's answers don't lead to an end."""
+        pages: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        while pull.get("hasMore") is True:
+            cursor = pull.get("cursor")
+            if not isinstance(cursor, str) or not cursor or cursor in seen or len(seen) >= MAX_PULL_PAGES:
+                raise FirebaseSyncError("haSyncDelta announced more data without a usable cursor")
+            seen.add(cursor)
+            resp = await self._post_delta({"sinceMs": since_ms, "cursor": cursor})
+            page = resp.get("pull")
+            if not isinstance(page, dict):
+                raise FirebaseSyncError("haSyncDelta returned a page without data")
+            pages.append(page)
+            pull = page
+        return pages
+
     def _apply_pull(
         self,
         store: KitchenStore,
@@ -893,8 +912,14 @@ class FirebaseSyncAdapter:
         cloud_wins: bool,
         pushed_ids: dict[str, set[str]],
         server_time_ms: int,
+        catch_up: bool = False,
     ) -> dict[str, int]:
-        """Apply pulled Firebase documents into KitchenStore according to conflict policy."""
+        """Apply pulled Firebase documents into KitchenStore according to conflict policy.
+
+        ``catch_up`` marks the one full pull after an update (H027): it adds what is missing and leaves
+        entries of the same age alone. Only lists of the same age are taken over, because an earlier
+        sync dropped their recipes that had not arrived.
+        """
         counts = {
             "recipes": 0,
             "lists": 0,
@@ -905,7 +930,7 @@ class FirebaseSyncAdapter:
         }
 
         def _should_apply(local_updated: int, remote_updated: int) -> bool:
-            if cloud_wins:
+            if cloud_wins and not catch_up:
                 return remote_updated >= local_updated
             return remote_updated > local_updated
 
@@ -982,7 +1007,7 @@ class FirebaseSyncAdapter:
             existing = data["lists"].get(str(lid))
             if existing is not None:
                 local_ms = _parse_timestamp_ms(existing.get("updatedAtMs"), default=0)
-                if not _should_apply(local_ms, remote_ms):
+                if not _should_apply(local_ms, remote_ms) and not (catch_up and remote_ms == local_ms):
                     continue
             mapped_items: list[int] = []
             for raw_rid in doc.get("recipeIds") or []:
@@ -1169,6 +1194,9 @@ class FirebaseSyncAdapter:
         async with store._lock:
             data = await store._ensure()
             since_ms = _parse_timestamp_ms(data["firebase_sync"].get("last_sync_ms"), default=0)
+            # Versions before H027 read only the first page: fetch everything once to fill the gaps.
+            catch_up = since_ms > 0 and data["firebase_sync"].get("all_pages_read") is not True
+            pull_since_ms = 0 if catch_up else since_ms
             if push:
                 push_collections, pushed_ids = self._collect_push(data, since_ms, sync_started_ms)
             else:
@@ -1218,7 +1246,7 @@ class FirebaseSyncAdapter:
             }
             req_body: dict[str, Any] = {
                 # Only pull full delta on the final call; intermediate calls skip redundant pull scans.
-                "sinceMs": since_ms if is_last else (sync_started_ms + 86_400_000),
+                "sinceMs": pull_since_ms if is_last else (sync_started_ms + 86_400_000),
             }
             if push and any(chunk_push.values()):
                 req_body["push"] = chunk_push
@@ -1232,10 +1260,11 @@ class FirebaseSyncAdapter:
                 accepted_totals[key] += int(accepted.get(key) or 0)
             if is_last:
                 pull_data = resp.get("pull") or {}
-                for key in pulled_merged:
-                    rows = pull_data.get(key)
-                    if isinstance(rows, list):
-                        pulled_merged[key].extend(rows)
+                for page in [pull_data, *await self._remaining_pages(pull_since_ms, pull_data)]:
+                    for key in pulled_merged:
+                        rows = page.get(key)
+                        if isinstance(rows, list):
+                            pulled_merged[key].extend(rows)
 
         cloud_wins = (server_sync_mode == "cloud_primary") if overwrite_local is None else overwrite_local
 
@@ -1248,6 +1277,7 @@ class FirebaseSyncAdapter:
                 cloud_wins=cloud_wins,
                 pushed_ids=pushed_ids,
                 server_time_ms=server_time_ms,
+                catch_up=catch_up,
             )
             # Clear tombstones that were pushed in this cycle.
             if push:
@@ -1257,6 +1287,7 @@ class FirebaseSyncAdapter:
                         if fb_id in pushed_ids[kind] and _parse_timestamp_ms(tombstones[fb_id], 0) <= sync_started_ms:
                             tombstones.pop(fb_id, None)
             data["firebase_sync"]["last_sync_ms"] = server_time_ms
+            data["firebase_sync"]["all_pages_read"] = True
             await store._save()
 
         return {
