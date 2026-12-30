@@ -2,10 +2,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Select account region",
-        "description": "Select the region of your Lidl account and press Submit. Next you choose how to sign in. Sign-in needs a computer; it does not work on iPhone, iPad or Android.",
+        "title": "Select account language",
+        "description": "Select the language of your Lidl account and press Submit. An account from Germany needs Deutsch, even if Home Assistant is in English. Next you choose how to sign in. Sign-in needs a computer; it does not work on iPhone, iPad or Android.",
         "data": {
-          "region": "Lidl account region"
+          "region": "Lidl account language"
         }
       },
       "login": {
@@ -17,10 +17,10 @@
         "description": "Your session has expired. Press Submit and sign in to the same Lidl account again."
       },
       "reconfigure": {
-        "title": "Select account region",
-        "description": "Select the region of your Lidl account and press Submit. Then sign in to the same Lidl account again.",
+        "title": "Select account language",
+        "description": "Select the language of your Lidl account and press Submit. An account from Germany needs Deutsch, even if Home Assistant is in English. Then sign in to the same Lidl account again.",
         "data": {
-          "region": "Lidl account region"
+          "region": "Lidl account language"
         }
       },
       "method": {
@@ -61,7 +61,7 @@
       "no_url": "Home Assistant does not know its own address. Please set a URL under Settings → System → Network.",
       "reauth_successful": "Re-authentication successful – the connection is back.",
       "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally.",
-      "reconfigure_successful": "Account region updated."
+      "reconfigure_successful": "Account language updated."
     },
     "error": {
       "paste_invalid": "No sign-in code found. Paste the address that starts with lidl-com.monsieur-cuisine.Companion:// and contains code=.",
@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking relay",
-        "description": "Allow the connected IHateCooking app to use the selected agent, open recipes on the Smart and control approved devices using the selected Home Assistant account. Everyone in the IHateCooking household who can queue a job acts with this account's permissions: give it the smallest possible set of entities.",
+        "description": "Allow the connected IHateCooking app to use the selected agent and open recipes on the Smart using the selected Home Assistant account. Everyone in the IHateCooking household who can queue a job acts with this account's permissions: give it the smallest possible set of entities.",
         "data": {
           "relay_enabled": "Enable relay",
           "relay_agent": "Conversation agent",
@@ -702,20 +702,21 @@
         "title": "Connection & sync",
         "description": "Not connected. Next step: connect Home Assistant in the IHateCooking app.",
         "data": {
-          "sync_mode": "When Lidl and Home Assistant disagree",
-          "firebase_sync_url": "Address (manual setup only)",
-          "firebase_connector_token": "Key from the IHateCooking app",
-          "sync_firebase_now": "Sync with IHateCooking now",
           "sync_now": "Sync from Lidl now"
-        },
-        "data_description": {
-          "firebase_sync_url": "Only needed if you set the connection up by hand. Leave empty to disconnect.",
-          "firebase_connector_token": "Leave empty to keep the saved key."
         },
         "sections": {
           "advanced": {
             "name": "Advanced",
-            "description": "Only needed if you set the connection up by hand or adjust the Lidl sync."
+            "description": "Only needed if you set the connection up by hand or adjust the Lidl sync.",
+            "data": {
+              "sync_mode": "When Lidl and Home Assistant disagree",
+              "firebase_sync_url": "Address (manual setup only)",
+              "firebase_connector_token": "Key from the IHateCooking app",
+              "sync_firebase_now": "Sync with IHateCooking now"
+            },
+            "data_description": {
+              "firebase_sync_url": "Only needed if you set the connection up by hand."
+            }
           }
         }
       },
@@ -779,6 +780,17 @@
         "data_description": {
           "disconnect_firebase": "The connection is removed. You can reconnect at any time."
         }
+      },
+      "sync_never": {
+        "title": "Connected to IHateCooking",
+        "description": "Nothing has been synced yet. Next step: tick “Sync now” and submit.",
+        "data": {
+          "sync_firebase_now": "Sync now",
+          "disconnect_firebase": "Disconnect"
+        },
+        "data_description": {
+          "disconnect_firebase": "Syncing stops. You can reconnect at any time."
+        }
       }
     },
     "error": {
@@ -791,7 +803,10 @@
       "wake_no_power": "This plug has no power sensor, so Home Assistant could not tell whether a programme is running.",
       "firebase_url_invalid": "The address must start with https://. Check it or leave it empty.",
       "firebase_token_invalid": "The key does not match. Paste the complete key from the IHateCooking app.",
-      "firebase_pair_incomplete": "Fill in both the address and the key – or leave both empty to disconnect."
+      "firebase_pair_incomplete": "Fill in both address and key, or leave both empty.",
+      "firebase_rejected": "IHateCooking does not accept this key. Create a new one in the app.",
+      "firebase_unreachable": "IHateCooking cannot be reached right now. Check the address or try again later.",
+      "lidl_sync_failed": "The sync with Lidl did not work. Try again later."
     },
     "abort": {
       "account_unavailable": "The account reloaded or is offline. Reopen configuration."

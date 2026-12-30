@@ -33,7 +33,7 @@ async def run(hass: HomeAssistant, entry: ConfigEntry, client: Any, store: Kitch
         try:
             changed += await refresh_from_lidl(client, store)
             await export_to_lidl(hass, client, store)
-            if poll % LISTS_EVERY == 1:
+            if poll % LISTS_EVERY == 1 and store.export_first is None:
                 found = await import_own_recipes(client, store, restore=False)
                 changed += found["imported"] + found["updated"]
         except (McApiError, ClientError, TimeoutError) as err:

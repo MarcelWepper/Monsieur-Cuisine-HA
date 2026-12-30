@@ -1,6 +1,6 @@
 # H027 Read every page of an IHateCooking sync
 
-Status: in review. Linked: H009 (relay and sync). The contract is IHateCooking's `packages/shared/src/haSyncContract.ts` (DL-04).
+Status: planned for 2.11.1. Linked: H009 (relay and sync). The contract is IHateCooking's `packages/shared/src/haSyncContract.ts` (DL-04).
 
 ## Scope
 

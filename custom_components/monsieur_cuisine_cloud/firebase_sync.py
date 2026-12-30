@@ -32,7 +32,7 @@ from .mcbridge.models import (
     Step,
 )
 from .mcbridge.local_list import ingredients_of
-from .mcbridge.payload import STATUS_PRIVATE, build_payload, plain
+from .mcbridge.payload import STATUS_PRIVATE, build_payload, clip, plain
 from .mcbridge.steps import portionsgroesse_waehlen
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +46,11 @@ MAX_PUSH_NOTES = 200
 MAX_PUSH_HISTORY = 200
 # Stops a pull that never ends. Far above any household: a page holds up to 200 entries per collection.
 MAX_PULL_PAGES = 200
+# The app keeps the time of the change when it sends it later (no network in the shop), so each pull reaches
+# back a little, and a few times a day further back (H028).
+PULL_OVERLAP_MS = 60 * 60 * 1000
+LOOK_BACK_MS = 7 * 24 * 60 * 60 * 1000
+LOOK_BACK_EVERY_MS = 6 * 60 * 60 * 1000
 
 _DEFAULT_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -76,6 +81,10 @@ _COMPLEXITY_BY_DIFFICULTY_EN: dict[str, int] = {
 
 class FirebaseSyncError(Exception):
     """Raised when a delta sync call to IHateCooking's haSyncDelta endpoint fails."""
+
+
+class FirebaseRejectedError(FirebaseSyncError):
+    """Raised when the endpoint refuses what was sent (400): the next try would fail the same way."""
 
 
 class FirebaseAuthError(FirebaseSyncError):
@@ -163,7 +172,7 @@ def _ms_to_iso(ms: int) -> str:
 def _history_id(entry: dict[str, Any], cooked_ms: int) -> str:
     existing = str(entry.get("id") or "").strip()
     if existing:
-        return existing[:120]
+        return clip(existing, 120)
     raw = f"{entry.get('recipe_id', '')}:{cooked_ms}:{entry.get('title', '')}"
     return f"ha-{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:16]}"
 
@@ -192,13 +201,13 @@ def ha_recipe_to_firebase(
 ) -> dict[str, Any]:
     """Convert an MC-compatible recipe dict from KitchenStore to RecipeSchema."""
     rid = rec.get("id")
-    doc_id = str(firebase_id or rec.get("firebaseId") or rid or "").strip()[:120]
+    doc_id = clip(str(firebase_id or rec.get("firebaseId") or rid or "").strip(), 120)
     if not doc_id:
         raise ValueError("Recipe is missing an id")
 
-    title = plain(rec.get("title") or rec.get("name") or f"Recipe {doc_id}").strip()[:200]
+    title = clip(plain(rec.get("title") or rec.get("name") or f"Recipe {doc_id}").strip(), 200)
     if not title:
-        title = f"Recipe {doc_id}"[:200]
+        title = clip(f"Recipe {doc_id}", 200)
 
     ss = portionsgroesse_waehlen(rec, None) or {}
 
@@ -221,16 +230,16 @@ def ha_recipe_to_firebase(
     ]
     if nested_groups:
         for group in nested_groups:
-            group_name = plain(group.get("name") or "").strip()[:100]
+            group_name = clip(plain(group.get("name") or "").strip(), 100)
             for ing in group.get("ingredients") or []:
                 if not isinstance(ing, dict):
                     continue
-                name = plain(ing.get("name") or "").strip()[:200]
+                name = clip(plain(ing.get("name") or "").strip(), 200)
                 if not name:
                     continue
                 item: dict[str, Any] = {
-                    "amount": plain(ing.get("amount") or "").strip()[:40],
-                    "unit": plain(ing.get("unit") or "").strip()[:40],
+                    "amount": clip(plain(ing.get("amount") or "").strip(), 40),
+                    "unit": clip(plain(ing.get("unit") or "").strip(), 40),
                     "name": name,
                 }
                 if group_name:
@@ -247,7 +256,7 @@ def ha_recipe_to_firebase(
         for group in groups:
             if not isinstance(group, dict) or group.get("id") is None:
                 continue
-            group_name = plain(group.get("name") or "").strip()[:100]
+            group_name = clip(plain(group.get("name") or "").strip(), 100)
             if group_name:
                 group_names[str(group["id"])] = group_name
         aligned_flat_rows = (
@@ -258,7 +267,7 @@ def ha_recipe_to_firebase(
             else []
         )
         for index, (amount, unit, name) in enumerate(flat_rows):
-            item = {"amount": amount[:40], "unit": unit[:40], "name": name[:200]}
+            item = {"amount": clip(amount, 40), "unit": clip(unit, 40), "name": clip(name, 200)}
             if aligned_flat_rows:
                 group_id = aligned_flat_rows[index].get("ingredientGroupId")
                 row_group = group_names.get(str(group_id)) if group_id is not None else None
@@ -275,15 +284,15 @@ def ha_recipe_to_firebase(
         s_title = plain(raw_step.get("title") or "").strip()
         s_desc = plain(raw_step.get("description") or "").strip()
         if s_title and s_desc and s_title != s_desc and not s_desc.startswith(s_title):
-            text = f"{s_title}: {s_desc}"[:2000]
+            text = clip(f"{s_title}: {s_desc}", 2000)
         else:
-            text = (s_desc or s_title)[:2000]
+            text = clip(s_desc or s_title, 2000)
         if not text:
             continue
         step_doc: dict[str, Any] = {"text": text}
         mode = raw_step.get("mode")
         if isinstance(mode, dict):
-            mode_type = str(mode.get("type") or "").strip()[:40]
+            mode_type = clip(str(mode.get("type") or "").strip(), 40)
             if mode_type:
                 step_doc["mode"] = mode_type
             ds_list = mode.get("deviceSettings") or []
@@ -304,7 +313,7 @@ def ha_recipe_to_firebase(
     tags: list[str] = []
     seen_tags: set[str] = set()
     for raw_tag in rec.get("tags") or []:
-        clean_tag = str(raw_tag or "").strip()[:50]
+        clean_tag = clip(str(raw_tag or "").strip(), 50)
         if clean_tag and clean_tag.casefold() not in seen_tags:
             seen_tags.add(clean_tag.casefold())
             tags.append(clean_tag)
@@ -313,7 +322,7 @@ def ha_recipe_to_firebase(
     if len(tags) < 30:
         for cat in rec.get("categories") or []:
             if isinstance(cat, dict):
-                cat_name = plain(cat.get("name") or "").strip()[:50]
+                cat_name = clip(plain(cat.get("name") or "").strip(), 50)
                 if cat_name and cat_name.casefold() not in seen_tags:
                     seen_tags.add(cat_name.casefold())
                     tags.append(cat_name)
@@ -361,19 +370,19 @@ def ha_recipe_to_firebase(
         "version": _clamp_int(rec.get("version"), 1, 1_000_000, 1),
         "updatedAtMs": updated_ms,
     }
-    summary = plain(rec.get("description") or "").strip()[:1000]
+    summary = clip(plain(rec.get("description") or "").strip(), 1000)
     if summary:
         doc["summary"] = summary
-    category = str(rec.get("firebaseCategory") or "").strip()[:100]
+    category = clip(str(rec.get("firebaseCategory") or "").strip(), 100)
     if category:
         doc["category"] = category
-    cover_path = str(rec.get("firebaseCoverPath") or "").strip()[:300]
+    cover_path = clip(str(rec.get("firebaseCoverPath") or "").strip(), 300)
     if cover_path:
         doc["coverPath"] = cover_path
     if remote_refs:
         doc["remoteRefs"] = remote_refs
     if "firebaseCollections" in rec:
-        doc["collections"] = [str(name)[:60] for name in rec["firebaseCollections"]][:20]
+        doc["collections"] = [clip(str(name), 60) for name in rec["firebaseCollections"]][:20]
     image = recipe_image(rec)
     if image:
         doc["imageUrl"] = image
@@ -491,6 +500,45 @@ def firebase_recipe_to_ha(
     return payload
 
 
+def _restamp(rec: dict[str, Any], updated_ms: int) -> None:
+    """Give a recipe another time without making its copy in the Lidl account look outdated."""
+    exported = rec.get("lidlExportedMs")
+    if exported and int(exported) >= _parse_timestamp_ms(rec.get("updatedAtMs"), default=0):
+        rec["lidlExportedMs"] = updated_ms
+    rec["updatedAtMs"] = updated_ms
+
+
+def _entries(data: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    """Every entry that carries a change time, by collection and local key."""
+    found = {
+        (kind, str(key)): row
+        for kind in ("recipes", "lists", "shopping", "notes")
+        for key, row in data[kind].items() if isinstance(row, dict)
+    }
+    found.update({("planner", str(row.get("id"))): row for row in data["planner"] if isinstance(row, dict)})
+    return found
+
+
+def _change_times(data: dict[str, Any]) -> dict[tuple[str, str], int]:
+    times = {key: _parse_timestamp_ms(row.get("updatedAtMs"), default=0) for key, row in _entries(data).items()}
+    for kind, rows in data["tombstones"].items():
+        times.update({(f"deleted {kind}", fb_id): _parse_timestamp_ms(ms, default=0) for fb_id, ms in rows.items()})
+    return times
+
+
+def _send_next_time(data: dict[str, Any], changed: dict[tuple[str, str], int], server_time_ms: int) -> None:
+    """What was changed while the sync ran must count as newer than the sync, or it is never sent (H028)."""
+    now = _change_times(data)
+    entries = _entries(data)
+    for key, changed_ms in changed.items():
+        if now.get(key) != changed_ms or changed_ms > server_time_ms:
+            continue  # replaced by a newer change from the app, or new enough already
+        if key in entries:
+            _restamp(entries[key], server_time_ms + 1)
+        else:
+            data["tombstones"][key[0].removeprefix("deleted ")][key[1]] = server_time_ms + 1
+
+
 def _chunks(items: list[Any], size: int) -> list[list[Any]]:
     if not items:
         return []
@@ -558,7 +606,8 @@ class FirebaseSyncAdapter:
             raise FirebaseAuthError(f"haSyncDelta rejected connector token (HTTP {status})")
         if status != 200:
             err_code = data.get("error") if isinstance(data, dict) else "unknown_error"
-            raise FirebaseSyncError(f"haSyncDelta failed (HTTP {status}: {err_code})")
+            failure = FirebaseRejectedError if status == 400 else FirebaseSyncError
+            raise failure(f"haSyncDelta failed (HTTP {status}: {err_code})")
         if not isinstance(data, dict):
             raise FirebaseSyncError("haSyncDelta returned unexpected response shape")
         return data
@@ -570,6 +619,10 @@ class FirebaseSyncAdapter:
         for fb_id, lid in data["firebase_sync"]["id_map"]["recipes"].items():
             if int(lid) == int(local_id):
                 return str(fb_id)
+        # Asked for by its number in the Lidl account.
+        for rec in data["recipes"].values():
+            if (rec.get("remote") or {}).get("recipe_id") == int(local_id) and rec.get("firebaseId"):
+                return str(rec["firebaseId"])
         return str(local_id)
 
     def _list_fb_id(self, data: dict[str, Any], local_id: int) -> str:
@@ -605,12 +658,12 @@ class FirebaseSyncAdapter:
         if fb_id in id_map:
             return int(id_map[fb_id])
         ha_ref = (remote_refs or {}).get("haRecipeId")
-        if isinstance(ha_ref, int) and not isinstance(ha_ref, bool):
-            id_map[fb_id] = ha_ref
-            return ha_ref
-        if fb_id.isdigit():
-            cand = int(fb_id)
+        # Either number can come from an earlier installation: take it only if no other recipe has it here (H028).
+        for cand in (ha_ref, int(fb_id) if fb_id.isdigit() else None):
+            if not isinstance(cand, int) or isinstance(cand, bool) or cand in id_map.values():
+                continue
             existing = data["recipes"].get(str(cand))
+            # A recipe without a shared id was sent under its number by an older version.
             if existing is None or str(existing.get("firebaseId") or cand) == fb_id:
                 id_map[fb_id] = cand
                 return cand
@@ -638,7 +691,9 @@ class FirebaseSyncAdapter:
         if fb_id.isdigit():
             cand = int(fb_id)
             existing = data["lists"].get(str(cand))
-            if existing is None or str(existing.get("firebaseId") or cand) == fb_id:
+            if cand not in id_map.values() and (
+                existing is None or str(existing.get("firebaseId") or cand) == fb_id
+            ):
                 id_map[fb_id] = cand
                 return cand
         if not create_if_missing:
@@ -661,7 +716,9 @@ class FirebaseSyncAdapter:
         if fb_id.isdigit():
             cand = int(fb_id)
             existing = next((r for r in data["planner"] if int(r.get("id", -1)) == cand), None)
-            if existing is None or str(existing.get("firebaseId") or cand) == fb_id:
+            if cand not in id_map.values() and (
+                existing is None or str(existing.get("firebaseId") or cand) == fb_id
+            ):
                 id_map[fb_id] = cand
                 return cand
         if not create_if_missing:
@@ -711,7 +768,7 @@ class FirebaseSyncAdapter:
             ts = _parse_timestamp_ms(deleted_ms, default=now_ms)
             if fb_id not in pushed_ids["recipes"] and (since_ms == 0 or ts > since_ms):
                 recipes_out.append({
-                    "id": str(fb_id)[:120],
+                    "id": clip(str(fb_id), 120),
                     "title": "Deleted",
                     "deleted": True,
                     "updatedAtMs": ts,
@@ -728,12 +785,12 @@ class FirebaseSyncAdapter:
             # Skip untouched empty default list on subsequent syncs; push on initial sync or when changed.
             if (since_ms == 0 and (not is_default or lst.get("items"))) or updated_ms > since_ms:
                 fb_id = self._list_fb_id(data, lid)
-                name = str(lst.get("name") or ("Favoriten" if is_default else f"List {lid}")).strip()[:100]
+                name = clip(str(lst.get("name") or ("Favoriten" if is_default else f"List {lid}")).strip(), 100)
                 if is_default and name == "default":
                     name = "Favourites" if self._language.startswith("en") else "Favoriten"
                 recipe_ids = [self._recipe_fb_id(data, int(tid)) for tid in (lst.get("items") or [])][:1000]
                 lists_out.append({
-                    "id": fb_id[:120],
+                    "id": clip(fb_id, 120),
                     "name": name or "Favoriten",
                     "isDefault": is_default,
                     "recipeIds": recipe_ids,
@@ -746,7 +803,7 @@ class FirebaseSyncAdapter:
             ts = _parse_timestamp_ms(deleted_ms, default=now_ms)
             if fb_id != "default" and fb_id not in pushed_ids["lists"] and (since_ms == 0 or ts > since_ms):
                 lists_out.append({
-                    "id": str(fb_id)[:120],
+                    "id": clip(str(fb_id), 120),
                     "name": "Deleted",
                     "isDefault": False,
                     "recipeIds": [],
@@ -768,12 +825,12 @@ class FirebaseSyncAdapter:
                 rid = int(row.get("recipeId") or 0)
                 fb_rid = self._recipe_fb_id(data, rid) if rid else str(row.get("firebaseRecipeId") or "unknown")
                 rec = data["recipes"].get(str(rid))
-                title = plain((rec or {}).get("title") or (rec or {}).get("name") or row.get("recipeTitle") or "").strip()[:200]
+                title = plain((rec or {}).get("title") or (rec or {}).get("name") or row.get("recipeTitle") or "").strip()
                 entry_doc: dict[str, Any] = {
-                    "id": fb_id[:120],
+                    "id": clip(fb_id, 120),
                     "day": day,
-                    "recipeId": fb_rid[:120],
-                    "recipeTitle": title,
+                    "recipeId": clip(fb_rid, 120),
+                    "recipeTitle": clip(title, 200),
                     "deleted": False,
                     "updatedAtMs": updated_ms,
                 }
@@ -788,7 +845,7 @@ class FirebaseSyncAdapter:
             ts = _parse_timestamp_ms(deleted_ms, default=now_ms)
             if fb_id not in pushed_ids["planner"] and (since_ms == 0 or ts > since_ms):
                 planner_out.append({
-                    "id": str(fb_id)[:120],
+                    "id": clip(str(fb_id), 120),
                     "day": "1970-01-01",
                     "recipeId": "deleted",
                     "recipeTitle": "",
@@ -801,29 +858,29 @@ class FirebaseSyncAdapter:
         for item in data["shopping"].values():
             if not isinstance(item, dict) or not item.get("id"):
                 continue
-            name = str(item.get("name") or "").strip()[:200]
+            name = clip(str(item.get("name") or "").strip(), 200)
             if not name:
                 continue
             updated_ms = _parse_timestamp_ms(item.get("updatedAtMs"), default=now_ms)
             if since_ms == 0 or updated_ms > since_ms:
-                sid = str(item["id"]).strip()[:120]
+                sid = clip(str(item["id"]).strip(), 120)
                 src = str(item.get("source") or "ha")
                 if src not in _VALID_SHOPPING_SOURCES:
                     src = "ha"
                 shop_doc: dict[str, Any] = {
                     "id": sid,
                     "name": name,
-                    "amount": str(item.get("amount") or "").strip()[:40],
-                    "unit": str(item.get("unit") or "").strip()[:40],
+                    "amount": clip(str(item.get("amount") or "").strip(), 40),
+                    "unit": clip(str(item.get("unit") or "").strip(), 40),
                     "checked": bool(item.get("checked")),
                     "source": src,
                     "deleted": bool(item.get("deleted")),
                     "updatedAtMs": updated_ms,
                 }
                 if item.get("category"):
-                    shop_doc["category"] = str(item["category"]).strip()[:80]
+                    shop_doc["category"] = clip(str(item["category"]).strip(), 80)
                 if item.get("recipeId"):
-                    shop_doc["recipeId"] = str(item["recipeId"]).strip()[:120]
+                    shop_doc["recipeId"] = clip(str(item["recipeId"]).strip(), 120)
                 shopping_out.append(shop_doc)
                 pushed_ids["shopping"].add(sid)
 
@@ -838,8 +895,8 @@ class FirebaseSyncAdapter:
             if since_ms == 0 or updated_ms > since_ms:
                 fb_rid = self._recipe_fb_id(data, int(raw_rid)) if str(raw_rid).isdigit() else str(raw_rid)
                 note_doc: dict[str, Any] = {
-                    "recipeId": fb_rid[:120],
-                    "note": str(note.get("note") or "")[:2000],
+                    "recipeId": clip(fb_rid, 120),
+                    "note": clip(str(note.get("note") or ""), 2000),
                     "rating": _clamp_int(note.get("rating"), 0, 5, 0),
                     "cookCount": _clamp_int(note.get("cook_count"), 0, 1_000_000, 0),
                     "updatedAtMs": updated_ms,
@@ -867,10 +924,10 @@ class FirebaseSyncAdapter:
                 )
                 history_out.append({
                     "id": hid,
-                    "recipeId": fb_rid[:120],
-                    "title": str(row.get("title") or "")[:200],
+                    "recipeId": clip(fb_rid, 120),
+                    "title": clip(str(row.get("title") or ""), 200),
                     "cookedAtMs": cooked_ms,
-                    "source": str(row.get("source") or "ha")[:40],
+                    "source": clip(str(row.get("source") or "ha"), 40),
                 })
                 pushed_ids["history"].add(hid)
 
@@ -910,8 +967,10 @@ class FirebaseSyncAdapter:
         pulled: dict[str, list[dict[str, Any]]],
         *,
         cloud_wins: bool,
-        pushed_ids: dict[str, set[str]],
+        echoes: dict[str, dict[str, set[int]]],
         server_time_ms: int,
+        since_ms: int = 0,
+        changed: dict[tuple[str, str], int] | None = None,
         catch_up: bool = False,
     ) -> dict[str, int]:
         """Apply pulled Firebase documents into KitchenStore according to conflict policy.
@@ -919,7 +978,13 @@ class FirebaseSyncAdapter:
         ``catch_up`` marks the one full pull after an update (H027): it adds what is missing and leaves
         entries of the same age alone. Only lists of the same age are taken over, because an earlier
         sync dropped their recipes that had not arrived.
+
+        ``echoes`` holds the times under which the server stores what this sync sent. An entry with another
+        time is somebody else's change, also when this sync sent the same entry (H028). ``changed`` names what
+        was changed here while the sync ran. Entries up to ``since_ms`` are repeated on purpose.
         """
+        changed = changed or {}
+        tombstones = data["tombstones"]
         counts = {
             "recipes": 0,
             "lists": 0,
@@ -929,8 +994,14 @@ class FirebaseSyncAdapter:
             "history": 0,
         }
 
+        def _is_echo(kind: str, fb_id: str, remote_updated: int) -> bool:
+            return remote_updated in echoes.get(kind, {}).get(fb_id, ())
+
+        def _deleted_here(kind: str, fb_id: str, remote_updated: int) -> bool:
+            return _parse_timestamp_ms(tombstones[kind].get(fb_id), default=-1) >= remote_updated
+
         def _should_apply(local_updated: int, remote_updated: int) -> bool:
-            if cloud_wins and not catch_up:
+            if cloud_wins and not catch_up and remote_updated > since_ms:
                 return remote_updated >= local_updated
             return remote_updated > local_updated
 
@@ -940,12 +1011,13 @@ class FirebaseSyncAdapter:
                 continue
             fb_id = str(doc["id"])
             remote_ms = _parse_timestamp_ms(doc.get("updatedAtMs"), default=server_time_ms)
-            # If we just pushed this exact record in this sync cycle, only update its watermark.
-            if fb_id in pushed_ids["recipes"] and remote_ms <= server_time_ms:
+            # What this sync sent itself only gets the server's time.
+            if _is_echo("recipes", fb_id, remote_ms):
                 lid = self._resolve_local_recipe_id(store, data, fb_id, remote_refs=doc.get("remoteRefs"), create_if_missing=False)
                 if lid is not None and str(lid) in data["recipes"]:
                     data["recipes"][str(lid)]["firebaseId"] = fb_id
-                    data["recipes"][str(lid)]["updatedAtMs"] = remote_ms
+                    if ("recipes", str(lid)) not in changed:
+                        _restamp(data["recipes"][str(lid)], remote_ms)
                 continue
 
             if doc.get("deleted"):
@@ -967,6 +1039,8 @@ class FirebaseSyncAdapter:
                     counts["recipes"] += 1
                 continue
 
+            if _deleted_here("recipes", fb_id, remote_ms):
+                continue
             lid = self._resolve_local_recipe_id(store, data, fb_id, remote_refs=doc.get("remoteRefs"), create_if_missing=True)
             assert lid is not None
             existing = data["recipes"].get(str(lid))
@@ -986,11 +1060,12 @@ class FirebaseSyncAdapter:
             fb_id = str(doc["id"])
             remote_ms = _parse_timestamp_ms(doc.get("updatedAtMs"), default=server_time_ms)
             is_default = bool(doc.get("isDefault")) or fb_id in ("default", "0")
-            if fb_id in pushed_ids["lists"] and remote_ms <= server_time_ms:
+            if _is_echo("lists", fb_id, remote_ms):
                 lid = self._resolve_local_list_id(store, data, fb_id, is_default=is_default, create_if_missing=False)
                 if lid is not None and str(lid) in data["lists"]:
                     data["lists"][str(lid)]["firebaseId"] = fb_id
-                    data["lists"][str(lid)]["updatedAtMs"] = remote_ms
+                    if ("lists", str(lid)) not in changed:
+                        data["lists"][str(lid)]["updatedAtMs"] = remote_ms
                 continue
 
             if doc.get("deleted") and not is_default:
@@ -1002,6 +1077,8 @@ class FirebaseSyncAdapter:
                         counts["lists"] += 1
                 continue
 
+            if _deleted_here("lists", fb_id, remote_ms):
+                continue
             lid = self._resolve_local_list_id(store, data, fb_id, is_default=is_default, create_if_missing=True)
             assert lid is not None
             existing = data["lists"].get(str(lid))
@@ -1033,14 +1110,16 @@ class FirebaseSyncAdapter:
                 continue
             fb_id = str(doc["id"])
             remote_ms = _parse_timestamp_ms(doc.get("updatedAtMs"), default=server_time_ms)
-            if fb_id in pushed_ids["planner"] and remote_ms <= server_time_ms:
+            if _is_echo("planner", fb_id, remote_ms):
                 eid = self._resolve_local_planner_id(store, data, fb_id, create_if_missing=False)
                 if eid is not None and eid in planner_by_id:
                     planner_by_id[eid]["firebaseId"] = fb_id
-                    planner_by_id[eid]["updatedAtMs"] = remote_ms
+                    if ("planner", str(eid)) not in changed:
+                        planner_by_id[eid]["updatedAtMs"] = remote_ms
                 continue
 
-            if doc.get("deleted"):
+            # An entry without a recipe is free text from the app. It has no place here (H031).
+            if doc.get("deleted") or not str(doc.get("recipeId") or "").strip():
                 eid = self._resolve_local_planner_id(store, data, fb_id, create_if_missing=False)
                 if eid is not None and eid in planner_by_id:
                     local_ms = _parse_timestamp_ms(planner_by_id[eid].get("updatedAtMs"), default=0)
@@ -1052,6 +1131,11 @@ class FirebaseSyncAdapter:
             day = str(doc.get("day") or "")[:10]
             if not _DAY_RE.fullmatch(day):
                 continue
+            if _deleted_here("planner", fb_id, remote_ms):
+                continue
+            planned = data["firebase_sync"]["id_map"]["recipes"].get(str(doc["recipeId"]))
+            if remote_ms <= since_ms and planned is not None and str(planned) not in data["recipes"]:
+                continue  # taken off the planner when its recipe was deleted
             eid = self._resolve_local_planner_id(store, data, fb_id, create_if_missing=True)
             assert eid is not None
             existing = planner_by_id.get(eid)
@@ -1060,7 +1144,7 @@ class FirebaseSyncAdapter:
                 if not _should_apply(local_ms, remote_ms):
                     continue
             local_rid = self._resolve_local_recipe_id(
-                store, data, str(doc.get("recipeId") or ""), create_if_missing=True,
+                store, data, str(doc["recipeId"]), create_if_missing=True,
             )
             assert local_rid is not None
             row: dict[str, Any] = {
@@ -1086,8 +1170,8 @@ class FirebaseSyncAdapter:
                 continue
             sid = str(doc["id"])[:120]
             remote_ms = _parse_timestamp_ms(doc.get("updatedAtMs"), default=server_time_ms)
-            if sid in pushed_ids["shopping"] and remote_ms <= server_time_ms:
-                if sid in data["shopping"]:
+            if _is_echo("shopping", sid, remote_ms):
+                if sid in data["shopping"] and ("shopping", sid) not in changed:
                     data["shopping"][sid]["updatedAtMs"] = remote_ms
                 continue
 
@@ -1125,11 +1209,13 @@ class FirebaseSyncAdapter:
                 continue
             fb_rid = str(doc["recipeId"])
             remote_ms = _parse_timestamp_ms(doc.get("updatedAtMs"), default=server_time_ms)
-            if fb_rid in pushed_ids["notes"] and remote_ms <= server_time_ms:
-                continue
             local_rid = self._resolve_local_recipe_id(store, data, fb_rid, create_if_missing=False)
             note_key = str(local_rid) if local_rid is not None else fb_rid
             existing = data["notes"].get(note_key)
+            if _is_echo("notes", fb_rid, remote_ms):
+                if isinstance(existing, dict) and ("notes", note_key) not in changed:
+                    existing["updatedAtMs"] = remote_ms
+                continue
             if isinstance(existing, dict):
                 local_ms = _parse_timestamp_ms(existing.get("updatedAtMs") or existing.get("last_cooked"), default=0)
                 if not _should_apply(local_ms, remote_ms):
@@ -1190,13 +1276,19 @@ class FirebaseSyncAdapter:
         overwrite_local: bool | None = None,
     ) -> dict[str, Any]:
         """Run a full bidirectional delta sync against IHateCooking's ``haSyncDelta``."""
+        async with store.sync_lock:
+            return await self._sync(store, push=push, overwrite_local=overwrite_local)
+
+    async def _sync(self, store: KitchenStore, *, push: bool, overwrite_local: bool | None) -> dict[str, Any]:
         sync_started_ms = _now_ms()
         async with store._lock:
             data = await store._ensure()
             since_ms = _parse_timestamp_ms(data["firebase_sync"].get("last_sync_ms"), default=0)
             # Versions before H027 read only the first page: fetch everything once to fill the gaps.
             catch_up = since_ms > 0 and data["firebase_sync"].get("all_pages_read") is not True
-            pull_since_ms = 0 if catch_up else since_ms
+            look_back = sync_started_ms - int(data["firebase_sync"].get("last_look_back_ms") or 0) >= LOOK_BACK_EVERY_MS
+            pull_since_ms = 0 if catch_up else max(0, since_ms - (LOOK_BACK_MS if look_back else PULL_OVERLAP_MS))
+            before = _change_times(data)
             if push:
                 push_collections, pushed_ids = self._collect_push(data, since_ms, sync_started_ms)
             else:
@@ -1231,6 +1323,7 @@ class FirebaseSyncAdapter:
             "recipes": [], "lists": [], "planner": [],
             "shopping": [], "notes": [], "history": [],
         }
+        echoes: dict[str, dict[str, set[int]]] = {key: {} for key in push_collections}
         server_time_ms = sync_started_ms
         server_sync_mode = "local_primary"
 
@@ -1253,6 +1346,11 @@ class FirebaseSyncAdapter:
 
             resp = await self._post_delta(req_body)
             server_time_ms = _parse_timestamp_ms(resp.get("serverTimeMs"), default=server_time_ms)
+            # The server stores an accepted entry under its own time, or under ours if that is later.
+            for kind, sent in chunk_push.items():
+                for row in sent if kind != "history" else ():
+                    sent_ms = int(row["updatedAtMs"])
+                    echoes[kind][str(row.get("id") or row["recipeId"])] = {sent_ms, max(sent_ms, server_time_ms)}
             if resp.get("syncMode") in ("local_primary", "cloud_primary"):
                 server_sync_mode = resp["syncMode"]
             accepted = resp.get("accepted") or {}
@@ -1270,13 +1368,16 @@ class FirebaseSyncAdapter:
 
         async with store._lock:
             data = await store._ensure()
+            changed = {key: ms for key, ms in _change_times(data).items() if before.get(key) != ms}
             applied = self._apply_pull(
                 store,
                 data,
                 pulled_merged,
                 cloud_wins=cloud_wins,
-                pushed_ids=pushed_ids,
+                echoes=echoes,
                 server_time_ms=server_time_ms,
+                since_ms=since_ms,
+                changed=changed,
                 catch_up=catch_up,
             )
             # Clear tombstones that were pushed in this cycle.
@@ -1286,7 +1387,10 @@ class FirebaseSyncAdapter:
                     for fb_id in list(tombstones.keys()):
                         if fb_id in pushed_ids[kind] and _parse_timestamp_ms(tombstones[fb_id], 0) <= sync_started_ms:
                             tombstones.pop(fb_id, None)
+            _send_next_time(data, changed, server_time_ms)
             data["firebase_sync"]["last_sync_ms"] = server_time_ms
+            if look_back or pull_since_ms == 0:
+                data["firebase_sync"]["last_look_back_ms"] = sync_started_ms
             data["firebase_sync"]["all_pages_read"] = True
             await store._save()
 

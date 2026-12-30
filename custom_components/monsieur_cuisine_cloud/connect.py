@@ -29,6 +29,7 @@ from .firebase_sync import (
     validate_connector_token,
     validate_sync_url,
 )
+from .kitchen_store import KitchenStore
 from .runtime import loaded_runtimes
 
 COMMAND = f"{DOMAIN}/connect"
@@ -36,6 +37,22 @@ COMMAND = f"{DOMAIN}/connect"
 
 def register_connect_command(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, connect_command)
+
+
+async def sync_new_household(
+    store: KitchenStore, session: aiohttp.ClientSession, url: str, token: str, *, language: str
+) -> dict[str, Any]:
+    """The first sync with a household: it has seen nothing yet, so send everything, not only the latest changes."""
+    async with store._lock:
+        state = (await store._ensure())["firebase_sync"]
+        previous = state.get("last_sync_ms")
+        state["last_sync_ms"] = 0
+    try:
+        return await sync_with_firebase(store, session, url, token, language=language)
+    except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError):
+        async with store._lock:
+            (await store._ensure())["firebase_sync"]["last_sync_ms"] = previous
+        raise
 
 
 @websocket_api.websocket_command(
@@ -61,13 +78,8 @@ async def connect_command(
     url = configured if validate_sync_url(configured) else DEFAULT_SYNC_URL
     store = loaded[entry.entry_id]["store"]
 
-    # Another household has seen nothing yet: send everything, not only the latest changes.
-    async with store._lock:
-        state = (await store._ensure())["firebase_sync"]
-        previous = state.get("last_sync_ms")
-        state["last_sync_ms"] = 0
     try:
-        await sync_with_firebase(
+        await sync_new_household(
             store,
             async_get_clientsession(hass),
             url,
@@ -75,8 +87,6 @@ async def connect_command(
             language=getattr(loaded[entry.entry_id].get("client"), "language", "de-DE"),
         )
     except (FirebaseSyncError, ValueError, aiohttp.ClientError, TimeoutError) as err:
-        async with store._lock:
-            (await store._ensure())["firebase_sync"]["last_sync_ms"] = previous
         code = "rejected" if isinstance(err, FirebaseAuthError) else "unreachable"
         connection.send_error(msg["id"], code, "The IHateCooking cloud did not accept the connection")
         return

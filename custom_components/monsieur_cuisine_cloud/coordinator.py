@@ -83,6 +83,7 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                          update_interval=ACCOUNT_UPDATE_INTERVAL, config_entry=entry)
         self.client = client
         self._polls = 0
+        self._sync_refused = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {"shopping": None, "planner": None}
@@ -138,7 +139,7 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if store is not None and fb_url and fb_token and sync_mode != SYNC_MODE_LOCAL_ONLY:
                 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-                from .firebase_sync import FirebaseAuthError, FirebaseSyncError, sync_with_firebase
+                from .firebase_sync import FirebaseAuthError, FirebaseRejectedError, FirebaseSyncError, sync_with_firebase
                 try:
                     fb_result = await sync_with_firebase(
                         store,
@@ -147,6 +148,7 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         fb_token,
                         language=getattr(self.client, "language", "de-DE"),
                     )
+                    self._sync_refused = False
                     from .auto_sync import run as auto_sync
                     self._polls += 1
                     if await auto_sync(self.hass, entry, self.client, store, self._polls):
@@ -168,6 +170,11 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         data["planner"] = list(refreshed_rows.values())
                 except FirebaseAuthError as err:
                     _LOGGER.warning("MC account: Firebase sync authentication failed: %s", err)
+                except FirebaseRejectedError as err:
+                    # Nothing is synced until this is solved: say so, but only once.
+                    if not self._sync_refused:
+                        _LOGGER.warning("MC account: IHateCooking refused the sync: %s", err)
+                    self._sync_refused = True
                 except (FirebaseSyncError, ValueError, ClientError, TimeoutError) as err:
                     _LOGGER.debug("MC account: Firebase background sync skipped: %s", err)
         return data

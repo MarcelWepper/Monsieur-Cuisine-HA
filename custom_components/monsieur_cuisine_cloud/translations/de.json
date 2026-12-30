@@ -2,10 +2,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Kontoregion wählen",
-        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Danach wählst du, wie du dich anmeldest. Die Anmeldung braucht einen Computer; auf iPhone, iPad oder Android klappt sie nicht.",
+        "title": "Kontosprache wählen",
+        "description": "Wähle die Sprache deines Lidl-Kontos und klicke auf Absenden. Ein Konto aus Deutschland braucht Deutsch, auch wenn Home Assistant auf Englisch steht. Danach wählst du, wie du dich anmeldest. Die Anmeldung braucht einen Computer; auf iPhone, iPad oder Android klappt sie nicht.",
         "data": {
-          "region": "Lidl-Kontoregion"
+          "region": "Sprache des Lidl-Kontos"
         }
       },
       "login": {
@@ -17,10 +17,10 @@
         "description": "Deine Sitzung ist abgelaufen. Klicke auf Absenden und melde dich mit demselben Lidl-Konto erneut an."
       },
       "reconfigure": {
-        "title": "Kontoregion wählen",
-        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Melde dich danach mit demselben Lidl-Konto erneut an.",
+        "title": "Kontosprache wählen",
+        "description": "Wähle die Sprache deines Lidl-Kontos und klicke auf Absenden. Ein Konto aus Deutschland braucht Deutsch, auch wenn Home Assistant auf Englisch steht. Melde dich danach mit demselben Lidl-Konto erneut an.",
         "data": {
-          "region": "Lidl-Kontoregion"
+          "region": "Sprache des Lidl-Kontos"
         }
       },
       "method": {
@@ -61,7 +61,7 @@
       "no_url": "Home Assistant kennt seine eigene Adresse nicht. Bitte unter Einstellungen → System → Netzwerk eine URL hinterlegen.",
       "reauth_successful": "Erneute Anmeldung erfolgreich – die Verbindung steht wieder.",
       "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde.",
-      "reconfigure_successful": "Kontoregion aktualisiert."
+      "reconfigure_successful": "Kontosprache aktualisiert."
     },
     "error": {
       "paste_invalid": "Kein Anmelde-Code gefunden. Füge die Adresse ein, die mit lidl-com.monsieur-cuisine.Companion:// beginnt und code= enthält.",
@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking-Relay",
-        "description": "Erlaubt der verbundenen IHateCooking-App, den ausgewählten Agenten zu verwenden, Rezepte auf dem Smart zu öffnen und freigegebene Geräte unter dem angegebenen Home-Assistant-Konto zu steuern. Jede Person im IHateCooking-Haushalt, die einen Auftrag anlegen kann, handelt mit den Rechten dieses Kontos: Gib ihm so wenige Entitäten wie möglich.",
+        "description": "Erlaubt der verbundenen IHateCooking-App, unter dem angegebenen Home-Assistant-Konto den ausgewählten Agenten zu verwenden und Rezepte auf dem Smart zu öffnen. Jede Person im IHateCooking-Haushalt, die einen Auftrag anlegen kann, handelt mit den Rechten dieses Kontos: Gib ihm so wenige Entitäten wie möglich.",
         "data": {
           "relay_enabled": "Relay aktivieren",
           "relay_agent": "Konversationsagent",
@@ -702,20 +702,21 @@
         "title": "Verbindung & Abgleich",
         "description": "Nicht verbunden. Nächster Schritt: Verbinde Home Assistant in der IHateCooking-App.",
         "data": {
-          "sync_mode": "Bei Konflikten mit Lidl gilt",
-          "firebase_sync_url": "Adresse (nur für manuelle Einrichtung)",
-          "firebase_connector_token": "Schlüssel aus der IHateCooking-App",
-          "sync_firebase_now": "Jetzt mit IHateCooking abgleichen",
           "sync_now": "Jetzt von Lidl abgleichen"
-        },
-        "data_description": {
-          "firebase_sync_url": "Nur nötig, wenn du die Verbindung von Hand einrichtest. Leer lassen, um zu trennen.",
-          "firebase_connector_token": "Leer lassen, um den gespeicherten Schlüssel zu behalten."
         },
         "sections": {
           "advanced": {
             "name": "Erweitert",
-            "description": "Nur nötig, wenn du die Verbindung von Hand einrichtest oder den Lidl-Abgleich anpasst."
+            "description": "Nur nötig, wenn du die Verbindung von Hand einrichtest oder den Lidl-Abgleich anpasst.",
+            "data": {
+              "sync_mode": "Bei Konflikten mit Lidl gilt",
+              "firebase_sync_url": "Adresse (nur für manuelle Einrichtung)",
+              "firebase_connector_token": "Schlüssel aus der IHateCooking-App",
+              "sync_firebase_now": "Jetzt mit IHateCooking abgleichen"
+            },
+            "data_description": {
+              "firebase_sync_url": "Nur nötig, wenn du die Verbindung von Hand einrichtest."
+            }
           }
         }
       },
@@ -779,6 +780,17 @@
         "data_description": {
           "disconnect_firebase": "Die Verbindung wird entfernt. Du kannst jederzeit neu verbinden."
         }
+      },
+      "sync_never": {
+        "title": "Verbunden mit IHateCooking",
+        "description": "Es wurde noch nichts abgeglichen. Nächster Schritt: Kreuze „Jetzt abgleichen“ an und klicke auf OK.",
+        "data": {
+          "sync_firebase_now": "Jetzt abgleichen",
+          "disconnect_firebase": "Verbindung trennen"
+        },
+        "data_description": {
+          "disconnect_firebase": "Der Abgleich stoppt. Du kannst jederzeit neu verbinden."
+        }
       }
     },
     "error": {
@@ -791,7 +803,10 @@
       "wake_no_power": "Diese Steckdose hat keinen Leistungssensor. Home Assistant könnte nicht erkennen, ob ein Programm läuft.",
       "firebase_url_invalid": "Die Adresse muss mit https:// beginnen. Bitte prüfen oder leer lassen.",
       "firebase_token_invalid": "Der Schlüssel passt nicht. Bitte den kompletten Schlüssel aus der IHateCooking-App einfügen.",
-      "firebase_pair_incomplete": "Bitte Adresse und Schlüssel beide ausfüllen – oder beide leer lassen, um zu trennen."
+      "firebase_pair_incomplete": "Bitte Adresse und Schlüssel beide ausfüllen oder beide leer lassen.",
+      "firebase_rejected": "IHateCooking nimmt diesen Schlüssel nicht an. Erzeuge in der App einen neuen.",
+      "firebase_unreachable": "IHateCooking ist gerade nicht erreichbar. Prüfe die Adresse oder versuche es später noch einmal.",
+      "lidl_sync_failed": "Der Abgleich mit Lidl hat nicht geklappt. Versuche es später noch einmal."
     },
     "abort": {
       "account_unavailable": "Das Konto wurde neu geladen oder ist offline. Öffne die Einrichtung erneut."

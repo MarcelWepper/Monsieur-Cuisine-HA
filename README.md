@@ -20,13 +20,13 @@
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
 > For your own account only, gentle polling (max. 1 request/second).
 
-**Cyprus (English) and Germany (German).** Choose your account region during setup. The Lidl sign-in page and the Home Assistant confirmation use the selected account language. Cyprus uses `en-CY` for sign-in and `en-US` for the Monsieur Cuisine recipe catalogue and new drafts. Germany uses `de-DE`. Existing entries retain their German settings until you select **Reconfigure** and sign in to the same account.
+**Deutsch or English.** Choose the language of your Lidl account during setup: **Deutsch** for accounts from Germany, **English** for accounts from Cyprus. The Lidl sign-in page and the Home Assistant confirmation use the selected account language. English uses `en-CY` for sign-in and `en-US` for the Monsieur Cuisine recipe catalogue and new drafts. Deutsch uses `de-DE`. Existing entries retain their German settings until you select **Reconfigure** and sign in to the same account.
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
 
 ## Use it without a Lidl account
 
-Choose **Local Kitchen (Monsieur Cooking — no account)** as the region during setup. Recipes, lists, the weekly planner, notes and ratings are then stored in Home Assistant, and no sign-in is needed. Live cooking status and opening recipes on the Smart need a Lidl account. You can connect one later with **Reconfigure** on the same entry and keep your local recipes. **Reconfigure** also switches back to the local kitchen.
+Choose **Local Kitchen (Monsieur Cooking — no account)** during setup. Recipes, lists, the weekly planner, notes and ratings are then stored in Home Assistant, and no sign-in is needed. Live cooking status and opening recipes on the Smart need a Lidl account. You can connect one later with **Reconfigure** on the same entry and keep your local recipes. **Reconfigure** also switches back to the local kitchen.
 
 ## Home Assistant and the IHateCooking app
 

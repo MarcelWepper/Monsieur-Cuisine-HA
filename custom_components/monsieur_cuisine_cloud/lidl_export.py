@@ -26,7 +26,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # Few per cycle: the manufacturer's API is not ours to hammer.
 BATCH = 3
+# So many tries in a row, then a pause that grows from an hour to a day.
 MAX_FAILURES = 3
+HOUR_MS = 3_600_000
+MAX_PAUSE_HOURS = 24
 # Raised when a fix makes recipes worth another try that had been given up on.
 REVISION = 2
 _ERRORS = (McApiError, ValueError, KeyError, TypeError, aiohttp.ClientError, TimeoutError)
@@ -51,10 +54,24 @@ def _failures(rec: dict[str, Any]) -> int:
     return int(rec.get("lidlExportFailures") or 0) if rec.get("lidlExportRevision") == REVISION else 0
 
 
+def _failed(rec: dict[str, Any]) -> dict[str, Any]:
+    """The bookkeeping after one more failed export."""
+    failures = _failures(rec) + 1
+    pause = min(2 ** min(failures - MAX_FAILURES, 10), MAX_PAUSE_HOURS) * HOUR_MS if failures >= MAX_FAILURES else 0
+    return {"lidlExportFailures": failures, "lidlExportRevision": REVISION, "lidlExportRetryMs": _now_ms() + pause}
+
+
 def is_due(rec: dict[str, Any]) -> bool:
+    """Waits for its export and is not pausing after failed tries."""
+    if _failures(rec) >= MAX_FAILURES and int(rec.get("lidlExportRetryMs") or 0) > _now_ms():
+        return False
+    return is_waiting(rec)
+
+
+def is_waiting(rec: dict[str, Any]) -> bool:
     """Came from Firebase, is complete, and is new or changed since the last export."""
     # Catalogue recipes are the manufacturer's: they are never written.
-    if not rec.get("firebaseId") or rec.get("lidlCatalogue") or _failures(rec) >= MAX_FAILURES:
+    if not rec.get("firebaseId") or rec.get("lidlCatalogue"):
         return False
     exported = rec.get("lidlExportedMs")
     if exported is None:
@@ -98,17 +115,23 @@ async def _mark(store: KitchenStore, key: str, **fields: Any) -> None:
 
 
 async def export_to_lidl(hass: HomeAssistant, client: Any, store: KitchenStore) -> int:
-    """Write up to ``BATCH`` new or changed Firebase recipes into the Lidl account."""
+    """Write up to ``BATCH`` new or changed Firebase recipes into the Lidl account.
+
+    A recipe that someone wants to send to the Smart goes alone and without a pause: the app waits
+    only a minute, and the others follow with the next poll (H031).
+    """
+    wanted = getattr(store, "export_first", None)
     async with store._lock:
         data = await store._ensure()
-        due = [(key, dict(rec)) for key, rec in data["recipes"].items() if is_due(rec)][:BATCH]
+        due = [(key, dict(rec)) for key, rec in data["recipes"].items()
+               if (is_due(rec) if wanted is None else rec.get("firebaseId") == wanted and is_waiting(rec))][:BATCH]
     written = 0
     for key, rec in due:
         try:
             await _write(hass, client, rec, store, key)
         except _ERRORS as err:
             _LOGGER.warning("MC export: could not write recipe %s to the account: %s", key, err)
-            await _mark(store, key, lidlExportFailures=_failures(rec) + 1, lidlExportRevision=REVISION)
+            await _mark(store, key, **_failed(rec))
             continue
         await _mark(store, key, lidlExportedMs=int(rec.get("updatedAtMs") or _now_ms()), lidlExportFailures=0,
                     lidlSeenUpdated=None)
@@ -169,7 +192,7 @@ async def _label(store: KitchenStore, recipe_id: int, lists: list[str]) -> bool:
             return False
         if rec.get("firebaseCollections", []) == lists[:20]:
             return True
-        waiting = is_due(rec)
+        waiting = is_waiting(rec)
         rec["firebaseCollections"] = lists[:20]
         rec["updatedAtMs"] = _now_ms()
         if not waiting:
@@ -222,6 +245,14 @@ async def import_own_recipes(client: Any, store: KitchenStore, *, restore: bool 
             "empty": empty, "failed": failed}
 
 
+async def _skip(store: KitchenStore, recipe_id: int, stamp: str) -> None:
+    """Leave a recipe alone for an hour, unless it changes in the account before."""
+    async with store._lock:
+        data = await store._ensure()
+        data.setdefault("lidl_skipped", {})[str(recipe_id)] = {"stamp": stamp, "until": _now_ms() + HOUR_MS}
+        await store._save()
+
+
 async def refresh_from_lidl(client: Any, store: KitchenStore) -> int:
     """Take over own recipes that are new or were changed in the account since the last look.
 
@@ -238,19 +269,24 @@ async def refresh_from_lidl(client: Any, store: KitchenStore) -> int:
     async with store._lock:
         data = await store._ensure()
         removed = set(data.get("lidl_removed") or [])
+        # Empty drafts and unreadable recipes wait, or they would take the places of the others (H031).
+        now, known = _now_ms(), {str(row.get("id")) for row in rows}
+        skipped = {key: skip for key, skip in (data.get("lidl_skipped") or {}).items()
+                   if key in known and skip["until"] > now}
+        data["lidl_skipped"] = skipped
         for row in rows:
             if row.get("id") is None:
                 continue
             recipe_id, stamp = int(row["id"]), str(row.get("lastUpdated") or "")
             rec = next((r for r in data["recipes"].values() if linked_id(r) == recipe_id), None)
-            if recipe_id in removed:
+            if recipe_id in removed or (skipped.get(str(recipe_id)) or {}).get("stamp") == stamp:
                 continue
             if rec is None or not rec.get("firebaseId"):
                 fetch.append((recipe_id, stamp))
             elif stamp and rec.get("lidlSeenUpdated") is None:
                 rec["lidlSeenUpdated"] = stamp  # first look: remember, take nothing over
             elif stamp and stamp != rec["lidlSeenUpdated"]:
-                if is_due(rec) and int(rec.get("updatedAtMs") or 0) > _parse_timestamp_ms(stamp):
+                if is_waiting(rec) and int(rec.get("updatedAtMs") or 0) > _parse_timestamp_ms(stamp):
                     rec["lidlSeenUpdated"] = stamp  # the app is newer and gets written next
                 else:
                     fetch.append((recipe_id, stamp))
@@ -261,10 +297,12 @@ async def refresh_from_lidl(client: Any, store: KitchenStore) -> int:
             stored = {**await client.get_own_recipe(recipe_id), "id": recipe_id}
             doc = ha_recipe_to_firebase(stored)
             if not doc["ingredients"] and not doc["steps"]:
+                await _skip(store, recipe_id, stamp)
                 continue
             await remember(store, stored)
         except _ERRORS as err:
             _LOGGER.warning("MC sync: recipe %s not read: %s", recipe_id, err)
+            await _skip(store, recipe_id, stamp)
             continue
         async with store._lock:
             data = await store._ensure()

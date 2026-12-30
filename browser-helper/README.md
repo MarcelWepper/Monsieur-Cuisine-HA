@@ -11,7 +11,7 @@ This Chromium extension completes sign-in from Home Assistant to your Lidl accou
 
 ## Sign in
 
-1. In Home Assistant, add or reconfigure **Monsieur Cuisine**. The setup dialog displays your Home Assistant address and lets you choose **Cyprus (English)** or **Deutschland (Deutsch)**.
+1. In Home Assistant, add or reconfigure **Monsieur Cuisine**. The setup dialog displays your Home Assistant address and lets you choose **Deutsch** or **English**.
 2. In Chrome, open the extension's **Details → Extension options**. Copy the trusted address **from your own Home Assistant dialog**, including the port, and save it.
 3. Return to the setup dialog, press **Submit**. A window with the Lidl sign-in opens (if the browser blocks it, use the link in the dialog). Complete the Lidl sign-in. You can disable the extension after setup and re-enable it for a future sign-in.
 4. If the extension opens its options during sign-in, check the saved address against the setup dialog, then start a fresh sign-in.

@@ -9,7 +9,7 @@
 ## What you need
 - Home Assistant (current), with [HACS](https://hacs.xyz).
 - A **Monsieur Cuisine account** and a **Monsieur Cuisine Smart**. Without an account,
-  choose **Local Kitchen** as the region: recipes, lists and planner then stay in Home
+  choose **Local Kitchen**: recipes, lists and planner then stay in Home
   Assistant, and step 3 is not needed.
 - **A browser on a computer** for the one-time sign-in. It does not work on
   iPhone, iPad or Android: there the Monsieur Cuisine app takes the sign-in code. The
@@ -31,7 +31,7 @@
 Lidl sends the sign-in code only to an address built into the vendor app
 (`lidl-com.monsieur-cuisine.Companion://login/prod?code=…`). A browser cannot
 open it, so the code has to reach Home Assistant another way. Choose your
-account region, press **Submit**, then pick one of two routes. Both need a
+account language, press **Submit**, then pick one of two routes. Both need a
 computer: on iPhone, iPad or Android the Monsieur Cuisine app takes the code.
 
 ### Without an extension (paste the address)
@@ -59,7 +59,7 @@ Your password and captcha stay entirely between you and Lidl.
 
 ### Verify a Cyprus account
 
-If you have an existing integration entry, keep it and use **Reconfigure** to select Cyprus. After sign-in, compare a known recipe ingredient and a custom item with the app's shopping list, including their checked status. Open the HA calendar on a date with a known planned recipe. Set the HA time zone to **Asia/Nicosia** if that is your home time zone. An unavailable source indicates a failed read. A successful read with zero items is an empty list.
+If you have an existing integration entry, keep it and use **Reconfigure** to select **English**. After sign-in, compare a known recipe ingredient and a custom item with the app's shopping list, including their checked status. Open the HA calendar on a date with a known planned recipe. Set the HA time zone to **Asia/Nicosia** if that is your home time zone. An unavailable source indicates a failed read. A successful read with zero items is an empty list.
 
 For an English import, run **monsieur_cuisine_cloud.send_recipe** with **dry_run: true** first. A schema.org page or JSON recipe with “30 sec/speed 5” previews a 30-second mixing step. A normal baking instruction stays text. Cups and spoons stay with the ingredient name. New drafts use en-US. Updating an existing recipe retains its stored locale. Source text is imported in its original language. Meals can also be added, moved and removed in the weekly planner.
 

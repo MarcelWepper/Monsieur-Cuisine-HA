@@ -4,12 +4,42 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
-## [Unreleased]
+## [2.11.1] – 2026-12-30
+
+### Changed
+- **Setup (H030):** the account choice shows only **Deutsch** and **English**, without country names. Existing
+  accounts and the Lidl sign-in stay as they are.
 
 ### Fixed
 - **Large syncs with IHateCooking (H027):** when more than 200 recipes (or 100 lists) had changed at once, only
   the first part arrived and the rest was never fetched. The integration now reads all parts. After the update
   the first sync reads everything once, so entries that were missed before arrive as well.
+- **Lost and mixed-up changes in the sync with IHateCooking (H028):**
+  - When Home Assistant and the app had both changed an entry, the app's newer version was dropped.
+  - After setting up the integration again, new recipes, lists and planner entries could replace existing ones.
+  - Items ticked on a phone without a network, and changes made while a sync was running, never arrived.
+  - Notes and ratings of an app recipe that is also in the Lidl account were sent under the wrong number.
+  - A recipe saved in Home Assistant was written to the Lidl account a second time after the sync.
+- **Local Kitchen (H029):**
+  - The planner and the calendar showed own recipes without a name, and a deleted recipe stayed in the planner for a while.
+  - Editing a recipe lost its difficulty and its categories.
+  - The panel offered a Smart and a website that a Local Kitchen does not have.
+- **Connecting IHateCooking by hand (H032):**
+  - The fields under **Advanced** had no names, only internal keys.
+  - A wrong address or key folded the form up again without a word. The message now shows, and the input stays.
+  - A key that IHateCooking refuses was saved as "connected". **Sync now** says when it did not work, for Lidl as well.
+  - After connecting to another household, only changes since the last sync were sent. It now gets everything.
+  - Before the first sync the English form said "noch nie".
+  - An expired Lidl session broke the form when syncing or pairing.
+- **Local Kitchen (H032):** **Leave out staples** had no effect on the kitchen's own shopping list.
+- **One odd entry held up the others (H031):**
+  - Sending a new app recipe to the Smart failed when several new recipes were waiting. The requested one now goes first.
+  - Three empty drafts in the Lidl account kept new recipes from being taken over.
+  - A recipe that could not be written to the Lidl account three times was given up on. It is now tried again later.
+  - A very long text with emoji stopped the whole sync with IHateCooking. A refused sync now shows in the log.
+  - An entry without a recipe in the app's planner would have stopped the sync after a change in Home Assistant.
+  - With several accounts, the app showed the cooking status of every Smart. It now shows only its own account's.
+- **Outdated texts (H029):** covers no longer promise a title, and the relay option no longer mentions controlling devices.
 
 ## [2.11.0] – 2026-12-28
 

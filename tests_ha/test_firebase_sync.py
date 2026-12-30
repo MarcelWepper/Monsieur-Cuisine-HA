@@ -630,7 +630,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
     data["recipes"].update(
         {
             "1": {"id": 1, "title": "Local", "updatedAtMs": 10, "firebaseId": "fb-r1"},
-            "2": {"id": 2, "title": "Delete me", "updatedAtMs": 10},
+            "2": {"id": 2, "title": "Delete me", "updatedAtMs": 10, "firebaseId": "fb-r2"},
         }
     )
     data["firebase_sync"]["id_map"]["recipes"].update({"fb-r1": 1})
@@ -668,14 +668,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
     ]
 
     adapter = FirebaseSyncAdapter(_FakeSession([]), "https://demo.cloudfunctions.net/haSyncDelta", "hh.conn.secret")
-    pushed = {
-        "recipes": set(),
-        "lists": set(),
-        "planner": {"fb-plan-echo"},
-        "shopping": {"s-echo"},
-        "notes": set(),
-        "history": set(),
-    }
+    echoes = {"planner": {"fb-plan-echo": {20_000}}, "shopping": {"s-echo": {20_000}}}
     pulled = {
         "recipes": [
             {"id": "fb-r1", "title": "Updated soup", "updatedAtMs": 20},
@@ -728,7 +721,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
         data,
         pulled,
         cloud_wins=True,
-        pushed_ids=pushed,
+        echoes=echoes,
         server_time_ms=30,
     )
 
@@ -809,7 +802,7 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     # so disconnect first; the manual fields come back only when not connected.
     opt = await hass.config_entries.options.async_init(entry.entry_id)
     opt = await hass.config_entries.options.async_configure(opt["flow_id"], {"next_step_id": "sync"})
-    assert opt["step_id"] == "sync_connected"
+    assert opt["step_id"] == "sync_never"
     await hass.config_entries.options.async_configure(opt["flow_id"], {"disconnect_firebase": True})
     opt = await hass.config_entries.options.async_init(entry.entry_id)
     opt = await hass.config_entries.options.async_configure(opt["flow_id"], {"next_step_id": "sync"})
@@ -820,8 +813,7 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
         {"advanced": {CONF_FIREBASE_URL: "http://bad.local", CONF_FIREBASE_TOKEN: "bad"}},
     )
     assert bad["type"] is FlowResultType.FORM
-    assert bad["errors"][CONF_FIREBASE_URL] == "firebase_url_invalid"
-    assert bad["errors"][CONF_FIREBASE_TOKEN] == "firebase_token_invalid"
+    assert bad["errors"] == {"base": "firebase_url_invalid"}
 
     # Incomplete pair (token without URL)
     inc = await hass.config_entries.options.async_configure(
@@ -831,21 +823,16 @@ async def test_options_coordinator_service_and_diagnostics_redaction(hass: HomeA
     assert inc["type"] is FlowResultType.FORM
     assert inc["errors"]["base"] == "firebase_pair_incomplete"
 
-    # Valid save + sync_firebase_now (handles FirebaseSyncError gracefully)
+    # A sync that was asked for and fails is shown; without asking for one, the pair is saved (H032).
     with patch(
-        "custom_components.monsieur_cuisine_cloud.firebase_sync.sync_with_firebase",
+        "custom_components.monsieur_cuisine_cloud.connect.sync_with_firebase",
         new=AsyncMock(side_effect=FirebaseSyncError("transient")),
     ):
-        ok = await hass.config_entries.options.async_configure(
-            opt["flow_id"],
-            {
-                "advanced": {
-                    CONF_FIREBASE_URL: fb_url,
-                    CONF_FIREBASE_TOKEN: fb_token,
-                    "sync_firebase_now": True,
-                },
-            },
-        )
+        pair = {CONF_FIREBASE_URL: fb_url, CONF_FIREBASE_TOKEN: fb_token}
+        failed = await hass.config_entries.options.async_configure(
+            opt["flow_id"], {"advanced": {**pair, "sync_firebase_now": True}})
+        assert failed["errors"] == {"base": "firebase_unreachable"}
+        ok = await hass.config_entries.options.async_configure(opt["flow_id"], {"advanced": pair})
     assert ok["type"] is FlowResultType.CREATE_ENTRY
     # Existing token preserved when password box left blank
     assert entry.options[CONF_FIREBASE_TOKEN] == fb_token

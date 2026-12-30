@@ -39,6 +39,7 @@ DAY = r"\d{4}-\d{2}-\d{2} 00:00:00"
 MAX_WINDOW_S = 31 * 86400
 UPLOAD_HEADER = "x-fixture-upload"
 
+PAIRING_KEY, PAIRING_IV = bytes(range(32)), bytes(range(16))
 RECIPE_FIELDS = {"status", "source", "languageLocale", "deviceTypeIds", "title", "description", "complexityId",
                  "allowSocialSharing", "categoryIds", "nutrients", "servingSizes"}
 SERVING_FIELDS = {"id", "isDefault", "amount", "unit", "instruction", "preparationTime", "readyInTime",
@@ -119,10 +120,14 @@ class LidlCloud:
         self._rsa = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self._next = 1000
         self._tokens: dict[str, str] | None = None
+        self.user_id = 77
+        self.pairing_record = uuid.uuid4().hex
+        self.paired: list[str] = []
         self.jwt: str | None = None
         self._old_jwts: set[str] = set()
         self.companion_id: str | None = None
         self.images: dict[int, bytes | None] = {}
+        self.withdrawn = False
         self.devices = [{"id": "fixture-smart", "modelName": "MC3.0", "iotConnectionStatus": "DISCONNECT"}]
         self.own: dict[int, dict[str, Any]] = {}
         self.lists: dict[int, dict[str, Any]] = {0: {"name": "default", "seqNo": 0}}
@@ -150,6 +155,7 @@ class LidlCloud:
             ("POST", r"/api/v2/users/login", self._login, None),
             ("POST", r"/api/v1/token/refresh", self._refresh, None),
             ("GET", r"/api/v1/users/devices", self._devices, "plain"),
+            ("POST", r"/iot/v1/sendCommand", self._command, "plain"),
             ("GET", r"/api/v3/auth/user/recipes", self._own_page, "plain"),
             ("POST", r"/api/v3/auth/user/recipes/", self._own_create, "plain"),
             ("GET", r"/api/v3/auth/user/recipes/(\d+)", self._own_read, "plain"),
@@ -284,16 +290,26 @@ class LidlCloud:
         uuid.UUID(body["companionAppId"])
         self.companion_id = body["companionAppId"]
         self.jwt = f"fixture-jwt-{uuid.uuid4().hex}"
-        clear = {"code": 0, "data": {"accessToken": self.jwt, "user": {"id": 77, "displayName": "Fixture Kitchen"}}}
+        clear = {"code": 0, "data": {"accessToken": self.jwt, "user": {"id": self.user_id, "displayName": "Fixture Kitchen"}}}
         return web.json_response({"code": 0, "data": self._encrypt(clear, key)})
 
     async def _refresh(self, request: web.Request, raw: bytes) -> web.Response:
         body = fields(json.loads(raw), {"jwt"})
         check(request.headers.get("Authorization") == f"Bearer {body['jwt']}", "refresh authorization")
         check(body["jwt"] == self.jwt or body["jwt"] in self._old_jwts, "refresh of an unknown session")
+        if self.withdrawn:
+            raise Refusal(401, 401, "Session withdrawn")
         self.expire_session()
         self.jwt = f"fixture-jwt-{uuid.uuid4().hex}"
         return web.json_response({"code": 0, "data": {"jwt": self.jwt}})
+
+    def withdraw_session(self) -> None:
+        """The service no longer accepts the session, so the person has to sign in again."""
+        self.expire_session()
+        self.withdrawn = True
+
+    def allow_new_sign_in(self) -> None:
+        self._tokens, self.withdrawn = None, False
 
     def expire_session(self) -> None:
         """The JWT is valid for about an hour; let it run out now."""
@@ -304,6 +320,30 @@ class LidlCloud:
     # --- Recipes ------------------------------------------------------------
     def _devices(self, request: web.Request, query: dict[str, str], body: Any) -> Any:
         return {"devices": self.devices}
+
+    def pairing_code(self) -> str:
+        """The text of the QR code that the Smart shows now."""
+        return json.dumps({"deviceID": self.devices[0]["id"], "aesKey": base64.b64encode(PAIRING_KEY).decode(),
+                           "iv": base64.b64encode(PAIRING_IV).decode(), "cipherText": self.pairing_record})
+
+    def _command(self, request: web.Request, query: dict[str, str], body: Any) -> Any:
+        fields(body, {"Command", "DeviceId", "CompanionAppId", "CompanionAppName", "AesCompanionAppId", "AesDeviceId",
+                      "PairingRecord"})
+        check(body["Command"] == "PAIR", "only pairing is simulated")
+        check(body["CompanionAppId"] == self.companion_id, "companion id of the sign-in")
+
+        def clear(value: str) -> str:
+            decryptor = Cipher(algorithms.AES(PAIRING_KEY), modes.CBC(PAIRING_IV)).decryptor()
+            padded = decryptor.update(base64.b64decode(value)) + decryptor.finalize()
+            unpadder = padding.PKCS7(128).unpadder()
+            return (unpadder.update(padded) + unpadder.finalize()).decode()
+
+        check(clear(body["AesCompanionAppId"]) == self.companion_id and clear(body["AesDeviceId"]) == body["DeviceId"],
+              "encrypted identities")
+        if body["PairingRecord"] != self.pairing_record:
+            raise Refusal(400, 80002, "Pairing record expired")
+        self.paired.append(body["DeviceId"])
+        return {"DeviceId": body["DeviceId"], "IotCommandToken": f"fixture-command-{uuid.uuid4().hex}"}
 
     @staticmethod
     def _seed_recipe() -> dict[str, Any]:

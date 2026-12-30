@@ -192,7 +192,12 @@ async def _linked_recipe_for_app(
 
     # The account refresh already syncs Firebase and exports recipes. Sharing that
     # path prevents the relay and scheduled sync from creating separate copies.
-    await account.async_request_refresh()
+    # async_request_refresh would return at once while a scheduled refresh runs (H031).
+    store.export_first = recipe_id
+    try:
+        await account.async_refresh()
+    finally:
+        store.export_first = None
     async with store._lock:
         recipes = (await store._ensure())["recipes"]
         for recipe in recipes.values():
@@ -309,7 +314,7 @@ async def run_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
                 continue
             from .cooking_panel import cooking_details, is_cooking
 
-            cooking = cooking_details(hass)
+            cooking = cooking_details(hass, entry.entry_id)
             response = await _post(
                 session,
                 endpoint,
@@ -317,7 +322,7 @@ async def run_chat_relay(hass: HomeAssistant, entry: McConfigEntry) -> None:
                 {
                     "action": "poll",
                     "waitMs": _COOKING_WAIT_MS if cooking else _POLL_WAIT_MS,
-                    "cookingActive": is_cooking(hass),
+                    "cookingActive": is_cooking(hass, entry.entry_id),
                     "cooking": cooking,
                 },
             )

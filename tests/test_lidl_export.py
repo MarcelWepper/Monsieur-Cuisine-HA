@@ -89,7 +89,7 @@ def test_exports_once_and_again_only_after_a_change() -> None:
     assert FS.ha_recipe_to_firebase(rec)["source"] == "own"
 
 
-def test_failure_never_creates_twice_and_gives_up() -> None:
+def test_failure_never_creates_twice_and_pauses() -> None:
     export = _export_module()
     store, account = _store({"7": _app_recipe()}), _Account(fail_update=True)
     for _ in range(5):

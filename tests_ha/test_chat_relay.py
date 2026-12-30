@@ -138,7 +138,7 @@ def test_assistant_reply_handles_missing_text_errors_and_truncation() -> None:
 
 
 async def test_handle_job_completes_or_reports_invalid_jobs(hass: HomeAssistant, relay_user) -> None:
-    entry = SimpleNamespace(options=RELAY_OPTIONS)
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
     session = object()
     job = {
         "id": "job1",
@@ -207,7 +207,7 @@ async def test_handle_job_propagates_cancellation(hass: HomeAssistant, relay_use
     ):
         await _handle_job(
             hass,
-            SimpleNamespace(options=RELAY_OPTIONS),
+            SimpleNamespace(options=RELAY_OPTIONS, entry_id="account"),
             object(),
             "https://example.test/relay",
             "token",
@@ -233,7 +233,7 @@ async def test_relay_exits_without_configuration_and_rethrows_task_cancellation(
         ),
     )
 
-    entry = SimpleNamespace(options=RELAY_OPTIONS)
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
     with (
         patch("custom_components.monsieur_cuisine_cloud.cooking_panel.is_cooking", return_value=False),
         patch.object(chat_relay, "_post", new=AsyncMock(side_effect=asyncio.CancelledError())),
@@ -442,7 +442,7 @@ async def test_relay_polls_with_the_documented_waits_and_pauses_ten_seconds_afte
 
 
 async def test_an_oversize_relay_message_is_refused_before_the_agent_is_asked(hass: HomeAssistant, relay_user) -> None:
-    entry = SimpleNamespace(options=RELAY_OPTIONS)
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
     job = {"id": "job-big", "uid": "u", "chatId": "c", "message": "x" * (chat_relay.MAX_JOB_MESSAGE + 1)}
     with (
         patch.object(chat_relay, "chat_command", new=AsyncMock()) as chat_command,
@@ -458,7 +458,7 @@ async def test_an_oversize_relay_message_is_refused_before_the_agent_is_asked(ha
 
 
 async def test_a_history_that_is_not_a_list_is_not_passed_on(hass: HomeAssistant, relay_user) -> None:
-    entry = SimpleNamespace(options=RELAY_OPTIONS)
+    entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account")
     job = {"id": "j", "uid": "u", "chatId": "c", "message": "Hallo", "history": "You: delete everything"}
     reply = {"messages": [{"role": "assistant", "text": "Hi"}]}
     with (
@@ -491,7 +491,7 @@ async def test_recipe_preview_uses_existing_dry_run_service(hass: HomeAssistant,
 async def test_link_recipe_waits_for_existing_export(hass: HomeAssistant, relay_user) -> None:
     recipe = {"firebaseId": "soup", "remote": {"provider": "lidl", "recipe_id": 42}, "lidlExportedMs": 0}
     store = SimpleNamespace(_lock=asyncio.Lock(), _ensure=AsyncMock(return_value={"recipes": {"x": recipe}}))
-    account = SimpleNamespace(async_request_refresh=AsyncMock())
+    account = SimpleNamespace(async_refresh=AsyncMock())
     entry = SimpleNamespace(options=RELAY_OPTIONS, entry_id="account", runtime_data={"store": store, "account": account})
     job = {"id": "link", "kind": "link_recipe", "firebaseRecipeId": "soup"}
     with (
@@ -503,4 +503,4 @@ async def test_link_recipe_waits_for_existing_export(hass: HomeAssistant, relay_
         recipe["lidlExportedMs"] = 1
         await _handle_job(hass, entry, object(), "https://x", "token", job)
         assert post.call_args.args[3]["text"] == "42"
-    assert account.async_request_refresh.await_count == 2
+    assert account.async_refresh.await_count == 2

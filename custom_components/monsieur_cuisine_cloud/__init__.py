@@ -26,6 +26,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CONF_SHOPPING_LIST,
+    CONF_SKIP_STAPLES,
     ATTR_CONFIG_ENTRY_ID,
     ATTR_CONNECT_IF_NEEDED,
     ATTR_DRY_RUN,
@@ -286,6 +287,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: McConfigEntry) -> bool:
     if local_only:
         lang = "en-US" if (hass.config.language or "").startswith("en") else "de-DE"
         client: Any = LocalMcClient(store, language=lang)
+        client.skip_staples = lambda: bool(entry.options.get(CONF_SKIP_STAPLES))
         coordinator = McCoordinator(hass, entry, client)
         await coordinator.async_config_entry_first_refresh()
         account = McAccountCoordinator(hass, entry, client)

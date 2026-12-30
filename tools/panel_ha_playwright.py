@@ -54,7 +54,7 @@ async def serve(config_dir, cloud_url):
     from homeassistant.core import callback
     from homeassistant.helpers import intent, llm
     from homeassistant.runner import RuntimeConfig
-    from custom_components.monsieur_cuisine_cloud import coordinator
+    from custom_components.monsieur_cuisine_cloud import connect, coordinator
     from custom_components.monsieur_cuisine_cloud.mcbridge import auth, client
 
     shutdown = asyncio.Event()
@@ -101,6 +101,8 @@ async def serve(config_dir, cloud_url):
 
     with (patch.object(client, "API_BASE", cloud_url), patch.object(auth, "API_BASE", cloud_url),
           patch.object(client, "MIN_INTERVAL_S", 0),
+          # The page /mc-connect always goes to the app's own cloud; a test household stands in for it.
+          patch.object(connect, "DEFAULT_SYNC_URL", os.environ.get("QA_SYNC_URL", "http://127.0.0.1:9/haSyncDelta")),
           patch.object(coordinator.McLiveCoordinator, "async_start")):
         hass = await async_setup_hass(RuntimeConfig(config_dir=str(config_dir), skip_pip=True))
         require(hass is not None, "HA bootstrap")
@@ -187,8 +189,7 @@ class Panel:
         from html import escape
         return next((r for r in self.cloud.own.values() if r["title"] == escape(title) and r["status"] != "trash"), None)
 
-    def sign_in(self):
-        from lidl_cloud_fixture import CODE
+    def log_in(self):
         page = self.page
         page.goto(f"{self.ha_url}/config/integrations/dashboard", wait_until="domcontentloaded")
         page.locator('input[autocomplete="username"], input[name="username"]').fill(USERNAME)
@@ -203,6 +204,14 @@ class Panel:
             }"""):
             page.reload(wait_until="domcontentloaded")
             self.connected()
+
+    def sign_in(self):
+        self.log_in()
+        self.add_account()
+
+    def add_account(self):
+        from lidl_cloud_fixture import CODE
+        page = self.page
 
         def flow(path, body):
             return page.evaluate(
