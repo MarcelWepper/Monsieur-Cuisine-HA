@@ -29,6 +29,12 @@ def plain(value: Any) -> str:
     return unescape(str(value or ""))
 
 
+def clip(text: str, limit: int) -> str:
+    """Shorten as IHateCooking counts: in UTF-16 units, where an emoji counts twice (H031)."""
+    units = text.encode("utf-16-le", "surrogatepass")
+    return text if len(units) <= 2 * limit else units[:2 * limit].decode("utf-16-le", "ignore")
+
+
 def _step_payload(step: Step) -> dict[str, Any]:
     out: dict[str, Any] = {"id": None, "title": step.title, "description": step.description, "ingredients": []}
     s = step.setting

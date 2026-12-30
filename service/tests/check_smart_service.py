@@ -96,13 +96,42 @@ def test_open_recipe_connects_then_opens_and_returns_no_secret():
             r = await client.post("/v1/smart/open-recipe", json=body, headers=_auth())
             assert r.status == 200
             out = await r.json()
-            # No refresh happened here, so nothing but ok goes back; the command token never does.
-            assert out == {"ok": True}
+            # A refreshed JWT goes back; the command token never does.
+            assert out == {"ok": True, "jwt": "JWT-NEW-VALUE-99999"}
             assert CMD not in str(out)
-            assert fakes[0].calls[-1] == ("open", "dev-1", 42, "Pasta")
+            assert fakes[0].calls == [("connect", "dev-1"), ("open", "dev-1", 42, "Pasta")]
         finally:
             await client.close()
     run(scenario())
+
+
+@pytest.mark.parametrize("refusals", [2, 99])
+def test_open_recipe_waits_until_the_smart_took_over_the_connection(monkeypatch, refusals):
+    monkeypatch.setattr(smart_service, "OPEN_RETRY_SECONDS", 0)
+    fakes: list[FakeClient] = []
+
+    class Slow(FakeClient):
+        async def open_recipe(self, *args):
+            await super().open_recipe(*args)
+            if len(self.calls) - 1 <= refusals:
+                raise smart_service.McApiError(400)
+
+    def factory(session, jwt, companion, on_refresh):
+        fakes.append(Slow(on_refresh))
+        return fakes[-1]
+
+    async def scenario():
+        client = await _client(factory)
+        try:
+            body = {"jwt": JWT, "companion_app_id": "app-1", "device_id": "dev-1",
+                    "command_token": CMD, "recipe_id": 42, "title": "Pasta"}
+            return (await client.post("/v1/smart/open-recipe", json=body, headers=_auth())).status
+        finally:
+            await client.close()
+
+    status = run(scenario())
+    opened = [call for call in fakes[0].calls if call[0] == "open"]
+    assert (status, len(opened)) == ((200, 3) if refusals == 2 else (500, smart_service.OPEN_ATTEMPTS))
 
 
 def test_missing_fields_are_bad_requests():

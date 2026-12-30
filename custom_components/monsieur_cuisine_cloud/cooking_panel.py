@@ -11,6 +11,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
+from .mcbridge.payload import clip
 from .mcbridge.steps import schritt_info
 from .runtime import loaded_runtimes
 
@@ -20,19 +21,22 @@ COOKING = ("prepare", "start", "running", "pause", "weighing", "preheating", "st
 _STATE = f"{DOMAIN}_cooking_panel"
 
 
-def kitchen_sensors(hass: HomeAssistant) -> list[str]:
+def kitchen_sensors(hass: HomeAssistant, entry_id: str | None = None) -> list[str]:
+    """The kitchen status sensors of one account, or of all."""
     registry = er.async_get(hass)
     found = []
-    for runtime in loaded_runtimes(hass).values():
+    for loaded_id, runtime in loaded_runtimes(hass).items():
+        if entry_id not in (None, loaded_id):
+            continue
         for device_id in ((runtime["coordinator"].data or {}).get("devices") or {}):
             if entity := registry.async_get_entity_id("sensor", DOMAIN, f"{device_id}_kitchen_status"):
                 found.append(entity)
     return found
 
 
-def is_cooking(hass: HomeAssistant) -> bool:
+def is_cooking(hass: HomeAssistant, entry_id: str | None = None) -> bool:
     return any((state := hass.states.get(entity)) is not None and state.state in COOKING
-               for entity in kitchen_sensors(hass))
+               for entity in kitchen_sensors(hass, entry_id))
 
 
 _UNREADABLE = ("", "unknown", "unavailable")
@@ -44,7 +48,7 @@ def _device_name(hass: HomeAssistant, device: str) -> str | None:
     dev = next((found for entry_id in loaded_runtimes(hass)
                 if (found := registry.async_get_device_by_identifier((DOMAIN, device), entry_id))), None)
     name = (dev.name_by_user or dev.name) if dev else None
-    return " ".join(name.split())[:100] if name and name.strip() else None
+    return clip(" ".join(name.split()), 100) if name and name.strip() else None
 
 
 def _next_instruction(hass: HomeAssistant, device: str) -> str | None:
@@ -58,14 +62,17 @@ def _next_instruction(hass: HomeAssistant, device: str) -> str | None:
             return None
         info = schritt_info(live.recipes.get(device), status.serving_size_id, status.step_index + 1)
         text = info.get("text")
-        return text[:2000] if isinstance(text, str) and text.strip() else None
+        return clip(text, 2000) if isinstance(text, str) and text.strip() else None
     return None
 
 
-def cooking_details(hass: HomeAssistant) -> dict[str, object] | None:
-    """What the running Smart is doing, for the app: device, mode, step, next step, settings and time."""
+def cooking_details(hass: HomeAssistant, entry_id: str | None = None) -> dict[str, object] | None:
+    """What the running Smart is doing, for the app: device, mode, step, next step, settings and time.
+
+    An app is connected to one account and only gets that account's Smart (H031).
+    """
     registry = er.async_get(hass)
-    for entity in kitchen_sensors(hass):
+    for entity in kitchen_sensors(hass, entry_id):
         state = hass.states.get(entity)
         if state is None or state.state not in COOKING:
             continue
@@ -82,7 +89,7 @@ def cooking_details(hass: HomeAssistant) -> dict[str, object] | None:
             details["nextInstruction"] = next_text
         for name, key, limit in (("recipe", "recipe", 200), ("instruction", "instruction", 2000)):
             if isinstance(value := state.attributes.get(name), str):
-                details[key] = value[:limit]
+                details[key] = clip(value, limit)
         for name, key in (("step", "step"), ("steps", "steps"), ("remaining_seconds", "remainingSec"),
                           ("elapsed_seconds", "elapsedSec")):
             if isinstance(value := state.attributes.get(name), int) and value >= 0:

@@ -14,6 +14,7 @@ Without that environment variable the service refuses to start.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import os
@@ -30,11 +31,14 @@ if str(_COMPONENT) not in sys.path:
     sys.path.append(str(_COMPONENT))
 
 from mcbridge.auth import McAuthError, login_with_code, new_companion_app_id  # noqa: E402
-from mcbridge.client import JwtAuth, McClient  # noqa: E402
+from mcbridge.client import JwtAuth, McApiError, McClient  # noqa: E402
 from mcbridge.smart import read_pairing_qr  # noqa: E402
 
 log = logging.getLogger("mc_smart_service")
 TOKEN_ENV = "MC_SERVICE_TOKEN"
+# The Smart needs a moment to take over the connection. Until then the cloud refuses the recipe.
+OPEN_ATTEMPTS = 5
+OPEN_RETRY_SECONDS = 3
 ServiceClientFactory = Callable[[aiohttp.ClientSession, str, str, Callable[[str], None]], Any]
 
 
@@ -145,8 +149,16 @@ def create_app(*, service_token: str | None = None,
             refreshed: dict[str, str] = {}
             client = factory(session, str(body["jwt"]), str(body["companion_app_id"]),
                              lambda new: refreshed.__setitem__("jwt", new))
-            await client.open_recipe(str(body["device_id"]), str(body["command_token"]),
-                                     recipe_id, str(body["title"]))
+            device_id, command_token = str(body["device_id"]), str(body["command_token"])
+            await client.connect_smart(device_id, command_token)
+            for attempt in range(1, OPEN_ATTEMPTS + 1):
+                try:
+                    await client.open_recipe(device_id, command_token, recipe_id, str(body["title"]))
+                    break
+                except McApiError:  # refused, so nothing was delivered
+                    if attempt == OPEN_ATTEMPTS:
+                        raise
+                    await asyncio.sleep(OPEN_RETRY_SECONDS)
         return web.json_response(_with_jwt({"ok": True}, refreshed))
 
     app = web.Application(middlewares=[guard], client_max_size=64 * 1024)

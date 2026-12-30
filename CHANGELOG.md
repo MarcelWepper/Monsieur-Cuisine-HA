@@ -24,6 +24,13 @@ affiliated with Lidl, SilverCrest or Tecpal.
   - The planner and the calendar showed own recipes without a name, and a deleted recipe stayed in the planner for a while.
   - Editing a recipe lost its difficulty and its categories.
   - The panel offered a Smart and a website that a Local Kitchen does not have.
+- **One odd entry held up the others (H031):**
+  - Sending a new app recipe to the Smart failed when several new recipes were waiting. The requested one now goes first.
+  - Three empty drafts in the Lidl account kept new recipes from being taken over.
+  - A recipe that could not be written to the Lidl account three times was given up on. It is now tried again later.
+  - A very long text with emoji stopped the whole sync with IHateCooking. A refused sync now shows in the log.
+  - An entry without a recipe in the app's planner would have stopped the sync after a change in Home Assistant.
+  - With several accounts, the app showed the cooking status of every Smart. It now shows only its own account's.
 - **Outdated texts (H029):** covers no longer promise a title, and the relay option no longer mentions controlling devices.
 
 ## [2.11.0] – 2026-12-28

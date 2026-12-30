@@ -122,6 +122,7 @@ class KitchenStore:
         self.entry_id = entry_id
         self._lock = asyncio.Lock()
         self.sync_lock = asyncio.Lock()  # one Firebase sync at a time; taken before _lock
+        self.export_first: str | None = None  # app recipe that someone waits for (H031)
         self._store: Store[dict[str, Any]] = Store(
             hass, 1, f"{DOMAIN}.kitchen.{entry_id}", private=True, atomic_writes=True,
         )
