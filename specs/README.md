@@ -33,6 +33,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H027 | Read every page of an IHateCooking sync | [spec](H027-read-every-sync-page/spec.md) · [state](H027-read-every-sync-page/state.md) | In review |
 | H028 | The sync with IHateCooking loses no change | [spec](H028-sync-loses-no-change/spec.md) · [state](H028-sync-loses-no-change/state.md) | In review |
 | H029 | Every screen is tested in a real Home Assistant | [spec](H029-every-screen-tested/spec.md) · [state](H029-every-screen-tested/state.md) | In review |
+| H030 | The account choice shows only Deutsch and English | [spec](H030-account-language-names/spec.md) · [state](H030-account-language-names/state.md) | In review |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 

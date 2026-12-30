@@ -6,6 +6,10 @@ affiliated with Lidl, SilverCrest or Tecpal.
 
 ## [Unreleased]
 
+### Changed
+- **Setup (H030):** the account choice shows only **Deutsch** and **English**, without country names. Existing
+  accounts and the Lidl sign-in stay as they are.
+
 ### Fixed
 - **Large syncs with IHateCooking (H027):** when more than 200 recipes (or 100 lists) had changed at once, only
   the first part arrived and the rest was never fetched. The integration now reads all parts. After the update

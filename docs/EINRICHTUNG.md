@@ -9,7 +9,7 @@
 ## Was du brauchst
 - Home Assistant (aktuell), mit [HACS](https://hacs.xyz).
 - Ein **Monsieur-Cuisine-Konto** und einen **Monsieur Cuisine Smart**. Ohne Konto wählst
-  du als Region **Local Kitchen**: Rezepte, Listen und Planer bleiben dann in Home
+  du **Local Kitchen**: Rezepte, Listen und Planer bleiben dann in Home
   Assistant, und Schritt 3 entfällt.
 - **Einen Browser am Computer** für die einmalige Anmeldung. Auf iPhone, iPad
   oder Android klappt sie nicht: Dort schnappt sich die Monsieur-Cuisine-App den
@@ -61,7 +61,7 @@ und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl
 
 ### Vorhandenes Konto auf Zypern umstellen
 
-Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**, anschließend **Cyprus (English)**. Vergleiche einen bekannten Einkaufslisteneintrag und ein geplantes Rezept mit der Hersteller-App. Der Kalender verwendet die in Home Assistant eingestellte Zeitzone, für Zypern **Asia/Nicosia**. Englische Rezeptimporte kannst du mit **dry_run: true** als Vorschau prüfen.
+Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**, anschließend **English**. Vergleiche einen bekannten Einkaufslisteneintrag und ein geplantes Rezept mit der Hersteller-App. Der Kalender verwendet die in Home Assistant eingestellte Zeitzone, für Zypern **Asia/Nicosia**. Englische Rezeptimporte kannst du mit **dry_run: true** als Vorschau prüfen.
 
 ## 4. Was du bekommst
 - **Gerät „Monsieur Cuisine Smart"** mit:

@@ -2,10 +2,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Select account region",
-        "description": "Select the region of your Lidl account and press Submit. Next you choose how to sign in. Sign-in needs a computer; it does not work on iPhone, iPad or Android.",
+        "title": "Select account language",
+        "description": "Select the language of your Lidl account and press Submit. An account from Germany needs Deutsch, even if Home Assistant is in English. Next you choose how to sign in. Sign-in needs a computer; it does not work on iPhone, iPad or Android.",
         "data": {
-          "region": "Lidl account region"
+          "region": "Lidl account language"
         }
       },
       "login": {
@@ -17,10 +17,10 @@
         "description": "Your session has expired. Press Submit and sign in to the same Lidl account again."
       },
       "reconfigure": {
-        "title": "Select account region",
-        "description": "Select the region of your Lidl account and press Submit. Then sign in to the same Lidl account again.",
+        "title": "Select account language",
+        "description": "Select the language of your Lidl account and press Submit. An account from Germany needs Deutsch, even if Home Assistant is in English. Then sign in to the same Lidl account again.",
         "data": {
-          "region": "Lidl account region"
+          "region": "Lidl account language"
         }
       },
       "method": {
@@ -61,7 +61,7 @@
       "no_url": "Home Assistant does not know its own address. Please set a URL under Settings → System → Network.",
       "reauth_successful": "Re-authentication successful – the connection is back.",
       "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally.",
-      "reconfigure_successful": "Account region updated."
+      "reconfigure_successful": "Account language updated."
     },
     "error": {
       "paste_invalid": "No sign-in code found. Paste the address that starts with lidl-com.monsieur-cuisine.Companion:// and contains code=.",

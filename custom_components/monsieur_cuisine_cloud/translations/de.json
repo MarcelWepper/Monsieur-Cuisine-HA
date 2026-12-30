@@ -2,10 +2,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Kontoregion wählen",
-        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Danach wählst du, wie du dich anmeldest. Die Anmeldung braucht einen Computer; auf iPhone, iPad oder Android klappt sie nicht.",
+        "title": "Kontosprache wählen",
+        "description": "Wähle die Sprache deines Lidl-Kontos und klicke auf Absenden. Ein Konto aus Deutschland braucht Deutsch, auch wenn Home Assistant auf Englisch steht. Danach wählst du, wie du dich anmeldest. Die Anmeldung braucht einen Computer; auf iPhone, iPad oder Android klappt sie nicht.",
         "data": {
-          "region": "Lidl-Kontoregion"
+          "region": "Sprache des Lidl-Kontos"
         }
       },
       "login": {
@@ -17,10 +17,10 @@
         "description": "Deine Sitzung ist abgelaufen. Klicke auf Absenden und melde dich mit demselben Lidl-Konto erneut an."
       },
       "reconfigure": {
-        "title": "Kontoregion wählen",
-        "description": "Wähle die Region deines Lidl-Kontos und klicke auf Absenden. Melde dich danach mit demselben Lidl-Konto erneut an.",
+        "title": "Kontosprache wählen",
+        "description": "Wähle die Sprache deines Lidl-Kontos und klicke auf Absenden. Ein Konto aus Deutschland braucht Deutsch, auch wenn Home Assistant auf Englisch steht. Melde dich danach mit demselben Lidl-Konto erneut an.",
         "data": {
-          "region": "Lidl-Kontoregion"
+          "region": "Sprache des Lidl-Kontos"
         }
       },
       "method": {
@@ -61,7 +61,7 @@
       "no_url": "Home Assistant kennt seine eigene Adresse nicht. Bitte unter Einstellungen → System → Netzwerk eine URL hinterlegen.",
       "reauth_successful": "Erneute Anmeldung erfolgreich – die Verbindung steht wieder.",
       "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde.",
-      "reconfigure_successful": "Kontoregion aktualisiert."
+      "reconfigure_successful": "Kontosprache aktualisiert."
     },
     "error": {
       "paste_invalid": "Kein Anmelde-Code gefunden. Füge die Adresse ein, die mit lidl-com.monsieur-cuisine.Companion:// beginnt und code= enthält.",

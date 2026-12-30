@@ -9,7 +9,7 @@ CONF_REGION = "region"
 # Lidl sign-in and the recipe catalogue use different English locale codes.
 LOGIN_LANGUAGES = {"CY": "en-CY", "DE": "de-DE"}
 CLOUD_LANGUAGES = {"CY": "en-US", "DE": "de-DE", "LOCAL": "de-DE"}
-REGION_LABELS = {"LOCAL": "Local Kitchen (Monsieur Cooking — no account)", "CY": "Cyprus (English)", "DE": "Deutschland (Deutsch)"}
+REGION_LABELS = {"LOCAL": "Local Kitchen (Monsieur Cooking — no account)", "DE": "Deutsch", "CY": "English"}
 LEGACY_REGION = "DE"
 COVER_PATH = f"/api/{DOMAIN}/cover"
 
