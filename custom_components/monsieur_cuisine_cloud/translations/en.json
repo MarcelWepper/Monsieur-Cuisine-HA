@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking relay",
-        "description": "Allow the connected IHateCooking app to use the selected agent, open recipes on the Smart and control approved devices using the selected Home Assistant account. Everyone in the IHateCooking household who can queue a job acts with this account's permissions: give it the smallest possible set of entities.",
+        "description": "Allow the connected IHateCooking app to use the selected agent and open recipes on the Smart using the selected Home Assistant account. Everyone in the IHateCooking household who can queue a job acts with this account's permissions: give it the smallest possible set of entities.",
         "data": {
           "relay_enabled": "Enable relay",
           "relay_agent": "Conversation agent",

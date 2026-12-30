@@ -484,6 +484,10 @@ async def run_command(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
         if not account_allowed(hass, user, account, POLICY_CONTROL):
             raise Unauthorized
         edited = await edit_command(hass, runtime["client"], msg)
+        from .kitchen_store import LocalMcClient
+        if action in ("recipe_save", "recipe_delete") and isinstance(runtime["client"], LocalMcClient):
+            # The planner shows the recipe's name. A Lidl account asks its cloud again on schedule.
+            await runtime["account"].async_refresh()
         connection.send_result(msg["id"], edited)
         if action in ("recipe_save", "recipe_create", "recipe_delete"):
             await _mirror(runtime, action, msg, edited)

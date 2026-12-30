@@ -642,7 +642,8 @@ class LocalMcClient:
                     rows.append({
                         "id": entry["id"],
                         "plannedTime": entry["plannedTime"],
-                        "recipe": dict(rec),
+                        # Own recipes carry a title, the planner's readers expect the cloud's name.
+                        "recipe": {**rec, "name": rec.get("name") or rec.get("title") or ""},
                     })
             return {"weeklyPlanner": rows}
 

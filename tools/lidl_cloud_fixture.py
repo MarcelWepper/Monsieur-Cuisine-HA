@@ -123,6 +123,7 @@ class LidlCloud:
         self._old_jwts: set[str] = set()
         self.companion_id: str | None = None
         self.images: dict[int, bytes | None] = {}
+        self.withdrawn = False
         self.devices = [{"id": "fixture-smart", "modelName": "MC3.0", "iotConnectionStatus": "DISCONNECT"}]
         self.own: dict[int, dict[str, Any]] = {}
         self.lists: dict[int, dict[str, Any]] = {0: {"name": "default", "seqNo": 0}}
@@ -291,9 +292,19 @@ class LidlCloud:
         body = fields(json.loads(raw), {"jwt"})
         check(request.headers.get("Authorization") == f"Bearer {body['jwt']}", "refresh authorization")
         check(body["jwt"] == self.jwt or body["jwt"] in self._old_jwts, "refresh of an unknown session")
+        if self.withdrawn:
+            raise Refusal(401, 401, "Session withdrawn")
         self.expire_session()
         self.jwt = f"fixture-jwt-{uuid.uuid4().hex}"
         return web.json_response({"code": 0, "data": {"jwt": self.jwt}})
+
+    def withdraw_session(self) -> None:
+        """The service no longer accepts the session, so the person has to sign in again."""
+        self.expire_session()
+        self.withdrawn = True
+
+    def allow_new_sign_in(self) -> None:
+        self._tokens, self.withdrawn = None, False
 
     def expire_session(self) -> None:
         """The JWT is valid for about an hour; let it run out now."""

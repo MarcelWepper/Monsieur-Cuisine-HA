@@ -125,8 +125,9 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
         serving_unit=plain(ss.get("unit")),
         preparation_min=ss.get("preparationTime") or 0,
         ready_in_min=ss.get("readyInTime") or 0,
-        category_ids=[c["id"] for c in data.get("categories") or []],
-        complexity_id=(data.get("complexity") or {}).get("id") or 99,
+        # The cloud answers with objects, the local store keeps the ids as they were sent.
+        category_ids=[c["id"] for c in data.get("categories") or []] or list(data.get("categoryIds") or []),
+        complexity_id=(data.get("complexity") or {}).get("id") or data.get("complexityId") or 99,
         nutrients_per_serving={n["name"]: n["amount"] for n in data.get("nutrients") or []},
     )
     for g in ss.get("ingredientGroups") or []:

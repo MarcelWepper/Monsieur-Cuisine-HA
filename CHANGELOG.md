@@ -16,6 +16,11 @@ affiliated with Lidl, SilverCrest or Tecpal.
   - Items ticked on a phone without a network, and changes made while a sync was running, never arrived.
   - Notes and ratings of an app recipe that is also in the Lidl account were sent under the wrong number.
   - A recipe saved in Home Assistant was written to the Lidl account a second time after the sync.
+- **Local Kitchen (H029):**
+  - The planner and the calendar showed own recipes without a name, and a deleted recipe stayed in the planner for a while.
+  - Editing a recipe lost its difficulty and its categories.
+  - The panel offered a Smart and a website that a Local Kitchen does not have.
+- **Outdated texts (H029):** covers no longer promise a title, and the relay option no longer mentions controlling devices.
 
 ## [2.11.0] – 2026-12-28
 

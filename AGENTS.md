@@ -21,6 +21,7 @@ are merged. Owner: Marcel (@MarcelWepper). Write commits and docs in English.
 - `tools/panel_ha_playwright.py`: clicks through the recipe panel in a real Home Assistant.
   `tools/lidl_cloud_fixture.py` is its strict cloud: a new or changed request needs its route there.
 - `tools/sync_ha_playwright.py`: the sync with a simulated IHateCooking household, through the panel.
+- `tools/screens_ha_playwright.py`: opens every screen and takes a picture of it. A new screen belongs on its list.
 - `browser-helper/`: optional Chrome extension for sign-in.
 
 ## Test

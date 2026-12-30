@@ -204,9 +204,12 @@ class Panel:
             self.connected()
 
     def sign_in(self):
+        self.log_in()
+        self.add_account()
+
+    def add_account(self):
         from lidl_cloud_fixture import CODE
         page = self.page
-        self.log_in()
 
         def flow(path, body):
             return page.evaluate(

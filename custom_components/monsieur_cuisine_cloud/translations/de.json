@@ -673,7 +673,7 @@
     "step": {
       "relay": {
         "title": "IHateCooking-Relay",
-        "description": "Erlaubt der verbundenen IHateCooking-App, den ausgewählten Agenten zu verwenden, Rezepte auf dem Smart zu öffnen und freigegebene Geräte unter dem angegebenen Home-Assistant-Konto zu steuern. Jede Person im IHateCooking-Haushalt, die einen Auftrag anlegen kann, handelt mit den Rechten dieses Kontos: Gib ihm so wenige Entitäten wie möglich.",
+        "description": "Erlaubt der verbundenen IHateCooking-App, unter dem angegebenen Home-Assistant-Konto den ausgewählten Agenten zu verwenden und Rezepte auf dem Smart zu öffnen. Jede Person im IHateCooking-Haushalt, die einen Auftrag anlegen kann, handelt mit den Rechten dieses Kontos: Gib ihm so wenige Entitäten wie möglich.",
         "data": {
           "relay_enabled": "Relay aktivieren",
           "relay_agent": "Konversationsagent",

@@ -48,12 +48,12 @@ const words = {
   addSetting: ["Appliance setting", "Geräteeinstellung"], dropSetting: ["Remove setting", "Einstellung entfernen"],
   minutes: ["Min.", "Min."], seconds: ["Sec.", "Sek."], speed: ["Speed", "Stufe"], grams: ["Grams", "Gramm"],
   reverse: ["Reverse", "Linkslauf"], moveUp: ["Move up", "Nach oben"], groupName: ["Group", "Gruppe"],
-  newCover: ["Draw a new cover with the title (replaces the picture)", "Neues Titelbild mit dem Titel zeichnen (ersetzt das Bild)"],
-  edited: ["Recipe saved", "Rezept gespeichert"], mode_customized: ["Manual", "Manuell"], mode_scale: ["Scale", "Waage"],
+  newCover: ["Draw a new plain cover (replaces the picture)", "Neues schlichtes Titelbild zeichnen (ersetzt das Bild)"],
+  saveRecipe: ["Save recipe", "Rezept speichern"], edited: ["Recipe saved", "Rezept gespeichert"], mode_customized: ["Manual", "Manuell"], mode_scale: ["Scale", "Waage"],
   mode_roasting: ["Roast", "Anbraten"],
   newRecipe: ["New recipe", "Neues Rezept"], recipeDetails: ["Details", "Details"], timeStep: ["Time", "Zeit"],
   shortText: ["Short description", "Kurzbeschreibung"], namePlaceholder: ["Give the recipe a name", "Gib dem Rezept einen Namen"],
-  choosePhoto: ["Choose a photo", "Foto wählen"], autoCover: ["Without a photo, a cover with the title is drawn for the Smart.", "Ohne Foto wird für den Smart ein Titelbild mit dem Namen gezeichnet."],
+  choosePhoto: ["Choose a photo", "Foto wählen"], autoCover: ["Without a photo, the recipe gets a plain cover.", "Ohne Foto bekommt das Rezept ein schlichtes Titelbild."],
   difficulty: ["Difficulty", "Schwierigkeit"], category: ["Category", "Kategorie"], addGroup: ["New group", "Neue Gruppe"],
   prepHint: ["Time needed to prepare the ingredients.", "Die benötigte Vorbereitungszeit für die Zutaten."],
   totalHint: ["Total time, preparation and cooking.", "Die gesamte Zubereitungszeit (Vorbereitung und Kochen)."],
@@ -846,7 +846,7 @@ class McRecipePanel extends HTMLElement {
       <details id="remixBox"><summary><ha-icon icon="mdi:auto-fix"></ha-icon>${this.t("remix")}</summary><div id="remixChips" class="chips"></div></details>
       <details id="noteBox"><summary><ha-icon icon="mdi:note-edit-outline"></ha-icon>${this.t("notesTitle")}</summary><div id="noteBody"><div id="noteStars" role="radiogroup" aria-label="${this.t("notesTitle")}"></div><textarea id="noteText" rows="2" maxlength="2000" placeholder="${this.t("notesPlaceholder")}"></textarea><button type="button" id="noteSave" class="pick">${this.t("notesSave")}</button></div></details>
       <details id="recipeIngredients" hidden><summary>${this.t("ingredients")}</summary><div id="servingsRow" hidden><span>${this.t("servings")}</span><button type="button" id="servingsLess" aria-label="${this.t("fewerServings")}">−</button><output id="servingsNow" aria-live="polite"></output><button type="button" id="servingsMore" aria-label="${this.t("moreServings")}">+</button></div><ul id="recipeIngredientList"></ul><button type="button" id="addShopping" class="pick" hidden><ha-icon icon="mdi:cart-plus"></ha-icon>${this.t("addShopping")}</button></details>
-      <label><input id="switch" type="checkbox"> ${this.t("switch")}</label>
+      <label id="switchLabel"><input id="switch" type="checkbox"> ${this.t("switch")}</label>
       <div id="photoBox" hidden></div><div id="saveBox" hidden><p class="save-label">${this.t("saveTo")}</p><div id="saveChips"></div></div></div></section>
       <section id="ownSection"><details id="ownRecipe"><summary><ha-icon icon="mdi:link-variant"></ha-icon>${this.t("importLink")}</summary><form id="import"><label>${this.t("link")}<input type="url" required id="url"></label><button>${this.t("preview")}</button></form>
       <details id="edit"><summary>${this.t("editRecipe")}</summary><textarea id="json" aria-label="${this.t("editRecipe")}" rows="8" style="box-sizing:border-box;width:100%"></textarea><button id="recheck">${this.t("recheck")}</button></details>
@@ -1570,9 +1570,13 @@ class McRecipePanel extends HTMLElement {
     target?.click();
     target?.scrollIntoView({block:"center"});
   }
+  // A Local Kitchen has no Smart and no website: its texts must not promise either.
+  get localKitchen() { return this.account?.region === "LOCAL"; }
+  publishText() { return this.t(this.localKitchen ? "saveRecipe" : "toSmart"); }
+  publishedText() { return this.t(this.localKitchen ? "edited" : "onSmart"); }
   recipeUrl(recipe) {
     const lang = this.account.region === "DE" ? "de" : "en";
-    const ownUrl = (recipe.source === "own" || String(recipe.status || "").startsWith("private")) && /^\d+$/.test(String(recipe.id))
+    const ownUrl = !this.localKitchen && (recipe.source === "own" || String(recipe.status || "").startsWith("private")) && /^\d+$/.test(String(recipe.id))
       ? `https://www.monsieur-cuisine.com/${lang}/preview-recipe?recipe-id=${recipe.id}` : "";
     const url = ownUrl || recipe.web_url;
     return typeof url === "string" && /^https:\/\/www\.monsieur-cuisine\.com\//.test(url) && !/\/null\/?$/.test(url) ? url : "";
@@ -1631,6 +1635,7 @@ class McRecipePanel extends HTMLElement {
       this.account.devices.find(d => d.id === preferred);
     if (target) this.el("device").value = target.id;
     this.el("deviceLabel").hidden = this.account.devices.length < 2;
+    for (const id of ["open", "switchLabel"]) this.el(id).hidden = this.localKitchen;
     await this.search(1);
   }
   async search(page, catalog = page === 1 || this.catalog) {
@@ -2190,12 +2195,12 @@ class McRecipePanel extends HTMLElement {
   // Drafts do not appear on the Smart; this saves one as private, keeping its picture.
   publishButton(recipe, done) {
     if (recipe.status !== "draft" || !this.account?.write || !/^\d+$/.test(String(recipe.id ?? ""))) return null;
-    const button = this.node("button", "pick", this.t("toSmart"));
+    const button = this.node("button", "pick", this.publishText());
     button.type = "button";
     button.onclick = () => this.run(async () => {
       const result = await this.ws("cover", {account:this.account.id, recipe_id:Number(recipe.id), private:true});
       if (result?.status) recipe.status = result.status;
-      this.message(this.t("onSmart") + ": " + (recipe.title || ""), true);
+      this.message(this.publishedText() + ": " + (recipe.title || ""), true);
       if (done) await done();
     });
     return button;
@@ -2335,7 +2340,7 @@ class McRecipePanel extends HTMLElement {
     bar.append(back, this.node("span", "grow"),
       button("editSave", page === 4 && status === "private-publish" ? "primary" : "ghost", this.t(id ? "saveList" : "saveDraft"), () => this.run(() => this.saveEditor())));
     if (page < 4) bar.append(button("editNext", "primary", this.t(page === 3 ? "preview" : "more"), () => this.goStep(page + 1)));
-    else if (status !== "private-publish") bar.append(button("editPublish", "primary", this.t("toSmart"), () => this.run(() => this.saveEditor(true))));
+    else if (status !== "private-publish") bar.append(button("editPublish", "primary", this.publishText(), () => this.run(() => this.saveEditor(true))));
     form.onsubmit = event => event.preventDefault();
     form.replaceChildren(head, nav, ...parts[page](), bar);
   }
@@ -2569,7 +2574,7 @@ class McRecipePanel extends HTMLElement {
       await this.ws("recipe_save", {account:this.account.id, recipe_id:id, recipe, new_cover:newCover, ...extra});
       this.closeEditor();
       if (done) await done();
-      this.message(this.t(publish ? "onSmart" : "edited") + ": " + recipe.title, true);
+      this.message((publish ? this.publishedText() : this.t("edited")) + ": " + recipe.title, true);
       return;
     }
     const result = await this.ws("recipe_create", {account:this.account.id, recipe, ...extra});
@@ -2580,7 +2585,7 @@ class McRecipePanel extends HTMLElement {
     this.renderFilter();
     await this.search(1, false);
     if (result.complete === false) this.message(this.t("createdIncomplete"));
-    else this.message(this.t(publish ? "onSmart" : "saved") + ": " + recipe.title, true);
+    else this.message((publish ? this.publishedText() : this.t("saved")) + ": " + recipe.title, true);
   }
   renderSaveChips() {
     const recipe = this.selected, box = this.el("saveBox");
