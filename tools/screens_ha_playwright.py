@@ -442,9 +442,12 @@ def on_test_system(url):
         try:
             for look, language, size in LOOKS:
                 screens = new_page(browser, url.rstrip("/"), look, language, size, user)
-                entries = screens.api("GET", f"{BASE_FLOW}/entry?domain={DOMAIN}")
-                require(len(entries) == 1 and entries[0]["state"] == "loaded", "one loaded account in the test instance")
-                screens.entry_id = entries[0]["entry_id"]
+                def entries():
+                    return screens.api("GET", f"{BASE_FLOW}/entry?domain={DOMAIN}")
+                # Right after a restart the page already answers while the integration still loads.
+                screens.until(lambda: [entry["state"] for entry in entries()] == ["loaded"],
+                              "one loaded account in the test instance", timeout=120)
+                screens.entry_id = entries()[0]["entry_id"]
                 flow = screens.api("POST", f"{BASE_FLOW}/options/flow", {"handler": screens.entry_id})
                 screens.api("DELETE", f"{BASE_FLOW}/options/flow/{flow['flow_id']}")
                 require("pair" not in flow["menu_options"], "the test instance has a Local Kitchen, not a Lidl account")

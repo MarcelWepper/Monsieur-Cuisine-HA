@@ -6,7 +6,7 @@
 - [x] FR-04 `tests_ha/test_local_kitchen_screens.py` (`test_the_planner_names_an_own_recipe_and_forgets_a_deleted_one`)
 - [x] FR-05 `tests_ha/test_local_kitchen_screens.py` (`test_the_editor_keeps_difficulty_and_categories`)
 - [x] FR-06 pictures of `editor-publish`, `recipe` and `options-relay`
-- [ ] SC-02 run on the test instance
+- [x] SC-02 run on the test instance
 
 ## Files
 
