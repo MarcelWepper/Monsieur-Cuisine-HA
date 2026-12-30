@@ -76,7 +76,8 @@ async def test_a_broken_page_changes_nothing_and_the_next_sync_starts_over(
 
     session = _FakeSession([_page(0, 2, cursor="c1"), _page(2, 4)])
     await _adapter(session).sync(store)
-    assert [call["json"]["sinceMs"] for call in session.calls] == [BEFORE, BEFORE]
+    assert [call["json"]["sinceMs"] for call in session.calls] == [
+        BEFORE - firebase_sync.LOOK_BACK_MS] * 2
     assert len(data["recipes"]) == 4
 
 
@@ -116,4 +117,4 @@ async def test_the_first_sync_after_the_update_fills_the_gaps_once(hass: HomeAss
     assert data["lists"]["5"]["items"] == [1, missing]
 
     await _adapter(session).sync(store)
-    assert session.calls[-1]["json"]["sinceMs"] == NOW
+    assert session.calls[-1]["json"]["sinceMs"] == NOW - firebase_sync.PULL_OVERLAP_MS

@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import time
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -38,6 +39,21 @@ def _now_iso() -> str:
 
 def _now_ms() -> int:
     return int(time.time() * 1000)
+
+
+def new_shared_id() -> str:
+    """An id for a new entry in the shared household.
+
+    Local numbers start at 1000 in every installation, so they must not name a shared entry (H028).
+    """
+    return f"ha-{uuid4().hex}"
+
+
+def _shared_id(data: dict[str, Any], kind: str, local_id: int) -> str:
+    """A new shared id that the sync recognises as this local entry."""
+    shared = new_shared_id()
+    data["firebase_sync"]["id_map"][kind][shared] = local_id
+    return shared
 
 
 def _cover_dir(hass: HomeAssistant) -> Path:
@@ -105,6 +121,7 @@ class KitchenStore:
         self.hass = hass
         self.entry_id = entry_id
         self._lock = asyncio.Lock()
+        self.sync_lock = asyncio.Lock()  # one Firebase sync at a time; taken before _lock
         self._store: Store[dict[str, Any]] = Store(
             hass, 1, f"{DOMAIN}.kitchen.{entry_id}", private=True, atomic_writes=True,
         )
@@ -144,22 +161,45 @@ class KitchenStore:
 
     def _alloc_id(self, data: dict[str, Any]) -> int:
         nid = int(data.get("next_id", 1000))
+        while self._id_used(data, nid):
+            nid += 1
         data["next_id"] = nid + 1
         return nid
+
+    @staticmethod
+    def _id_used(data: dict[str, Any], nid: int) -> bool:
+        """Entries from the app can bring numbers of an earlier installation along (H028)."""
+        key = str(nid)
+        return (
+            any(key in data[kind] for kind in ("recipes", "lists", "covers"))
+            or any(row.get("id") == nid for row in data["planner"])
+            or any(nid in known.values() for known in data["firebase_sync"]["id_map"].values())
+        )
+
+    @staticmethod
+    def _note_key(data: dict[str, Any], recipe_id: int | str) -> str:
+        """Notes belong to the stored recipe, also when it is asked for by its number in the Lidl account."""
+        key = str(recipe_id)
+        if key in data["recipes"]:
+            return key
+        return next(
+            (stored for stored, rec in data["recipes"].items()
+             if str((rec.get("remote") or {}).get("recipe_id")) == key), key)
 
     # --- Notes, Ratings & Cooking History (available in BOTH Local & Lidl modes) ---
 
     async def get_note(self, recipe_id: int | str) -> dict[str, Any]:
         async with self._lock:
             data = await self._ensure()
-            entry = data["notes"].get(str(recipe_id))
+            entry = data["notes"].get(self._note_key(data, recipe_id)) or data["notes"].get(str(recipe_id))
             return dict(entry) if isinstance(entry, dict) else {"note": "", "rating": None, "cook_count": 0, "last_cooked": None}
 
     async def set_note(self, recipe_id: int | str, *, note: str | None = None, rating: int | None = None) -> dict[str, Any]:
         async with self._lock:
             data = await self._ensure()
-            key = str(recipe_id)
-            cur = dict(data["notes"].get(key) or {"note": "", "rating": None, "cook_count": 0, "last_cooked": None})
+            key = self._note_key(data, recipe_id)
+            earlier = data["notes"].get(str(recipe_id))
+            cur = dict(data["notes"].get(key) or earlier or {"note": "", "rating": None, "cook_count": 0, "last_cooked": None})
             if note is not None:
                 cur["note"] = note.strip()[:_MAX_NOTE_LEN]
             if rating is not None:
@@ -167,6 +207,7 @@ class KitchenStore:
                     raise ValueError("Rating must be between 0 and 5")
                 cur["rating"] = None if rating == 0 else int(rating)
             cur["updatedAtMs"] = _now_ms()
+            data["notes"].pop(str(recipe_id), None)
             data["notes"][key] = cur
             await self._save()
             return dict(cur)
@@ -176,11 +217,13 @@ class KitchenStore:
             data = await self._ensure()
             now = _now_iso()
             now_ms = _now_ms()
-            key = str(recipe_id)
-            cur = dict(data["notes"].get(key) or {"note": "", "rating": None, "cook_count": 0, "last_cooked": None})
+            key = self._note_key(data, recipe_id)
+            earlier = data["notes"].get(str(recipe_id))
+            cur = dict(data["notes"].get(key) or earlier or {"note": "", "rating": None, "cook_count": 0, "last_cooked": None})
             cur["cook_count"] = int(cur.get("cook_count") or 0) + 1
             cur["last_cooked"] = now
             cur["updatedAtMs"] = now_ms
+            data["notes"].pop(str(recipe_id), None)
             data["notes"][key] = cur
             history: list[dict[str, Any]] = list(data.get("history") or [])
             history.append({
@@ -224,7 +267,7 @@ class KitchenStore:
             raise ValueError("Shopping item name must not be empty")
         async with self._lock:
             data = await self._ensure()
-            sid = (item_id or "").strip()[:120] or f"ha-{self._alloc_id(data)}"
+            sid = (item_id or "").strip()[:120] or new_shared_id()
             entry: dict[str, Any] = {
                 "id": sid,
                 "name": clean,
@@ -324,9 +367,10 @@ class LocalMcClient:
         rows = ingredients_of(portionsgroesse_waehlen(recipe, None) or {})
         if not rows:
             raise McApiError(400, 400, f"Local recipe {recipe_id} has no ingredients")
+        shared = str(recipe.get("firebaseId") or recipe_id)
         for number, (amount, unit, name) in enumerate(rows):
             await self.store.upsert_shopping_item(
-                f"ha-r{int(recipe_id)}-{number}", name=name, amount=amount, unit=unit,
+                f"ha-r{shared}-{number}", name=name, amount=amount, unit=unit,
                 recipe_id=recipe.get("firebaseId"), source="recipe")
 
     async def clear_shopping_list(self) -> None:
@@ -383,6 +427,7 @@ class LocalMcClient:
             rec = dict(payload)
             rec["id"] = rid
             rec["translationId"] = rid
+            rec["firebaseId"] = _shared_id(data, "recipes", rid)
             rec["status"] = rec.get("status") or STATUS_PRIVATE
             rec["lastUpdated"] = _now_iso()
             rec["updatedAtMs"] = _now_ms()
@@ -469,7 +514,8 @@ class LocalMcClient:
         async with self.store._lock:
             data = await self.store._ensure()
             lid = self.store._alloc_id(data)
-            entry = {"id": lid, "name": clean, "seqNo": len(data["lists"]), "items": [], "updatedAtMs": _now_ms()}
+            entry = {"id": lid, "name": clean, "seqNo": len(data["lists"]), "items": [], "updatedAtMs": _now_ms(),
+                     "firebaseId": _shared_id(data, "lists", lid)}
             data["lists"][str(lid)] = entry
             await self.store._save()
         lists = await self.list_custom_lists()
@@ -604,7 +650,8 @@ class LocalMcClient:
         async with self.store._lock:
             data = await self.store._ensure()
             eid = self.store._alloc_id(data)
-            row = {"id": eid, "recipeId": recipe_id, "plannedTime": f"{day.isoformat()} 00:00:00", "updatedAtMs": _now_ms()}
+            row = {"id": eid, "recipeId": recipe_id, "plannedTime": f"{day.isoformat()} 00:00:00", "updatedAtMs": _now_ms(),
+                   "firebaseId": _shared_id(data, "planner", eid)}
             data["planner"].append(row)
             await self.store._save()
             return row

@@ -23,3 +23,11 @@ On 2026-12-21 this runner passed 11 of 11 checks locally, with Home Assistant 20
 ```
 
 This second runner signs in through the config flow and clicks through recipes, favourites, shopping list, planner and bot at phone size, in the same CI job. It takes about 15 seconds. The Lidl cloud is simulated by `tools/lidl_cloud_fixture.py`, which records every request outside the known contract; one such request fails the run. It cannot notice changes on the vendor's side. With `SCREENSHOT_DIR=…` it keeps a screenshot of a failure.
+
+## Sync with IHateCooking (H028)
+
+```sh
+.havenv/bin/python tools/sync_ha_playwright.py
+```
+
+This runner connects a Local Kitchen to a simulated household and checks at phone size that no change gets lost: both sides change the same recipe, the app sends a tick late, a line changes while a sync runs, and the integration is set up again. It takes about 15 seconds. The household follows the rules of IHateCooking's backend, read from its code; it is not the backend itself. With `SCREENSHOT_DIR=…` it keeps a picture of every step.

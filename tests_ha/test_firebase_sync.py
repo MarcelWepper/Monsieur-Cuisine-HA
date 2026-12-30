@@ -630,7 +630,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
     data["recipes"].update(
         {
             "1": {"id": 1, "title": "Local", "updatedAtMs": 10, "firebaseId": "fb-r1"},
-            "2": {"id": 2, "title": "Delete me", "updatedAtMs": 10},
+            "2": {"id": 2, "title": "Delete me", "updatedAtMs": 10, "firebaseId": "fb-r2"},
         }
     )
     data["firebase_sync"]["id_map"]["recipes"].update({"fb-r1": 1})
@@ -668,14 +668,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
     ]
 
     adapter = FirebaseSyncAdapter(_FakeSession([]), "https://demo.cloudfunctions.net/haSyncDelta", "hh.conn.secret")
-    pushed = {
-        "recipes": set(),
-        "lists": set(),
-        "planner": {"fb-plan-echo"},
-        "shopping": {"s-echo"},
-        "notes": set(),
-        "history": set(),
-    }
+    echoes = {"planner": {"fb-plan-echo": {20_000}}, "shopping": {"s-echo": {20_000}}}
     pulled = {
         "recipes": [
             {"id": "fb-r1", "title": "Updated soup", "updatedAtMs": 20},
@@ -728,7 +721,7 @@ async def test_apply_pull_merges_conflicts_and_all_collection_types(hass: HomeAs
         data,
         pulled,
         cloud_wins=True,
-        pushed_ids=pushed,
+        echoes=echoes,
         server_time_ms=30,
     )
 

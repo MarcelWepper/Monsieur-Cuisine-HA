@@ -187,8 +187,7 @@ class Panel:
         from html import escape
         return next((r for r in self.cloud.own.values() if r["title"] == escape(title) and r["status"] != "trash"), None)
 
-    def sign_in(self):
-        from lidl_cloud_fixture import CODE
+    def log_in(self):
         page = self.page
         page.goto(f"{self.ha_url}/config/integrations/dashboard", wait_until="domcontentloaded")
         page.locator('input[autocomplete="username"], input[name="username"]').fill(USERNAME)
@@ -203,6 +202,11 @@ class Panel:
             }"""):
             page.reload(wait_until="domcontentloaded")
             self.connected()
+
+    def sign_in(self):
+        from lidl_cloud_fixture import CODE
+        page = self.page
+        self.log_in()
 
         def flow(path, body):
             return page.evaluate(

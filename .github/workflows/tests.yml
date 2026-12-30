@@ -106,3 +106,4 @@ jobs:
           .havenv/bin/python -m playwright install --with-deps chromium
       - run: .havenv/bin/python tools/real_ha_playwright.py
       - run: .havenv/bin/python tools/panel_ha_playwright.py
+      - run: .havenv/bin/python tools/sync_ha_playwright.py

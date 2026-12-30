@@ -30,6 +30,7 @@ See [ANALYSIS.md](ANALYSIS.md) for the latest cross-check. H001 to H010 were wri
 | H025 | List actions check the caller, photos use the public AI Task call | [spec](H025-permissions-and-public-ai-task/spec.md) · [state](H025-permissions-and-public-ai-task/state.md) | Merged |
 | H026 | Follow-up to the HACS review: same kinds of gaps elsewhere | [spec](H026-review-follow-up/spec.md) · [state](H026-review-follow-up/state.md) | Merged |
 | H027 | Read every page of an IHateCooking sync | [spec](H027-read-every-sync-page/spec.md) · [state](H027-read-every-sync-page/state.md) | In review |
+| H028 | The sync with IHateCooking loses no change | [spec](H028-sync-loses-no-change/spec.md) · [state](H028-sync-loses-no-change/state.md) | In review |
 
 ## Security review of v2.8.0 (2026-12-21): finding to spec
 

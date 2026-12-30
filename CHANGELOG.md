@@ -10,6 +10,12 @@ affiliated with Lidl, SilverCrest or Tecpal.
 - **Large syncs with IHateCooking (H027):** when more than 200 recipes (or 100 lists) had changed at once, only
   the first part arrived and the rest was never fetched. The integration now reads all parts. After the update
   the first sync reads everything once, so entries that were missed before arrive as well.
+- **Lost and mixed-up changes in the sync with IHateCooking (H028):**
+  - When Home Assistant and the app had both changed an entry, the app's newer version was dropped.
+  - After setting up the integration again, new recipes, lists and planner entries could replace existing ones.
+  - Items ticked on a phone without a network, and changes made while a sync was running, never arrived.
+  - Notes and ratings of an app recipe that is also in the Lidl account were sent under the wrong number.
+  - A recipe saved in Home Assistant was written to the Lidl account a second time after the sync.
 
 ## [2.11.0] – 2026-12-28
 

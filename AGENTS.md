@@ -20,6 +20,7 @@ are merged. Owner: Marcel (@MarcelWepper). Write commits and docs in English.
 - `tests/ha_runtime_smoke.py`: smoke test against a local cloud fixture.
 - `tools/panel_ha_playwright.py`: clicks through the recipe panel in a real Home Assistant.
   `tools/lidl_cloud_fixture.py` is its strict cloud: a new or changed request needs its route there.
+- `tools/sync_ha_playwright.py`: the sync with a simulated IHateCooking household, through the panel.
 - `browser-helper/`: optional Chrome extension for sign-in.
 
 ## Test
